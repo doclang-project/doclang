@@ -1592,7 +1592,14 @@ Detailed examples can be seen here: [Form Examples](/examples/form/form-examples
 
 ### Tracks
 
-A `<track>` captures a time-aligned media transcript — subtitles, captions, or diarized speech associated with an audio or video recording. It is a [semantic element](#semantic-elements) and may begin with an [element head](#element-head).
+A `<track>` captures a media transcript — subtitles, captions, or diarized speech associated with an audio or video recording. It is a [semantic element](#semantic-elements) and may begin with an [element head](#element-head).
+
+A track is either *timed* or *untimed*, as its optional `class` attribute states:
+
+- `class="timed"` (default): every cue block carries a start time, and the transcript is aligned with the recording.
+- `class="untimed"`: no cue block carries a time — for example a transcript whose timing is unknown (see [Untimed tracks](#untimed-tracks)).
+
+A track cannot mix timed and untimed cue blocks.
 
 The body of a `<track>` may begin with a single `<cover>` — a representative image for the track as a whole (podcast artwork, a poster, a title card). It has the same shape as `<frame>` (an optional element head followed by an optional [`<src>`](#src)).
 
@@ -1600,11 +1607,11 @@ The rest of the body is a sequence of *cue blocks*. Each cue block is introduced
 
 A cue block consists of, in order:
 
-- a **start time** (mandatory): a run of `<hours value="H"/>`, `<minutes value="M"/>`, `<seconds value="S"/>`, `<msecs value="MS"/>` in that order. Only `<seconds>` is required; `<hours>`, `<minutes>` and `<msecs>` each default to `0` when omitted. `<seconds>` anchors the run, so two consecutive runs stay unambiguous.
-- an **end time** (optional): the same run shape, immediately following the start time. A cue block covers the inclusive interval `[start, end]`. When the end time is omitted it is taken to equal the start time, i.e. the cue block is the single instant `[start, start]` — for example, the timestamp of a `<frame>` or a point annotation.
+- a **start time** (mandatory in a timed track, absent in an untimed one): a run of `<hours value="H"/>`, `<minutes value="M"/>`, `<seconds value="S"/>`, `<msecs value="MS"/>` in that order. Only `<seconds>` is required; `<hours>`, `<minutes>` and `<msecs>` each default to `0` when omitted. `<seconds>` anchors the run, so two consecutive runs stay unambiguous.
+- an **end time** (optional, timed tracks only): the same run shape, immediately following the start time. A cue block covers the inclusive interval `[start, end]`. When the end time is omitted it is taken to equal the start time, i.e. the cue block is the single instant `[start, start]` — for example, the timestamp of a `<frame>` or a point annotation.
 - an optional `<chapter>` — a chapter or section title (see [Chapters](#chapters) below), handled like [`<text>`](#text): it may carry its own element head and inline [formatting](#formatting).
 - an optional `<frame>` — a still image for the cue block's start time, with an optional element head and an optional [`<src>`](#src). Typically a video frame, but equally a slide, a keyframe, or any representative still for that moment. A point sample; valid on any cue block. (For a track-wide image, use `<cover>` instead.)
-- an optional `<audio>` — the recording over the cue block's interval `[start, end]`, with the same shape as `<frame>`. It is a temporal crop of the track's audio, the way a [`<picture>`](#picture) crop corresponds to its page region; the timestamps are authoritative and the clip is a best-effort fragment. Requires the cue block to carry an end time.
+- an optional `<audio>` — the recording over the cue block's interval `[start, end]`, with the same shape as `<frame>`. It is a temporal crop of the track's audio, the way a [`<picture>`](#picture) crop corresponds to its page region; the timestamps are authoritative and the clip is a best-effort fragment. In a timed track, it requires the cue block to carry an end time; in an untimed track, it is the recording of the cue block, with no time of its own.
 - an optional **transcript**: a sequence of speaker turns. A turn is an optional `<voice>` (the speaker attribution, which may itself be styled) followed by the spoken text with inline [formatting](#formatting); it runs until the next `<voice>` or the end of the cue block. An empty `<voice/>` ends the current speaker's turn — the text after it is unattributed. How unattributed text is interpreted — e.g. as an unknown speaker, no speaker (e.g. a sound description), continuation of the last named speaker, etc. — is application-defined.
 
 Minimal cue block (start time and one line of text) — `<hours>`, `<minutes>` and `<msecs>` omitted:
@@ -1694,17 +1701,39 @@ Chapters therefore form a **flat partition** of the timeline: no nesting, no ove
 
 Because only the start time counts, a chapter boundary may fall inside an earlier, still-open cue block. Given a cue block with `<chapter>A</chapter>` starting at `01:00` and one with `<chapter>B</chapter>` starting at `01:15`, chapter A is `[01:00, 01:15)` and B begins at `01:15` — even if A's cue block carries transcript out to `01:30`.
 
-Chapters MUST begin at strictly increasing times — two chapters cannot mark the same instant. A `<chapter>` has no attributes in this version; nesting would be a future `level` attribute.
+In a timed track, chapters MUST begin at strictly increasing times — two chapters cannot mark the same instant. A `<chapter>` has no attributes in this version; nesting would be a future `level` attribute.
 
 Notes:
 
-- A `<track>` body may open with one `<cover>` (a track-wide image); the first cue block, and every non-empty `<track>` body, then begins with a `<bdiv/>`. There must be no text before the first cue block, nor between a `<bdiv/>` and its start time.
+- A `<track>` body may open with one `<cover>` (a track-wide image); the first cue block, and every non-empty `<track>` body, then begins with a `<bdiv/>`. There must be no text before the first cue block, nor, in a timed track, between a `<bdiv/>` and its start time.
+- In a timed track, every cue block carries a start time; in an untimed track, none carries a timestamp.
 - Every timestamp run carries `<seconds>` (the only required component); an end time, when present, must not be earlier than the start time. Cue-block intervals are inclusive of both endpoints; a missing end time means the interval `[start, start]`.
-- Cue blocks appear in non-decreasing order of start time. They may still overlap — for example, two speakers talking at once. When two cue blocks share a start time, their relative order is not further constrained (end times are not used as a tie-breaker).
-- A `<frame>` is the still at the cue block's start time. An `<audio>` clip is the recording over `[start, end]`, so a cue block with an `<audio>` must have an end time. Its duration is expected to correspond to `end − start`, but small differences from codec framing and encoder padding are normal and not significant; the timestamps, not the clip, are authoritative, and DocLang does not decode media to check this.
+- In a timed track, cue blocks appear in non-decreasing order of start time. They may still overlap — for example, two speakers talking at once. When two cue blocks share a start time, their relative order is not further constrained (end times are not used as a tie-breaker).
+- In a timed track, a `<frame>` is the still at the cue block's start time, and an `<audio>` clip is the recording over `[start, end]`, so a cue block with an `<audio>` must have an end time. Its duration is expected to correspond to `end − start`, but small differences from codec framing and encoder padding are normal and not significant; the timestamps, not the clip, are authoritative, and DocLang does not decode media to check this.
 - A `<chapter>`, when present, comes after the timestamps and before any `<frame>`. It defines a chapter boundary at the cue block's start time only — see [Chapters](#chapters).
 - `<msecs value="…"/>` accepts any integer in `[0, 999]`.
 - `<cover>`, `<bdiv>`, `<chapter>`, `<frame>`, `<audio>`, `<voice>`, and the timestamp elements are only meaningful inside a `<track>`.
+
+#### Untimed tracks
+
+A track with `class="untimed"` is a transcript without timing, e.g. of a recording whose timing is unknown or was not kept. Its cue blocks carry no timestamps; everything else stays as in a timed track, read by position instead of time:
+
+- cue blocks are ordered by their position in the track;
+- a `<chapter>` marks a boundary at its cue block: the chapter runs until the next cue block that carries a `<chapter>` (or `</track>`);
+- a `<frame>` is a still for its cue block, and an `<audio>` clip the recording of its cue block (for example, one audio file per utterance), neither with a time of its own.
+
+```xml
+<track class="untimed">
+  <bdiv/>
+  <chapter>Introduction</chapter>
+  <voice>John</voice>Hi Mary!
+  <voice>Mary</voice>Hello John!
+  <bdiv/>
+  <frame><src uri="assets/slides/1.png"/></frame>
+  <audio><src uri="assets/clips/2.opus"/></audio>
+  <voice>John</voice>Let's look at the first slide.
+</track>
+```
 
 ### Split structure
 
@@ -2624,7 +2653,7 @@ None
 
 ##### `<track>`
 
-Captures a time-aligned media transcript (subtitles, captions, or diarized speech). The body may open with a single [`<cover>`](#cover) (a track-wide image), then a sequence of cue blocks, each introduced by a [`<bdiv>`](#bdiv) delimiter; a non-empty [`<track>`](#track) body must begin with a [`<cover>`](#cover) or a [`<bdiv>`](#bdiv). A cue block carries a mandatory start time, an optional end time (each a run of [`<hours>`](#hours)/[`<minutes>`](#minutes)/[`<seconds>`](#seconds)/[`<msecs>`](#msecs)), an optional [`<chapter>`](#chapter), an optional [`<frame>`](#frame), an optional [`<audio>`](#audio), and an optional transcript of [`<voice>`](#voice)-attributed turns.
+Captures a media transcript (subtitles, captions, or diarized speech), time-aligned unless its `class` is "untimed". The body may open with a single [`<cover>`](#cover) (a track-wide image), then a sequence of cue blocks, each introduced by a [`<bdiv>`](#bdiv) delimiter; a non-empty [`<track>`](#track) body must begin with a [`<cover>`](#cover) or a [`<bdiv>`](#bdiv). In a timed track, a cue block carries a start time and an optional end time (each a run of [`<hours>`](#hours)/[`<minutes>`](#minutes)/[`<seconds>`](#seconds)/[`<msecs>`](#msecs)); in an untimed track, it carries no timestamps. Either way, a cue block may then carry an optional [`<chapter>`](#chapter), an optional [`<frame>`](#frame), an optional [`<audio>`](#audio), and an optional transcript of [`<voice>`](#voice)-attributed turns.
 
 ###### Allowed context
 
@@ -2632,7 +2661,9 @@ Any context that allows semantic elements.
 
 ###### Attributes
 
-None
+| Attribute | Required / Optional | Allowed values | Description |
+|-----------|----------|----------------|-------------|
+| `class` | Optional; default: "timed" | {"timed", "untimed"} | The track type: in a timed track, every cue block carries a start time; in an untimed track, none carries a timestamp. |
 
 ###### Allowed content types
 
@@ -2685,7 +2716,7 @@ None
 
 ##### `<frame>`
 
-The still image of the recording at a [`<track>`](#track) cue block's start time. Shaped like [`<picture>`](#picture): an optional element head followed by an optional [`<src>`](#src).
+The still image of the recording at a [`<track>`](#track) cue block's start time (in an untimed track, a still for that cue block). Shaped like [`<picture>`](#picture): an optional element head followed by an optional [`<src>`](#src).
 
 ###### Allowed context
 
@@ -2705,7 +2736,7 @@ None
 
 ##### `<audio>`
 
-The recording over a [`<track>`](#track) cue block's interval `[start, end]` — a temporal crop of the track's audio, as a [`<picture>`](#picture) crop corresponds to its page region. Requires the cue block to carry an end time; the timestamps are authoritative and the clip is a best-effort fragment. Same shape as [`<frame>`](#frame).
+The recording over a [`<track>`](#track) cue block's interval `[start, end]` — a temporal crop of the track's audio, as a [`<picture>`](#picture) crop corresponds to its page region. Requires the cue block to carry an end time (in an untimed track, it is the recording of that cue block, with no time of its own); the timestamps are authoritative and the clip is a best-effort fragment. Same shape as [`<frame>`](#frame).
 
 ###### Allowed context
 
@@ -2745,7 +2776,7 @@ None
 
 ##### `<chapter>`
 
-A chapter or section title for a [`<track>`](#track). It marks a chapter boundary at the start time of the cue block that carries it; the chapter runs until the next [`<chapter>`](#chapter) (or `</track>`), and the region before the first [`<chapter>`](#chapter) is unchaptered. Only the start time matters — the cue block's end time bounds its transcript, not the chapter. Chapters form a flat partition (no nesting, no overlap). Handled like [`<text>`](#text) (may carry its own element head and inline formatting).
+A chapter or section title for a [`<track>`](#track). It marks a chapter boundary at the start time of the cue block that carries it (in an untimed track, at that cue block); the chapter runs until the next [`<chapter>`](#chapter) (or `</track>`), and the region before the first [`<chapter>`](#chapter) is unchaptered. Only the start time matters — the cue block's end time bounds its transcript, not the chapter. Chapters form a flat partition (no nesting, no overlap). Handled like [`<text>`](#text) (may carry its own element head and inline formatting).
 
 ###### Allowed context
 
@@ -3600,7 +3631,7 @@ Review tools split markup (excluding `<head>`) on `<page_break/>`; segment *N* c
 
 #### Track alignment
 
-The *N*-th [`<track>`](#track) in the DocLang instance aligns with `audio/{N}.*` and/or `video/{N}.*` when present. A cue block's timestamps are then playback offsets into that file, measured from its start (`00:00:00.000`). Per-cue [`<frame>`](#frame) and [`<audio>`](#audio) fragments are independent references (via [`<src>`](#src)) and are not derived from the whole-track files. A track with neither an `audio/` nor a `video/` entry is simply a transcript whose timestamps refer to a recording the archive does not carry.
+The *N*-th [`<track>`](#track) in the DocLang instance aligns with `audio/{N}.*` and/or `video/{N}.*` when present. A cue block's timestamps are then playback offsets into that file, measured from its start (`00:00:00.000`). Per-cue [`<frame>`](#frame) and [`<audio>`](#audio) fragments are independent references (via [`<src>`](#src)) and are not derived from the whole-track files. A track with neither an `audio/` nor a `video/` entry is simply a transcript whose timestamps refer to a recording the archive does not carry. An untimed track may still align with whole-track media, as the recording it transcribes, but without offsets into it.
 
 ### Annex C (informative): Recommendations
 
@@ -3762,6 +3793,7 @@ The token vocabulary trades off size and inference cost:
 | `<ldiv><marker>` | start of [`ldiv`](#ldiv) with [`marker`](#marker) |
 | `</marker></ldiv>` | end of [`ldiv`](#ldiv) with [`marker`](#marker) |
 | `<track>` | [`track`](#track) start |
+| `<track class="untimed">` | untimed [`track`](#track) start |
 | `</track>` | [`track`](#track) end |
 | `<bdiv/>` | [`bdiv`](#bdiv) cue-block delimiter |
 | `<cover>` | [`cover`](#cover) start |

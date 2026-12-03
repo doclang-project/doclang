@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doclang xmlns="https://www.doclang.ai/ns/v0">
+  <!-- every cue block of a timed track needs a start timestamp, even an empty one -->
+  <track>
+    <bdiv/>
+    <bdiv/>
+    <seconds value="2"/>
+    Hello.
+  </track>
+</doclang>

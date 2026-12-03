@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doclang xmlns="https://www.doclang.ai/ns/v0">
+  <!-- an untimed track: cue blocks carry no timestamps and are ordered by position only -->
+  <track class="untimed">
+    <label value="interview"/>
+    <cover><src uri="assets/cover.jpg"/></cover>
+    <bdiv/>
+    <chapter>Introduction</chapter>
+    <voice>John</voice>
+    Hi Mary!
+    <voice><italic>Mary</italic></voice>
+    <bold>Hello</bold> John!
+    <bdiv/>
+    <frame><src uri="assets/slide-1.png"/></frame>
+    <voice>John</voice>Let's look at the first slide.
+    <bdiv/>
+    <chapter>Questions</chapter>
+    Unattributed text.
+  </track>
+</doclang>

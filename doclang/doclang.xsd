@@ -690,11 +690,12 @@
   </xs:element>
 
   <!-- ============================================ -->
-  <!-- TRACK: time-aligned media transcript -->
+  <!-- TRACK: media transcript, time-aligned (class="timed", default) or not (class="untimed") -->
   <!-- element_head + sequence of cue blocks; each cue block is delimited by <bdiv/> -->
-  <!-- (parallel to <ldiv/> for lists) and carries: a mandatory start timestamp, an -->
-  <!-- optional end timestamp, an optional <frame>, an optional <audio>, then an -->
-  <!-- optional transcript of <voice>-attributed turns and inline-formatted text. -->
+  <!-- (parallel to <ldiv/> for lists). In a timed track, it carries a start timestamp and an -->
+  <!-- optional end timestamp; in an untimed track, no timestamps. Then an optional <chapter>, -->
+  <!-- an optional <frame>, an optional <audio>, and an optional -->
+  <!-- transcript of <voice>-attributed turns and inline-formatted text. -->
   <!-- ============================================ -->
 
   <!-- Timestamp component value ranges -->
@@ -778,12 +779,15 @@
     </xs:choice>
   </xs:group>
 
-  <!-- TRACK_CUE_BLOCK: bdiv + start timestamp + optional end timestamp + optional chapter + optional frame/audio + optional transcript -->
+  <!-- TRACK_CUE_BLOCK: bdiv + timing (start timestamp + optional end timestamp) + optional chapter + optional frame/audio + optional transcript -->
+  <!-- The timing is optional here: Schematron requires it in a timed track and forbids it in an untimed one. -->
   <xs:group name="track_cue_block">
     <xs:sequence>
       <xs:element ref="dl:bdiv"/>
-      <xs:group ref="dl:timestamp"/>
-      <xs:group ref="dl:timestamp" minOccurs="0"/>
+      <xs:sequence minOccurs="0">
+        <xs:group ref="dl:timestamp"/>
+        <xs:group ref="dl:timestamp" minOccurs="0"/>
+      </xs:sequence>
       <xs:element ref="dl:chapter" minOccurs="0"/>
       <xs:element ref="dl:frame" minOccurs="0"/>
       <xs:element ref="dl:audio" minOccurs="0"/>
@@ -795,6 +799,7 @@
   <!-- Semantic element: may optionally begin with element_head (per spec.md) -->
   <!-- mixed: raw text of transcript turns, and whitespace between elements -->
   <!-- Schematron enforces: first cue block is a bdiv (after the optional element head and cover) -->
+  <!-- class: "timed" (default) cue blocks each carry a start time; "untimed" cue blocks carry none -->
   <xs:element name="track">
     <xs:complexType mixed="true">
       <xs:sequence>
@@ -802,6 +807,14 @@
         <xs:element ref="dl:cover" minOccurs="0"/>
         <xs:group ref="dl:track_cue_block" minOccurs="0" maxOccurs="unbounded"/>
       </xs:sequence>
+      <xs:attribute name="class" use="optional" default="timed">
+        <xs:simpleType>
+          <xs:restriction base="xs:string">
+            <xs:enumeration value="timed"/>
+            <xs:enumeration value="untimed"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
     </xs:complexType>
   </xs:element>
 

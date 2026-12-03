@@ -685,6 +685,38 @@ def test_layouts_migrate_alike(folder):
     assert all(d == documents[0] for d in documents)
 
 
+# --- track classes down to 0.10 --------------------------------------------------------------------
+
+
+def _from_next(body: str):
+    from lxml import etree
+
+    from doclang.migration._steps import from_next
+    from doclang.migration._tree import Changes
+
+    root, changes = etree.fromstring(f'<doclang xmlns="{NS}">{body}</doclang>'.encode()), Changes()
+    from_next.migrate(root, changes)
+    xml = "".join(etree.tostring(c).decode() for c in root).replace(f' xmlns="{NS}"', "")
+    return xml, [(c["kind"], c["location"]) for c in changes.items]
+
+
+def test_untimed_track_is_dropped():
+    untimed = '<track class="untimed"><bdiv/><voice>A</voice>Hi.</track>'
+    xml, changes = _from_next(f"<text>a</text>{untimed}{TRACK}")
+    assert xml == f"<text>a</text>{TRACK}"
+    assert changes == [("dropped", "/doclang/track[1]")]
+
+
+def test_class_of_a_timed_track_is_removed():
+    xml, changes = _from_next(TRACK.replace("<track>", '<track class="timed">'))
+    assert xml == TRACK
+    assert changes == [("mapped", "/doclang/track")]
+
+
+def test_track_without_class_is_kept_as_is():
+    assert _from_next(TRACK) == (TRACK, [])
+
+
 # --- semantic elements in <marker> down to 0.8 -----------------------------------------------------
 
 

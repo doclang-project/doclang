@@ -385,12 +385,12 @@
   </sch:pattern>
 
   <!-- ============================================ -->
-  <!-- TRACK CUE BLOCK: must open with a start timestamp; no text before it -->
+  <!-- TRACK CUE BLOCK (timed track): must open with a start timestamp; no text before it -->
   <!-- The cue block is the run of siblings after a <bdiv/> up to the next <bdiv/> -->
   <!-- ============================================ -->
 
   <sch:pattern id="track-cue-block">
-    <sch:rule context="dl:track/dl:bdiv">
+    <sch:rule context="dl:track[not(@class = 'untimed')]/dl:bdiv">
       <sch:let name="next-bdiv" value="following-sibling::dl:bdiv[1]"/>
       <sch:let name="cue-content" value="if ($next-bdiv)
                                          then following-sibling::node()[following-sibling::dl:bdiv[1] is $next-bdiv]
@@ -400,13 +400,13 @@
       <sch:let name="text-before-first-elem" value="$cue-content[self::text()][normalize-space(.) != '']
                                                     [not($first-elem) or . &lt;&lt; $first-elem]"/>
 
-      <sch:assert test="not($first-elem) or $first-elem[self::dl:hours or self::dl:minutes or self::dl:seconds]">
-        A track cue block must begin with a start timestamp: its first element must be hours, minutes or seconds.
+      <sch:assert test="exists($first-elem[self::dl:hours or self::dl:minutes or self::dl:seconds])">
+        A cue block of a timed track must begin with a start timestamp: its first element must be hours, minutes or seconds.
         Found: <sch:value-of select="if ($first-elem) then name($first-elem) else 'nothing'"/>
       </sch:assert>
 
       <sch:assert test="empty($text-before-first-elem)">
-        A track cue block must not contain non-whitespace text before its start timestamp.
+        A cue block of a timed track must not contain non-whitespace text before its start timestamp.
         Found: '<sch:value-of select="normalize-space(string-join($text-before-first-elem, ''))"/>'
       </sch:assert>
     </sch:rule>
@@ -451,12 +451,12 @@
   </sch:pattern>
 
   <!-- ============================================ -->
-  <!-- TRACK CUE BLOCK: cue blocks appear in non-decreasing order of start time -->
+  <!-- TRACK CUE BLOCK (timed track): cue blocks appear in non-decreasing order of start time -->
   <!-- (blocks may still overlap, e.g. simultaneous speakers) -->
   <!-- ============================================ -->
 
   <sch:pattern id="track-cue-block-sequence">
-    <sch:rule context="dl:track/dl:bdiv[preceding-sibling::dl:bdiv]">
+    <sch:rule context="dl:track[not(@class = 'untimed')]/dl:bdiv[preceding-sibling::dl:bdiv]">
       <sch:let name="prev-bdiv" value="preceding-sibling::dl:bdiv[1]"/>
 
       <sch:let name="s1" value="following-sibling::dl:seconds[1]"/>
@@ -485,12 +485,12 @@
   </sch:pattern>
 
   <!-- ============================================ -->
-  <!-- TRACK CHAPTER: a <chapter> marks a boundary at its cue block's start time; -->
+  <!-- TRACK CHAPTER (timed track): a <chapter> marks a boundary at its cue block's start time; -->
   <!-- consecutive chapter boundaries must be strictly increasing (no two chapters at one instant) -->
   <!-- ============================================ -->
 
   <sch:pattern id="track-chapter-strictly-increasing">
-    <sch:rule context="dl:track/dl:chapter[preceding-sibling::dl:chapter]">
+    <sch:rule context="dl:track[not(@class = 'untimed')]/dl:chapter[preceding-sibling::dl:chapter]">
       <!-- start time of the cue block this <chapter> belongs to (first timestamp run after its <bdiv>) -->
       <sch:let name="s1" value="preceding-sibling::dl:bdiv[1]/following-sibling::dl:seconds[1]"/>
       <sch:let name="m1" value="$s1/preceding-sibling::*[1][self::dl:minutes]"/>
@@ -518,11 +518,11 @@
   </sch:pattern>
 
   <!-- ============================================ -->
-  <!-- TRACK CUE BLOCK: an <audio> clip spans [start, end], so its cue block needs an end time -->
+  <!-- TRACK CUE BLOCK (timed track): an <audio> clip spans [start, end], so its cue block needs an end time -->
   <!-- ============================================ -->
 
   <sch:pattern id="track-audio-requires-end">
-    <sch:rule context="dl:track/dl:bdiv">
+    <sch:rule context="dl:track[not(@class = 'untimed')]/dl:bdiv">
       <sch:let name="next-bdiv" value="following-sibling::dl:bdiv[1]"/>
       <sch:let name="cue" value="if ($next-bdiv)
                                  then following-sibling::*[following-sibling::dl:bdiv[1] is $next-bdiv]
@@ -530,6 +530,23 @@
 
       <sch:assert test="not($cue[self::dl:audio]) or count($cue[self::dl:seconds]) = 2">
         A track cue block with an audio clip must carry an end time; the clip spans the cue block's interval [start, end].
+      </sch:assert>
+    </sch:rule>
+  </sch:pattern>
+
+  <!-- ============================================ -->
+  <!-- UNTIMED TRACK: cue blocks carry no timestamps -->
+  <!-- Cue blocks are ordered by position only; a <chapter> marks a boundary at its cue block, -->
+  <!-- and a <frame> or <audio> is the still or the recording of its cue block. -->
+  <!-- ============================================ -->
+
+  <sch:pattern id="track-untimed">
+    <sch:rule context="dl:track[@class = 'untimed']">
+      <sch:let name="timestamps" value="dl:hours | dl:minutes | dl:seconds | dl:msecs"/>
+
+      <sch:assert test="empty($timestamps)">
+        A cue block of an untimed track must not carry timestamps.
+        Found: <sch:value-of select="name($timestamps[1])"/>
       </sch:assert>
     </sch:rule>
   </sch:pattern>

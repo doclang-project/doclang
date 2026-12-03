@@ -106,6 +106,7 @@ _FIXED_TOKENS: tuple[str, ...] = (
     "<ldiv><marker>",
     "</marker></ldiv>",
     "<track>",
+    '<track class="untimed">',
     "</track>",
     "<bdiv/>",
     "<cover>",
