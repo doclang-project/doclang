@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <doclang xmlns="https://www.doclang.ai/ns/v0">
-  <!-- the class of a track is "timed" or "untimed" -->
-  <track class="partially_timed">
+  <!-- a cue block may be empty -->
+  <track>
+    <bdiv/>
     <bdiv/>
     <seconds value="2"/>
     Hello.

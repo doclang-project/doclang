@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<doclang xmlns="https://www.doclang.ai/ns/v0">
-  <!-- "timed" is the default class of a track; it may also be stated -->
-  <track class="timed">
-    <bdiv/>
-    <seconds value="2"/>
-    Hello, and welcome.
-  </track>
-</doclang>

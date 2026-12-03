@@ -685,7 +685,7 @@ def test_layouts_migrate_alike(folder):
     assert all(d == documents[0] for d in documents)
 
 
-# --- track classes down to 0.10 --------------------------------------------------------------------
+# --- tracks without times or out of order down to 0.10 ----------------------------------------------
 
 
 def _from_next(body: str):
@@ -700,21 +700,36 @@ def _from_next(body: str):
     return xml, [(c["kind"], c["location"]) for c in changes.items]
 
 
-def test_untimed_track_is_dropped():
-    untimed = '<track class="untimed"><bdiv/><voice>A</voice>Hi.</track>'
-    xml, changes = _from_next(f"<text>a</text>{untimed}{TRACK}")
-    assert xml == f"<text>a</text>{TRACK}"
+def test_cue_blocks_without_a_start_time_are_dropped():
+    body = '<track>\n<bdiv/>\nIntro.\n<bdiv/>\n<seconds value="2"/>\nHello.\n<bdiv/>\nBye.\n</track>'
+    xml, changes = _from_next(body)
+    assert xml == '<track>\n<bdiv/>\n<seconds value="2"/>\nHello.\n</track>'
+    assert changes == [("dropped", "/doclang/track/bdiv[1]"), ("dropped", "/doclang/track/bdiv[3]")]
+
+
+def test_track_without_times_is_dropped():
+    xml, changes = _from_next(f"<track><bdiv/><voice>A</voice>Hi.</track>{TRACK}")
+    assert xml == TRACK
     assert changes == [("dropped", "/doclang/track[1]")]
 
 
-def test_class_of_a_timed_track_is_removed():
-    xml, changes = _from_next(TRACK.replace("<track>", '<track class="timed">'))
-    assert xml == TRACK
-    assert changes == [("mapped", "/doclang/track")]
+@pytest.mark.parametrize(
+    "track",
+    [
+        '<track><bdiv/><seconds value="5"/>b<bdiv/><seconds value="2"/>a</track>',
+        '<track><bdiv/><seconds value="2"/><chapter>A</chapter><bdiv/><seconds value="2"/><chapter>B</chapter></track>',
+        '<track><bdiv/><seconds value="5"/>b<bdiv/>c<bdiv/><seconds value="2"/>a</track>',
+        '<track><bdiv/><minutes value="1"/><seconds value="0"/>b<bdiv/><seconds value="59"/><msecs value="999"/>a</track>',
+    ],
+    ids=["cue blocks", "chapters", "after dropping a cue block", "units"],
+)
+def test_track_out_of_order_is_dropped(track):
+    assert _from_next(track) == ("", [("dropped", "/doclang/track")])
 
 
-def test_track_without_class_is_kept_as_is():
-    assert _from_next(TRACK) == (TRACK, [])
+def test_track_in_order_is_kept_as_is():
+    track = '<track><bdiv/><seconds value="59"/><msecs value="999"/>a<bdiv/><minutes value="1"/><seconds value="0"/>b</track>'
+    assert _from_next(track) == (track, [])
 
 
 # --- semantic elements in <marker> down to 0.8 -----------------------------------------------------
