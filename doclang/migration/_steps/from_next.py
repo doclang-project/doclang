@@ -19,6 +19,20 @@ _UNITS = {"hours": 3_600_000, "minutes": 60_000, "seconds": 1000, "msecs": 1}
 
 def migrate(root: etree._Element, changes: Changes) -> None:
     _time_tracks(root, changes)
+    _wrap_track_groups(root, changes)
+
+
+def _wrap_track_groups(root: etree._Element, changes: Changes) -> None:
+    """Preserve structured transcript groups inside markers allowed by the target schema."""
+    groups = list(root.iterfind(".//{*}track/{*}group"))
+    for group in groups:
+        changes.record("mapped", group, "a transcript <group> was wrapped in a <marker> allowed in the target version")
+    for group in groups:
+        track = group.getparent()
+        marker = track.makeelement(etree.QName(etree.QName(group).namespace, "marker"))
+        marker.tail, group.tail = group.tail, None
+        track.replace(group, marker)
+        marker.append(group)
 
 
 def _time_tracks(root: etree._Element, changes: Changes) -> None:

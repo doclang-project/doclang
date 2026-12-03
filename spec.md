@@ -1605,7 +1605,7 @@ A cue block consists of, in order (see [Timing](#timing) for what its times mean
 - an optional `<chapter>` — a chapter or section title (see [Chapters](#chapters) below), handled like [`<text>`](#text): it may carry its own element head and inline [formatting](#formatting).
 - an optional `<frame>` — a still image for the cue block, with an optional element head and an optional [`<src>`](#src): with a start time, the still at that time. Typically a video frame, but equally a slide, a keyframe, or any representative still for that moment. (For a track-wide image, use `<cover>` instead.)
 - an optional `<audio>` — the recording of the cue block, with the same shape as `<frame>`. With a start time, it is the recording over the cue block's interval `[start, end]`: a temporal crop of the track's audio. The timestamps, not the clip, are authoritative. Without a start time, it is the recording of the cue block, with no time of its own (for example, one audio file per utterance).
-- an optional **transcript**: a sequence of speaker turns. A turn is an optional `<voice>` (the speaker attribution, which may itself be styled) followed by the spoken text with inline [formatting](#formatting); it runs until the next `<voice>` or the end of the cue block. An empty `<voice/>` ends the current speaker's turn — the text after it is unattributed. How unattributed text is interpreted — e.g. as an unknown speaker, no speaker (e.g. a sound description), continuation of the last named speaker, etc. — is application-defined.
+- an optional **transcript**: a sequence of speaker turns. A turn is an optional `<voice>` (the speaker attribution, which may itself be styled) followed by text with inline [formatting](#formatting) or [`<group>`](#group) elements containing structured blocks such as paragraphs, displayed formulas, and lists. It runs until the next `<voice>` or the end of the cue block. An empty `<voice/>` ends the current speaker's turn. The content after it is unattributed. How unattributed content is interpreted (for example as an unknown speaker, a sound description, or a continuation of the last named speaker) is application-defined.
 
 Minimal cue block (start time and one line of text) — `<hours>`, `<minutes>` and `<msecs>` omitted:
 
@@ -1710,6 +1710,25 @@ A transcript without timing — for example one whose timing is unknown or was n
   <frame><src uri="assets/slides/1.png"/></frame>
   <audio><src uri="assets/clips/2.opus"/></audio>
   <voice>John</voice>Let's look at the first slide.
+</track>
+```
+
+An untimed cue can use a `<group>` to preserve the structure of a speaker's turn:
+
+```xml
+<track>
+  <bdiv/>
+  <voice>user</voice>
+  <group>
+    <text>Find <formula>g(10)</formula> given</text>
+    <formula>g(x+y) = g(x) + g(y), \quad g(3) = 4.</formula>
+  </group>
+  <bdiv/>
+  <voice>assistant</voice>
+  <group>
+    <text>By additivity, <formula>g(1) = 4/3</formula>.</text>
+    <formula>g(10) = 10g(1) = \frac{40}{3}.</formula>
+  </group>
 </track>
 ```
 
@@ -2652,7 +2671,7 @@ None
 
 ##### `<track>`
 
-Captures a media transcript (subtitles, captions, or diarized speech). The body may open with a single [`<cover>`](#cover) (a track-wide image), then a sequence of cue blocks, each introduced by a [`<bdiv>`](#bdiv) delimiter; a non-empty [`<track>`](#track) body must begin with a [`<cover>`](#cover) or a [`<bdiv>`](#bdiv). A cue block carries an optional start time and, after it, an optional end time (each a run of [`<hours>`](#hours)/[`<minutes>`](#minutes)/[`<seconds>`](#seconds)/[`<msecs>`](#msecs)), an optional [`<chapter>`](#chapter), an optional [`<frame>`](#frame), an optional [`<audio>`](#audio), and an optional transcript of [`<voice>`](#voice)-attributed turns.
+Captures a media transcript (subtitles, captions, or diarized speech). The body may open with a single [`<cover>`](#cover) (a track-wide image), then a sequence of cue blocks, each introduced by a [`<bdiv>`](#bdiv) delimiter; a non-empty [`<track>`](#track) body must begin with a [`<cover>`](#cover) or a [`<bdiv>`](#bdiv). A cue block carries an optional start time and, after it, an optional end time (each a run of [`<hours>`](#hours)/[`<minutes>`](#minutes)/[`<seconds>`](#seconds)/[`<msecs>`](#msecs)), an optional [`<chapter>`](#chapter), an optional [`<frame>`](#frame), an optional [`<audio>`](#audio), and an optional transcript of [`<voice>`](#voice)-attributed turns with inline or grouped content.
 
 ###### Allowed context
 
@@ -2668,7 +2687,7 @@ None
 | --- | --- |
 | Element head | Allowed |
 | Raw text | Only within a cue block transcript |
-| Primary semantic elements | [`<cover>`](#cover) before the first cue block; within cue blocks, [`<chapter>`](#chapter), [`<frame>`](#frame), [`<audio>`](#audio), and [`<voice>`](#voice) |
+| Primary semantic elements | [`<cover>`](#cover) before the first cue block; within cue blocks, [`<chapter>`](#chapter), [`<frame>`](#frame), [`<audio>`](#audio), [`<voice>`](#voice), and [`<group>`](#group) |
 
 ###### Example
 

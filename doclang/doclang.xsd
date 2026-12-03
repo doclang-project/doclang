@@ -769,11 +769,12 @@
   <!-- Same content model as <text>; effective only from the start time of the cue block that carries it -->
   <xs:element name="chapter" type="dl:component_with_semantic_seq"/>
 
-  <!-- Transcript region: <voice>-attributed turns plus inline-formatted / raw text -->
+  <!-- Transcript region: <voice>-attributed turns with inline or grouped content -->
   <xs:group name="transcript_content">
     <xs:choice>
       <xs:element ref="dl:content"/>
       <xs:element ref="dl:voice"/>
+      <xs:element ref="dl:group"/>
       <xs:group ref="dl:headless_txt"/>
     </xs:choice>
   </xs:group>

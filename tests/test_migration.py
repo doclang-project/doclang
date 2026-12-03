@@ -732,6 +732,16 @@ def test_track_in_order_is_kept_as_is():
     assert _from_next(track) == (track, [])
 
 
+def test_timed_transcript_group_is_preserved_in_a_marker(tmp_path):
+    group = "<group><text>It follows that</text><formula>x = 4</formula></group>"
+    start = '<track><bdiv/><seconds value="2"/><voice>A</voice>'
+    end = " That is the result.</track>"
+    result = migrate(_doc(tmp_path, f"{start}{group}{end}", version=NEXT), to=NEWEST)
+
+    assert f"{start}<marker>{group}</marker>{end}" in result.xml
+    assert [(c["kind"], c["location"]) for c in result.changes] == [("mapped", "/doclang/track/group")]
+
+
 # --- semantic elements in <marker> down to 0.8 -----------------------------------------------------
 
 
