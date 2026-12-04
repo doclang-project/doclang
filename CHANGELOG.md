@@ -1,3 +1,8 @@
+## [v0.11.0](https://github.com/doclang-project/doclang/releases/tag/v0.11.0)
+
+* move track recommendations to Annex C (#251)
+* generalize tracks with optional times and rich turns (#250)
+
 ## [v0.10.1](https://github.com/doclang-project/doclang/releases/tag/v0.10.1)
 
 * fix source example comments in tooling README (#244)
