@@ -691,11 +691,11 @@ def test_layouts_migrate_alike(folder):
 def _from_next(body: str):
     from lxml import etree
 
-    from doclang.migration._steps import from_next
+    from doclang.migration._steps import v0_11_to_0_10
     from doclang.migration._tree import Changes
 
     root, changes = etree.fromstring(f'<doclang xmlns="{NS}">{body}</doclang>'.encode()), Changes()
-    from_next.migrate(root, changes)
+    v0_11_to_0_10.migrate(root, changes)
     xml = "".join(etree.tostring(c).decode() for c in root).replace(f' xmlns="{NS}"', "")
     return xml, [(c["kind"], c["location"]) for c in changes.items]
 
@@ -790,7 +790,7 @@ def test_semantic_elements_in_a_transcript_migrate_to_a_valid_document(tmp_path)
         '<track><bdiv/><seconds value="2"/><voice>A</voice><text>One.</text><formula>x</formula>'
         "<list><ldiv/>item</list>That is it.</track>"
     )
-    result = migrate(_doc(tmp_path, body, version=NEXT), to=NEWEST)  # validated against the target
+    result = migrate(_doc(tmp_path, body, version="0.11"), to="0.10")  # validated against the target
     assert "<voice>A</voice>One. x That is it.</track>" in result.xml  # the turn is a virtual <text>: x is inline
 
 
