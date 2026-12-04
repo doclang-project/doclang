@@ -1743,16 +1743,7 @@ A transcript without timing — for example one whose timing is unknown or was n
 - A cue block with a start time and an `<audio>` must have an end time.
 - `<cover>`, `<bdiv>`, `<chapter>`, `<frame>`, `<audio>`, `<voice>`, and the timestamp elements may only appear inside a `<track>`.
 
-DocLang does not check the times of different cue blocks against each other.
-
-#### Track recommendations
-
-Producers SHOULD:
-
-- assign a start time either to every cue block of a given track, or to none;
-- in a track whose cue blocks have start times, put the cue blocks in non-decreasing order of start time and make the chapters begin at strictly increasing times.
-
-How consumers interpret a track that does not follow these recommendations is application-defined.
+DocLang does not check the times of different cue blocks against each other. For recommendations, see [Annex C](#annex-c-informative-recommendations); how consumers interpret a track that does not follow them is application-defined.
 
 ### Split structure
 
@@ -3693,6 +3684,13 @@ To improve interoperability and reduce naming collisions, the following recommen
 - For private or local use where formal namespaces are not used, producers SHOULD use collision-resistant element names prefixed with a stable organization or project identifier (e.g. `acme_`).
 - Producers SHOULD avoid ambiguous generic names such as `item`, `meta`, or `data` unless these are clearly scoped by namespace or equivalent prefixing.
 - Producers SHOULD document custom vocabularies (intended meaning, value domains, and versioning policy) when documents are shared across tools or organizations.
+
+#### Track timing
+
+For the times of a [`<track>`](#track)'s cue blocks, producers SHOULD:
+
+- assign a start time either to every cue block of a given track, or to none;
+- in a track whose cue blocks have start times, put the cue blocks in non-decreasing order of start time and make the chapters begin at strictly increasing times.
 
 #### Token vocabulary
 
