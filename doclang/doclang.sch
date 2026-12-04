@@ -15,7 +15,7 @@
 
   <!-- ============================================ -->
   <!-- NOTE: Element head order is enforced by XSD element_head group -->
-  <!-- Schematron only validates structural tokens (ldiv for lists, cell tokens for tables) -->
+  <!-- Schematron only validates structural tokens (ldiv for lists, cell tokens for tables, bdiv for tracks) -->
   <!-- ============================================ -->
 
   <!-- ============================================ -->
@@ -403,6 +403,31 @@
       <sch:assert test="empty($text-before-first-elem) or not($first-elem[self::dl:hours or self::dl:minutes or self::dl:seconds])">
         A track cue block must not contain non-whitespace text before its start timestamp.
         Found: '<sch:value-of select="normalize-space(string-join($text-before-first-elem, ''))"/>'
+      </sch:assert>
+    </sch:rule>
+  </sch:pattern>
+
+  <!-- ============================================ -->
+  <!-- VIRTUAL TEXT IN TRACKS: Element head must precede content -->
+  <!-- A transcript turn (content after a <bdiv/> or a <voice>, up to the next of either) -->
+  <!-- acts as a virtual <text> and must follow the same element head rules -->
+  <!-- ============================================ -->
+
+  <sch:pattern id="track-virtual-text-element-head">
+    <sch:rule context="dl:track/dl:bdiv | dl:track/dl:voice">
+      <sch:let name="next-turn" value="following-sibling::*[self::dl:bdiv or self::dl:voice][1]"/>
+      <sch:let name="turn-content" value="if ($next-turn)
+                                          then following-sibling::node()[. &lt;&lt; $next-turn]
+                                          else following-sibling::node()"/>
+
+      <sch:let name="header-elements" value="$turn-content[self::dl:label or self::dl:thread or self::dl:xref or self::dl:href or self::dl:layer or self::dl:location or self::dl:caption or self::dl:description or self::dl:summary or self::dl:custom]"/>
+
+      <!-- compared by position in the document (not by value: e.g. empty elements would all be equal) -->
+      <sch:let name="text-before-header" value="$turn-content[self::text()][normalize-space(.) != ''][. &lt;&lt; $header-elements[1]]"/>
+
+      <sch:assert test="empty($text-before-header)">
+        In transcript turns (virtual text), property elements in the element head (label, thread, xref, href, layer, location, caption, description, summary, custom) must appear before any non-whitespace text content.
+        Found non-whitespace text before element head: '<sch:value-of select="normalize-space(string-join($text-before-header, ''))"/>'
       </sch:assert>
     </sch:rule>
   </sch:pattern>

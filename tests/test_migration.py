@@ -732,14 +732,66 @@ def test_track_in_order_is_kept_as_is():
     assert _from_next(track) == (track, [])
 
 
-def test_timed_transcript_group_is_preserved_in_a_marker(tmp_path):
-    group = "<group><text>It follows that</text><formula>x = 4</formula></group>"
-    start = '<track><bdiv/><seconds value="2"/><voice>A</voice>'
-    end = " That is the result.</track>"
-    result = migrate(_doc(tmp_path, f"{start}{group}{end}", version=NEXT), to=NEWEST)
+def test_text_and_groups_with_text_level_content_in_a_transcript_are_unwrapped():
+    group = "<group><text>Hello <bold>you</bold></text><text>again.</text></group>"
+    xml, changes = _from_next(f'<track><bdiv/><seconds value="2"/><voice>A</voice>Well:{group}Bye.</track>')
+    assert xml == '<track><bdiv/><seconds value="2"/><voice>A</voice>Well: Hello <bold>you</bold> again. Bye.</track>'
+    assert changes == [("mapped", "/doclang/track/group")]
 
-    assert f"{start}<marker>{group}</marker>{end}" in result.xml
-    assert [(c["kind"], c["location"]) for c in result.changes] == [("mapped", "/doclang/track/group")]
+
+def test_other_semantic_elements_in_a_transcript_are_dropped():
+    reasoning = '<group><label value="reasoning"/><text>Hmm.</text></group>'
+    body = (  # the formula is displayed: the turn has no raw text, so it is not part of a virtual <text>
+        f'<track><bdiv/><seconds value="2"/><voice>A</voice>{reasoning}<text>So:</text><formula>x = 1</formula>'
+        "<voice>B</voice>Yes.</track>"
+    )
+    xml, changes = _from_next(body)
+    assert xml == '<track><bdiv/><seconds value="2"/><voice>A</voice>So:<voice>B</voice>Yes.</track>'
+    assert changes == [
+        ("dropped", "/doclang/track/group"),
+        ("mapped", "/doclang/track/text"),
+        ("dropped", "/doclang/track/formula"),
+    ]
+
+
+def test_inline_formulas_and_code_in_a_transcript_are_replaced_by_their_source():
+    code = '<code><label value="Python"/><content>ap_sum(a, d, n)</content></code>'
+    body = (
+        f'<track><bdiv/><seconds value="2"/><voice>A</voice>The first <formula>n</formula> terms, see {code}.'
+        "<voice>B</voice><text>Let <formula>x = 1</formula>.</text></track>"
+    )
+    xml, changes = _from_next(body)
+    assert xml == (
+        '<track><bdiv/><seconds value="2"/><voice>A</voice>The first n terms, see ap_sum(a, d, n).'
+        "<voice>B</voice>Let x = 1.</track>"
+    )
+    assert changes == [
+        ("mapped", "/doclang/track/formula"),
+        ("mapped", "/doclang/track/code"),
+        ("mapped", "/doclang/track/text"),
+        ("mapped", "/doclang/track/text/formula"),
+    ]
+
+
+def test_element_heads_in_a_transcript_are_dropped():
+    body = (
+        '<track><label value="conversation"/><bdiv/><seconds value="2"/><voice>A</voice>'
+        '<label value="reasoning"/>Hmm.<voice>B</voice>Yes.</track>'
+    )
+    xml, changes = _from_next(body)
+    assert xml == (
+        '<track><label value="conversation"/><bdiv/><seconds value="2"/><voice>A</voice>Hmm.<voice>B</voice>Yes.</track>'
+    )
+    assert changes == [("dropped", "/doclang/track/label[2]")]
+
+
+def test_semantic_elements_in_a_transcript_migrate_to_a_valid_document(tmp_path):
+    body = (
+        '<track><bdiv/><seconds value="2"/><voice>A</voice><text>One.</text><formula>x</formula>'
+        "<list><ldiv/>item</list>That is it.</track>"
+    )
+    result = migrate(_doc(tmp_path, body, version=NEXT), to=NEWEST)  # validated against the target
+    assert "<voice>A</voice>One. x That is it.</track>" in result.xml  # the turn is a virtual <text>: x is inline
 
 
 # --- semantic elements in <marker> down to 0.8 -----------------------------------------------------

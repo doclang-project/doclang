@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doclang xmlns="https://www.doclang.ai/ns/v0">
+  <!-- the element head of a turn's virtual <text> must come before its text -->
+  <track>
+    <bdiv/>
+    <voice>assistant</voice>
+    Pairing the first and last terms.
+    <label value="note"/>
+  </track>
+</doclang>

@@ -244,8 +244,7 @@ The rules below do not apply to attribute values, which are subject to XML attri
 
 A *text block* is defined as any of the following:
 - the body of an element in which raw text is allowed directly (raw text content type "Allowed" in [Annex A](#annex-a-normative-reference)), unless that element is part of another text block (e.g. `<bold>` within `<text>`);
-- the body of a virtual [`<text>`](#text);
-- the spoken text of a transcript turn (see [`<track>`](#track)).
+- the body of a virtual [`<text>`](#text).
 
 When reading a text block, XML comments and processing instructions within it, as well as the [element heads](#element-head) of the elements within it, are disregarded, as if they were removed. The elements of such element heads are read separately: e.g. a `<caption>` forms a text block of its own, to which the same rules apply.
 
@@ -1592,7 +1591,7 @@ Detailed examples can be seen here: [Form Examples](/examples/form/form-examples
 
 ### Tracks
 
-A `<track>` captures a media transcript — subtitles, captions, or diarized speech associated with an audio or video recording. It is a [semantic element](#semantic-elements) and may begin with an [element head](#element-head).
+A `<track>` captures a sequence of cue blocks, each of which may carry [`<voice>`](#voice) attributions and may be aligned with a timeline — for example, a media transcript (subtitles, captions, or diarized speech associated with an audio or video recording) or a conversation. It is a [semantic element](#semantic-elements) and may begin with an [element head](#element-head).
 
 The body of a `<track>` may begin with a single `<cover>` — a representative image for the track as a whole (podcast artwork, a poster, a title card). It has the same shape as `<frame>` (an optional element head followed by an optional [`<src>`](#src)).
 
@@ -1605,7 +1604,7 @@ A cue block consists of, in order (see [Timing](#timing) for what its times mean
 - an optional `<chapter>` — a chapter or section title (see [Chapters](#chapters) below), handled like [`<text>`](#text): it may carry its own element head and inline [formatting](#formatting).
 - an optional `<frame>` — a still image for the cue block, with an optional element head and an optional [`<src>`](#src): with a start time, the still at that time. Typically a video frame, but equally a slide, a keyframe, or any representative still for that moment. (For a track-wide image, use `<cover>` instead.)
 - an optional `<audio>` — the recording of the cue block, with the same shape as `<frame>`. With a start time, it is the recording over the cue block's interval `[start, end]`: a temporal crop of the track's audio. The timestamps, not the clip, are authoritative. Without a start time, it is the recording of the cue block, with no time of its own (for example, one audio file per utterance).
-- an optional **transcript**: a sequence of speaker turns. A turn is an optional `<voice>` (the speaker attribution, which may itself be styled) followed by text with inline [formatting](#formatting) or [`<group>`](#group) elements containing structured blocks such as paragraphs, displayed formulas, and lists. It runs until the next `<voice>` or the end of the cue block. An empty `<voice/>` ends the current speaker's turn. The content after it is unattributed. How unattributed content is interpreted (for example as an unknown speaker, a sound description, or a continuation of the last named speaker) is application-defined.
+- an optional **transcript**: a sequence of turns. A turn is an optional [`<voice>`](#voice) (the attribution, e.g. a speaker or a role in a conversation) followed by its content, which can be a virtual [`<text>`](#text) or any semantic element sequence. A turn runs until the next `<voice>` or the end of the cue block, and its attribution covers all of its content. An empty `<voice/>` ends the current turn. The content after it is unattributed. How unattributed content is interpreted (for example as an unknown speaker, a sound description, or a continuation of the last named speaker) is application-defined.
 
 Minimal cue block (start time and one line of text) — `<hours>`, `<minutes>` and `<msecs>` omitted:
 
@@ -1657,7 +1656,7 @@ Crossing the hour mark, and an unattributed turn:
 </track>
 ```
 
-The kind of a track —for example whether it is audio-only or video— is not modelled explicitly. A producer that wants to record it may do so informally with a [`<label>`](#label) in the track's element head (`audio`, `video`, `podcast`, `screencast` etc.); label values are open and not validated. For instance:
+The kind of a track —for example whether it is audio-only or video— is not modelled explicitly. A producer that wants to record it may do so informally with a [`<label>`](#label) in the track's element head (`audio`, `video`, `podcast`, `screencast`, `conversation` etc.); label values are open and not validated. For instance:
 
 ```xml
 <track>
@@ -1667,6 +1666,27 @@ The kind of a track —for example whether it is audio-only or video— is not m
   <seconds value="2"/>
   <voice>Host</voice>
   Welcome back to the show.
+</track>
+```
+
+A conversation without timing, with turns as virtual [`<text>`](#text)s or as semantic elements:
+
+```xml
+<track>
+  <label value="conversation"/>
+  <bdiv/>
+  <voice>user</voice>
+  How is compound interest computed?
+  <bdiv/>
+  <voice>assistant</voice>
+  <text>After <formula>n</formula> years at rate <formula>r</formula>, a principal <formula>P</formula> grows to:</text>
+  <formula>A = P(1 + r)^n</formula>
+  <bdiv/>
+  <voice>user</voice>
+  And in Python?
+  <bdiv/>
+  <voice>assistant</voice>
+  <code><label value="Python"/><content>def compound(p, r, n): return p * (1 + r) ** n</content></code>
 </track>
 ```
 
@@ -1710,25 +1730,6 @@ A transcript without timing — for example one whose timing is unknown or was n
   <frame><src uri="assets/slides/1.png"/></frame>
   <audio><src uri="assets/clips/2.opus"/></audio>
   <voice>John</voice>Let's look at the first slide.
-</track>
-```
-
-An untimed cue can use a `<group>` to preserve the structure of a speaker's turn:
-
-```xml
-<track>
-  <bdiv/>
-  <voice>user</voice>
-  <group>
-    <text>Find <formula>g(10)</formula> given</text>
-    <formula>g(x+y) = g(x) + g(y), \quad g(3) = 4.</formula>
-  </group>
-  <bdiv/>
-  <voice>assistant</voice>
-  <group>
-    <text>By additivity, <formula>g(1) = 4/3</formula>.</text>
-    <formula>g(10) = 10g(1) = \frac{40}{3}.</formula>
-  </group>
 </track>
 ```
 
@@ -2261,7 +2262,7 @@ None (empty element).
 
 ##### `<text>`
 
-Represents a piece of cohesive text as that would appear in a paragraph. A list item, or a cell of a [`<table>`](#table), [`<index>`](#index) or [`<tabular>`](#tabular), may also consist of raw text, optionally preceded by an element head, without wrapping [`<text>`](#text) tags. Such content is called a *virtual [`<text>`](#text)* and is interpreted exactly as if it were wrapped in [`<text>`](#text) tags.
+Represents a piece of cohesive text as that would appear in a paragraph. A list item, a cell of a [`<table>`](#table), [`<index>`](#index) or [`<tabular>`](#tabular), or a transcript turn of a [`<track>`](#track)'s cue block, may also consist of raw text, optionally preceded by an element head, without wrapping [`<text>`](#text) tags. Such content is called a *virtual [`<text>`](#text)* and is interpreted exactly as if it were wrapped in [`<text>`](#text) tags.
 
 ###### Allowed context
 
@@ -2399,8 +2400,8 @@ Any context that allows semantic elements.
 
 | Content type | Allowed / Not allowed |
 | --- | --- |
-| Element head | TRUE, also on cell level in case of virtual [`<text>`](#text) |
-| Raw text | Only on cell level, in case of virtual [`<text>`](#text) |
+| Element head | TRUE, also on list item level in case of virtual [`<text>`](#text) |
+| Raw text | Only on list item level, in case of virtual [`<text>`](#text) |
 | Primary semantic elements | Allowed |
 
 ##### `<table>`
@@ -2671,7 +2672,7 @@ None
 
 ##### `<track>`
 
-Captures a media transcript (subtitles, captions, or diarized speech). The body may open with a single [`<cover>`](#cover) (a track-wide image), then a sequence of cue blocks, each introduced by a [`<bdiv>`](#bdiv) delimiter; a non-empty [`<track>`](#track) body must begin with a [`<cover>`](#cover) or a [`<bdiv>`](#bdiv). A cue block carries an optional start time and, after it, an optional end time (each a run of [`<hours>`](#hours)/[`<minutes>`](#minutes)/[`<seconds>`](#seconds)/[`<msecs>`](#msecs)), an optional [`<chapter>`](#chapter), an optional [`<frame>`](#frame), an optional [`<audio>`](#audio), and an optional transcript of [`<voice>`](#voice)-attributed turns with inline or grouped content.
+Captures a sequence of cue blocks, which may carry [`<voice>`](#voice) attributions and be aligned with a timeline, e.g. a media transcript (subtitles, captions, or diarized speech) or a conversation. The body may open with a single [`<cover>`](#cover) (a track-wide image), then a sequence of cue blocks, each introduced by a [`<bdiv>`](#bdiv) delimiter; a non-empty [`<track>`](#track) body must begin with a [`<cover>`](#cover) or a [`<bdiv>`](#bdiv). A cue block carries an optional start time and, after it, an optional end time (each a run of [`<hours>`](#hours)/[`<minutes>`](#minutes)/[`<seconds>`](#seconds)/[`<msecs>`](#msecs)), an optional [`<chapter>`](#chapter), an optional [`<frame>`](#frame), an optional [`<audio>`](#audio), and an optional transcript: a sequence of turns, each an optional [`<voice>`](#voice) followed by any semantic element sequence or a virtual [`<text>`](#text), as in a list item.
 
 ###### Allowed context
 
@@ -2685,9 +2686,9 @@ None
 
 | Content type | Allowed / Not allowed |
 | --- | --- |
-| Element head | Allowed |
-| Raw text | Only within a cue block transcript |
-| Primary semantic elements | [`<cover>`](#cover) before the first cue block; within cue blocks, [`<chapter>`](#chapter), [`<frame>`](#frame), [`<audio>`](#audio), [`<voice>`](#voice), and [`<group>`](#group) |
+| Element head | TRUE, also on turn level in case of virtual [`<text>`](#text) |
+| Raw text | Only on turn level, in case of virtual [`<text>`](#text) |
+| Primary semantic elements | [`<cover>`](#cover) before the first cue block; within cue blocks, [`<chapter>`](#chapter), [`<frame>`](#frame), [`<audio>`](#audio), [`<voice>`](#voice), and, in the transcript, any |
 
 ###### Example
 
@@ -2772,7 +2773,7 @@ None
 
 ##### `<voice>`
 
-Speaker attribution for a transcript turn within a [`<track>`](#track) cue block. Handled like [`<text>`](#text) (may carry its own element head and inline formatting).
+Attribution of a transcript turn (e.g. a speaker or a role in a conversation) within a [`<track>`](#track) cue block. Handled like [`<text>`](#text) (may carry its own element head and inline formatting).
 
 ###### Allowed context
 
