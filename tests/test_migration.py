@@ -685,6 +685,115 @@ def test_layouts_migrate_alike(folder):
     assert all(d == documents[0] for d in documents)
 
 
+# --- tracks without times or out of order down to 0.10 ----------------------------------------------
+
+
+def _from_next(body: str):
+    from lxml import etree
+
+    from doclang.migration._steps import from_next
+    from doclang.migration._tree import Changes
+
+    root, changes = etree.fromstring(f'<doclang xmlns="{NS}">{body}</doclang>'.encode()), Changes()
+    from_next.migrate(root, changes)
+    xml = "".join(etree.tostring(c).decode() for c in root).replace(f' xmlns="{NS}"', "")
+    return xml, [(c["kind"], c["location"]) for c in changes.items]
+
+
+def test_cue_blocks_without_a_start_time_are_dropped():
+    body = '<track>\n<bdiv/>\nIntro.\n<bdiv/>\n<seconds value="2"/>\nHello.\n<bdiv/>\nBye.\n</track>'
+    xml, changes = _from_next(body)
+    assert xml == '<track>\n<bdiv/>\n<seconds value="2"/>\nHello.\n</track>'
+    assert changes == [("dropped", "/doclang/track/bdiv[1]"), ("dropped", "/doclang/track/bdiv[3]")]
+
+
+def test_track_without_times_is_dropped():
+    xml, changes = _from_next(f"<track><bdiv/><voice>A</voice>Hi.</track>{TRACK}")
+    assert xml == TRACK
+    assert changes == [("dropped", "/doclang/track[1]")]
+
+
+@pytest.mark.parametrize(
+    "track",
+    [
+        '<track><bdiv/><seconds value="5"/>b<bdiv/><seconds value="2"/>a</track>',
+        '<track><bdiv/><seconds value="2"/><chapter>A</chapter><bdiv/><seconds value="2"/><chapter>B</chapter></track>',
+        '<track><bdiv/><seconds value="5"/>b<bdiv/>c<bdiv/><seconds value="2"/>a</track>',
+        '<track><bdiv/><minutes value="1"/><seconds value="0"/>b<bdiv/><seconds value="59"/><msecs value="999"/>a</track>',
+    ],
+    ids=["cue blocks", "chapters", "after dropping a cue block", "units"],
+)
+def test_track_out_of_order_is_dropped(track):
+    assert _from_next(track) == ("", [("dropped", "/doclang/track")])
+
+
+def test_track_in_order_is_kept_as_is():
+    track = '<track><bdiv/><seconds value="59"/><msecs value="999"/>a<bdiv/><minutes value="1"/><seconds value="0"/>b</track>'
+    assert _from_next(track) == (track, [])
+
+
+def test_text_and_groups_with_text_level_content_in_a_transcript_are_unwrapped():
+    group = "<group><text>Hello <bold>you</bold></text><text>again.</text></group>"
+    xml, changes = _from_next(f'<track><bdiv/><seconds value="2"/><voice>A</voice>Well:{group}Bye.</track>')
+    assert xml == '<track><bdiv/><seconds value="2"/><voice>A</voice>Well: Hello <bold>you</bold> again. Bye.</track>'
+    assert changes == [("mapped", "/doclang/track/group")]
+
+
+def test_other_semantic_elements_in_a_transcript_are_dropped():
+    reasoning = '<group><label value="reasoning"/><text>Hmm.</text></group>'
+    body = (  # the formula is displayed: the turn has no raw text, so it is not part of a virtual <text>
+        f'<track><bdiv/><seconds value="2"/><voice>A</voice>{reasoning}<text>So:</text><formula>x = 1</formula>'
+        "<voice>B</voice>Yes.</track>"
+    )
+    xml, changes = _from_next(body)
+    assert xml == '<track><bdiv/><seconds value="2"/><voice>A</voice>So:<voice>B</voice>Yes.</track>'
+    assert changes == [
+        ("dropped", "/doclang/track/group"),
+        ("mapped", "/doclang/track/text"),
+        ("dropped", "/doclang/track/formula"),
+    ]
+
+
+def test_inline_formulas_and_code_in_a_transcript_are_replaced_by_their_source():
+    code = '<code><label value="Python"/><content>ap_sum(a, d, n)</content></code>'
+    body = (
+        f'<track><bdiv/><seconds value="2"/><voice>A</voice>The first <formula>n</formula> terms, see {code}.'
+        "<voice>B</voice><text>Let <formula>x = 1</formula>.</text></track>"
+    )
+    xml, changes = _from_next(body)
+    assert xml == (
+        '<track><bdiv/><seconds value="2"/><voice>A</voice>The first n terms, see ap_sum(a, d, n).'
+        "<voice>B</voice>Let x = 1.</track>"
+    )
+    assert changes == [
+        ("mapped", "/doclang/track/formula"),
+        ("mapped", "/doclang/track/code"),
+        ("mapped", "/doclang/track/text"),
+        ("mapped", "/doclang/track/text/formula"),
+    ]
+
+
+def test_element_heads_in_a_transcript_are_dropped():
+    body = (
+        '<track><label value="conversation"/><bdiv/><seconds value="2"/><voice>A</voice>'
+        '<label value="reasoning"/>Hmm.<voice>B</voice>Yes.</track>'
+    )
+    xml, changes = _from_next(body)
+    assert xml == (
+        '<track><label value="conversation"/><bdiv/><seconds value="2"/><voice>A</voice>Hmm.<voice>B</voice>Yes.</track>'
+    )
+    assert changes == [("dropped", "/doclang/track/label[2]")]
+
+
+def test_semantic_elements_in_a_transcript_migrate_to_a_valid_document(tmp_path):
+    body = (
+        '<track><bdiv/><seconds value="2"/><voice>A</voice><text>One.</text><formula>x</formula>'
+        "<list><ldiv/>item</list>That is it.</track>"
+    )
+    result = migrate(_doc(tmp_path, body, version=NEXT), to=NEWEST)  # validated against the target
+    assert "<voice>A</voice>One. x That is it.</track>" in result.xml  # the turn is a virtual <text>: x is inline
+
+
 # --- semantic elements in <marker> down to 0.8 -----------------------------------------------------
 
 

@@ -15,7 +15,7 @@
 
   <!-- ============================================ -->
   <!-- NOTE: Element head order is enforced by XSD element_head group -->
-  <!-- Schematron only validates structural tokens (ldiv for lists, cell tokens for tables) -->
+  <!-- Schematron only validates structural tokens (ldiv for lists, cell tokens for tables, bdiv for tracks) -->
   <!-- ============================================ -->
 
   <!-- ============================================ -->
@@ -385,7 +385,7 @@
   </sch:pattern>
 
   <!-- ============================================ -->
-  <!-- TRACK CUE BLOCK: must open with a start timestamp; no text before it -->
+  <!-- TRACK CUE BLOCK: no text before its start timestamp, when it has one -->
   <!-- The cue block is the run of siblings after a <bdiv/> up to the next <bdiv/> -->
   <!-- ============================================ -->
 
@@ -400,14 +400,34 @@
       <sch:let name="text-before-first-elem" value="$cue-content[self::text()][normalize-space(.) != '']
                                                     [not($first-elem) or . &lt;&lt; $first-elem]"/>
 
-      <sch:assert test="not($first-elem) or $first-elem[self::dl:hours or self::dl:minutes or self::dl:seconds]">
-        A track cue block must begin with a start timestamp: its first element must be hours, minutes or seconds.
-        Found: <sch:value-of select="if ($first-elem) then name($first-elem) else 'nothing'"/>
-      </sch:assert>
-
-      <sch:assert test="empty($text-before-first-elem)">
+      <sch:assert test="empty($text-before-first-elem) or not($first-elem[self::dl:hours or self::dl:minutes or self::dl:seconds])">
         A track cue block must not contain non-whitespace text before its start timestamp.
         Found: '<sch:value-of select="normalize-space(string-join($text-before-first-elem, ''))"/>'
+      </sch:assert>
+    </sch:rule>
+  </sch:pattern>
+
+  <!-- ============================================ -->
+  <!-- VIRTUAL TEXT IN TRACKS: Element head must precede content -->
+  <!-- A transcript turn (content after a <bdiv/> or a <voice>, up to the next of either) -->
+  <!-- acts as a virtual <text> and must follow the same element head rules -->
+  <!-- ============================================ -->
+
+  <sch:pattern id="track-virtual-text-element-head">
+    <sch:rule context="dl:track/dl:bdiv | dl:track/dl:voice">
+      <sch:let name="next-turn" value="following-sibling::*[self::dl:bdiv or self::dl:voice][1]"/>
+      <sch:let name="turn-content" value="if ($next-turn)
+                                          then following-sibling::node()[. &lt;&lt; $next-turn]
+                                          else following-sibling::node()"/>
+
+      <sch:let name="header-elements" value="$turn-content[self::dl:label or self::dl:thread or self::dl:xref or self::dl:href or self::dl:layer or self::dl:location or self::dl:caption or self::dl:description or self::dl:summary or self::dl:custom]"/>
+
+      <!-- compared by position in the document (not by value: e.g. empty elements would all be equal) -->
+      <sch:let name="text-before-header" value="$turn-content[self::text()][normalize-space(.) != ''][. &lt;&lt; $header-elements[1]]"/>
+
+      <sch:assert test="empty($text-before-header)">
+        In transcript turns (virtual text), property elements in the element head (label, thread, xref, href, layer, location, caption, description, summary, custom) must appear before any non-whitespace text content.
+        Found non-whitespace text before element head: '<sch:value-of select="normalize-space(string-join($text-before-header, ''))"/>'
       </sch:assert>
     </sch:rule>
   </sch:pattern>
@@ -450,75 +470,10 @@
     </sch:rule>
   </sch:pattern>
 
-  <!-- ============================================ -->
-  <!-- TRACK CUE BLOCK: cue blocks appear in non-decreasing order of start time -->
-  <!-- (blocks may still overlap, e.g. simultaneous speakers) -->
-  <!-- ============================================ -->
 
-  <sch:pattern id="track-cue-block-sequence">
-    <sch:rule context="dl:track/dl:bdiv[preceding-sibling::dl:bdiv]">
-      <sch:let name="prev-bdiv" value="preceding-sibling::dl:bdiv[1]"/>
-
-      <sch:let name="s1" value="following-sibling::dl:seconds[1]"/>
-      <sch:let name="m1" value="$s1/preceding-sibling::*[1][self::dl:minutes]"/>
-      <sch:let name="h1" value="if ($m1) then $m1/preceding-sibling::*[1][self::dl:hours] else $s1/preceding-sibling::*[1][self::dl:hours]"/>
-      <sch:let name="ms1" value="$s1/following-sibling::*[1][self::dl:msecs]"/>
-      <sch:let name="start-ms" value="3600000 * (if ($h1) then number($h1/@value) else 0)
-                                      + 60000 * (if ($m1) then number($m1/@value) else 0)
-                                      + 1000 * number($s1/@value)
-                                      + (if ($ms1) then number($ms1/@value) else 0)"/>
-
-      <sch:let name="ps1" value="$prev-bdiv/following-sibling::dl:seconds[1]"/>
-      <sch:let name="pm1" value="$ps1/preceding-sibling::*[1][self::dl:minutes]"/>
-      <sch:let name="ph1" value="if ($pm1) then $pm1/preceding-sibling::*[1][self::dl:hours] else $ps1/preceding-sibling::*[1][self::dl:hours]"/>
-      <sch:let name="pms1" value="$ps1/following-sibling::*[1][self::dl:msecs]"/>
-      <sch:let name="prev-start-ms" value="3600000 * (if ($ph1) then number($ph1/@value) else 0)
-                                           + 60000 * (if ($pm1) then number($pm1/@value) else 0)
-                                           + 1000 * number($ps1/@value)
-                                           + (if ($pms1) then number($pms1/@value) else 0)"/>
-
-      <sch:assert test="$start-ms ge $prev-start-ms">
-        Track cue blocks must appear in non-decreasing order of start time.
-        Found this cue block start=<sch:value-of select="$start-ms"/>ms, previous cue block start=<sch:value-of select="$prev-start-ms"/>ms.
-      </sch:assert>
-    </sch:rule>
-  </sch:pattern>
 
   <!-- ============================================ -->
-  <!-- TRACK CHAPTER: a <chapter> marks a boundary at its cue block's start time; -->
-  <!-- consecutive chapter boundaries must be strictly increasing (no two chapters at one instant) -->
-  <!-- ============================================ -->
-
-  <sch:pattern id="track-chapter-strictly-increasing">
-    <sch:rule context="dl:track/dl:chapter[preceding-sibling::dl:chapter]">
-      <!-- start time of the cue block this <chapter> belongs to (first timestamp run after its <bdiv>) -->
-      <sch:let name="s1" value="preceding-sibling::dl:bdiv[1]/following-sibling::dl:seconds[1]"/>
-      <sch:let name="m1" value="$s1/preceding-sibling::*[1][self::dl:minutes]"/>
-      <sch:let name="h1" value="if ($m1) then $m1/preceding-sibling::*[1][self::dl:hours] else $s1/preceding-sibling::*[1][self::dl:hours]"/>
-      <sch:let name="ms1" value="$s1/following-sibling::*[1][self::dl:msecs]"/>
-      <sch:let name="start-ms" value="3600000 * (if ($h1) then number($h1/@value) else 0)
-                                      + 60000 * (if ($m1) then number($m1/@value) else 0)
-                                      + 1000 * number($s1/@value)
-                                      + (if ($ms1) then number($ms1/@value) else 0)"/>
-
-      <sch:let name="ps1" value="preceding-sibling::dl:chapter[1]/preceding-sibling::dl:bdiv[1]/following-sibling::dl:seconds[1]"/>
-      <sch:let name="pm1" value="$ps1/preceding-sibling::*[1][self::dl:minutes]"/>
-      <sch:let name="ph1" value="if ($pm1) then $pm1/preceding-sibling::*[1][self::dl:hours] else $ps1/preceding-sibling::*[1][self::dl:hours]"/>
-      <sch:let name="pms1" value="$ps1/following-sibling::*[1][self::dl:msecs]"/>
-      <sch:let name="prev-start-ms" value="3600000 * (if ($ph1) then number($ph1/@value) else 0)
-                                           + 60000 * (if ($pm1) then number($pm1/@value) else 0)
-                                           + 1000 * number($ps1/@value)
-                                           + (if ($pms1) then number($pms1/@value) else 0)"/>
-
-      <sch:assert test="$start-ms gt $prev-start-ms">
-        Each chapter must begin strictly later than the previous chapter; two chapters cannot mark the same instant.
-        Found this chapter start=<sch:value-of select="$start-ms"/>ms, previous chapter start=<sch:value-of select="$prev-start-ms"/>ms.
-      </sch:assert>
-    </sch:rule>
-  </sch:pattern>
-
-  <!-- ============================================ -->
-  <!-- TRACK CUE BLOCK: an <audio> clip spans [start, end], so its cue block needs an end time -->
+  <!-- TRACK CUE BLOCK: an <audio> clip spans [start, end], so a cue block with a start time and an <audio> needs an end time -->
   <!-- ============================================ -->
 
   <sch:pattern id="track-audio-requires-end">
@@ -528,8 +483,8 @@
                                  then following-sibling::*[following-sibling::dl:bdiv[1] is $next-bdiv]
                                  else following-sibling::*"/>
 
-      <sch:assert test="not($cue[self::dl:audio]) or count($cue[self::dl:seconds]) = 2">
-        A track cue block with an audio clip must carry an end time; the clip spans the cue block's interval [start, end].
+      <sch:assert test="not($cue[self::dl:audio]) or count($cue[self::dl:seconds]) != 1">
+        A track cue block with a start time and an audio clip must also carry an end time; the clip spans the cue block's interval [start, end].
       </sch:assert>
     </sch:rule>
   </sch:pattern>

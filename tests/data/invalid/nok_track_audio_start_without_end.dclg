@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doclang xmlns="https://www.doclang.ai/ns/v0">
+  <!-- an audio clip spans [start, end]: with a start time, its cue block needs an end time too -->
+  <track>
+    <bdiv/>
+    <chapter>Introduction</chapter>
+    Untimed.
+    <bdiv/>
+    <seconds value="4"/>
+    <audio><src uri="assets/clips/1.opus"/></audio>
+    Timed, but without an end.
+  </track>
+</doclang>
