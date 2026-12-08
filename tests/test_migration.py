@@ -794,6 +794,69 @@ def test_semantic_elements_in_a_transcript_migrate_to_a_valid_document(tmp_path)
     assert "<voice>A</voice>One. x That is it.</track>" in result.xml  # the turn is a virtual <text>: x is inline
 
 
+# --- quadrilateral and off-page locations down to the newest release --------------------------------
+
+
+def _locations_down(body: str):
+    from lxml import etree
+
+    from doclang.migration._steps import from_next
+    from doclang.migration._tree import Changes
+
+    root, changes = etree.fromstring(f'<doclang xmlns="{NS}">{body}</doclang>'.encode()), Changes()
+    from_next.migrate(root, changes)
+    xml = "".join(etree.tostring(c).decode() for c in root).replace(f' xmlns="{NS}"', "")
+    return xml, [(c["kind"], c["location"]) for c in changes.items]
+
+
+def _locations(*values: object) -> str:
+    """``<location>`` elements: an int is a value, a pair is a value and its resolution."""
+    return "".join(
+        f'<location value="{v[0]}" resolution="{v[1]}"/>' if isinstance(v, tuple) else f'<location value="{v}"/>'
+        for v in values
+    )
+
+
+def test_quadrilateral_becomes_its_bounding_box():
+    xml, changes = _locations_down(f"<text>{_locations(40, 60, 200, 20, 220, 100, 60, 140)}Rotated.</text>")
+    assert xml == f"<text>{_locations(40, 20, 220, 140)}Rotated.</text>"
+    assert changes == [("mapped", "/doclang/text")]
+
+
+def test_quadrilateral_bounds_keep_the_resolution_of_their_corner():
+    xml, _ = _locations_down(f"<text>{_locations(10, 10, (9, 10), 10, 500, 500, 10, 500)}x</text>")
+    assert xml == f"<text>{_locations(10, 10, 500, 500)}x</text>"
+    xml, _ = _locations_down(f"<text>{_locations(10, 10, (9, 10), 10, 400, 500, 10, 500)}x</text>")
+    assert xml == f"<text>{_locations(10, 10, (9, 10), 500)}x</text>"  # 9/10 is now the rightmost x
+
+
+def test_off_page_values_are_moved_onto_the_page_edge():
+    head = '<head><default_resolution width="100" height="200"/></head>'
+    quad = _locations(20, 60, 80, 60, 110, 190, -12, 190)
+    box = _locations(-5, 150, (9, 10), 210)
+    xml, changes = _locations_down(f"{head}<text>{quad}a</text><text>{box}b</text>")
+    assert f"<text>{_locations(0, 60, 99, 190)}a</text>" in xml
+    assert f"<text>{_locations(0, 150, (9, 10), 199)}b</text>" in xml
+    assert changes == [
+        ("mapped", "/doclang/text[1]"),
+        ("mapped", "/doclang/text[1]/location[1]"),
+        ("mapped", "/doclang/text[1]/location[3]"),
+        ("mapped", "/doclang/text[2]/location[1]"),
+        ("mapped", "/doclang/text[2]/location[4]"),
+    ]
+
+
+def test_locations_on_the_page_are_kept_as_is():
+    box = _locations(0, 0, 511, 511)
+    assert _locations_down(f"<text>{box}x</text>") == (f"<text>{box}x</text>", [])
+
+
+def test_quadrilateral_migrates_to_a_valid_document(tmp_path):
+    body = f"<text>{_locations(20, 60, 400, 60, 530, 500, -12, 500)}Off the page.</text>"
+    result = migrate(_doc(tmp_path, body, version=None), to=NEWEST)  # validated against the target
+    assert f"<text>{_locations(0, 60, 511, 500)}Off the page.</text>" in result.xml
+
+
 # --- semantic elements in <marker> down to 0.8 -----------------------------------------------------
 
 

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doclang xmlns="https://www.doclang.ai/ns/v0">
+  <head>
+    <default_resolution width="100" height="200"/>
+  </head>
+  <text>
+    <location value="20"/><location value="60"/>
+    <location value="80"/><location value="60"/>
+    <location value="110"/><location value="190"/>
+    <location value="-12"/><location value="190"/>
+    Text in perspective: its bottom corners lie off the page, left and right.
+  </text>
+  <text>
+    <location value="-5"/><location value="150"/>
+    <location value="9" resolution="10"/><location value="210"/>
+    A bounding box reaching past the page, with a location of its own resolution.
+  </text>
+</doclang>

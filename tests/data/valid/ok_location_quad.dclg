@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doclang xmlns="https://www.doclang.ai/ns/v0">
+  <text>
+    <location value="40"/><location value="60"/>
+    <location value="200"/><location value="20"/>
+    <location value="220"/><location value="100"/>
+    <location value="60"/><location value="140"/>
+    Rotated text: a quadrilateral, clockwise from the top-left corner of the upright text.
+  </text>
+  <text>
+    <location value="100"/><location value="300"/>
+    <location value="400"/><location value="300"/>
+    <location value="400"/><location value="350"/>
+    <location value="100"/><location value="350"/>
+    An upright rectangle is a quadrilateral, too.
+  </text>
+</doclang>

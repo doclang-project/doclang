@@ -178,7 +178,7 @@ The XML content of a semantic element begins with an *element head*, which is a 
 - [`<thread>`](#thread) (optional)
 - [`<xref>`](#xref) or [`<href>`](#href) (mutually exclusive, optional)
 - [`<layer>`](#layer) (optional)
-- optional sequence of 4 [`<location>`](#location)s, whereby values are interpreted in alternating axis order, as `x_min, y_min, x_max, y_max` (after resolution normalization), w.r.t. the top-left corner of the page
+- optional sequence of 4 or 8 [`<location>`](#location)s, whereby values are interpreted in alternating axis order (after resolution normalization), w.r.t. the top-left corner of the page: 4 as `x_min, y_min, x_max, y_max` of an upright bounding box, 8 as the corners `x0, y0, x1, y1, x2, y2, x3, y3` of a quadrilateral, clockwise from the top-left corner of the upright content
 - [`<caption>`](#caption) (optional, may be repeated)
 - [`<description>`](#description) (optional)
 - [`<summary>`](#summary) (optional)
@@ -2944,7 +2944,7 @@ None
 
 ##### `<location>`
 
-Optional part of the element head; coordinate system is the top-left corner of the page. When present, appears in sequence of 4 [`<location>`](#location) instances, representing x0, y0, x1, y1. The following must then hold: `x0_norm<=x1_norm` and `y0_norm<=y1_norm`(i.e. first top-left point then bottom-right point), whereby `*_norm` is the respective coordinate normalized to its effective resolution.
+Optional part of the element head; coordinate system is the top-left corner of the page. When present, appears in sequence of either 4 or 8 [`<location>`](#location) instances. 4 instances represent an upright bounding box x0, y0, x1, y1. The following must then hold: `x0_norm<=x1_norm` and `y0_norm<=y1_norm`(i.e. first top-left point then bottom-right point), whereby `*_norm` is the respective coordinate normalized to its effective resolution. 8 instances represent a quadrilateral x0, y0, x1, y1, x2, y2, x3, y3, i.e. its four corner points, starting with the top-left corner of the content as read upright and going clockwise. The content is understood as an upright rectangle mapped onto the quadrilateral by a perspective (homographic) transformation, which this way also captures e.g. rotation, slant and perspective. The quadrilateral must be strictly convex (i.e. not self-intersecting, and with no three corners on a line). Location values can lie outside the page, i.e. be negative or not less than their effective resolution, e.g. for corners of a quadrilateral that the transformation moves off the page.
 
 ###### Allowed context
 
@@ -2954,8 +2954,8 @@ Can only be part of the [element head](#element-head) of a semantic element.
 
 | Attribute | Required / Optional | Allowed values | Description |
 |-----------|----------|----------------|-------------|
-| `resolution` | Optional; defaults to `default_resolution@width` or `default_resolution@height` depending on whether location refers to x or y, otherwise "512" if respective `default_resolution` not explicitly specified | Positive integer | Axis boundary (exclusive) for the respective `location@value`. |
-| `value` | Required | Integer within [0, `location@resolution`) | Coordinate w.r.t. top-left corner. |
+| `resolution` | Optional; defaults to `default_resolution@width` or `default_resolution@height` depending on whether location refers to x or y, otherwise "512" if respective `default_resolution` not explicitly specified | Positive integer | Axis boundary (exclusive) of the page for the respective `location@value`. |
+| `value` | Required | Integer | Coordinate w.r.t. top-left corner; negative or not less than the effective resolution for a point outside the page. |
 
 ###### Allowed content types
 
@@ -3692,12 +3692,20 @@ For the times of a [`<track>`](#track)'s cue blocks, producers SHOULD:
 - assign a start time either to every cue block of a given track, or to none;
 - in a track whose cue blocks have start times, put the cue blocks in non-decreasing order of start time and make the chapters begin at strictly increasing times.
 
+#### Locations
+
+For the [`<location>`](#location)s of an element head, producers SHOULD:
+
+- make the area described overlap the page;
+- keep the values of a bounding box (4 locations) within the page.
+
 #### Token vocabulary
 
 Below is a list of tokens that can be used for a DocLang-compliant tokenizer.
 
 The token vocabulary trades off size and inference cost:
 - For frequent elements such as `<location>` (often paired with semantic elements), the vocabulary defines one token per concrete instance — e.g. `<location value="0"/>`, `<location value="1"/>`, ..., `<location value="511"/>` — to reduce inference overhead.
+  As [`<location>`](#location) values can lie outside the page (e.g. corners of a quadrilateral), a tokenizer MAY also define such tokens for a margin of values on either side of the page, e.g. `<location value="-51"/>`, ..., `<location value="562"/>` for a margin of 10% at resolution 512; how wide a margin to cover is a trade-off for model developers to make within their constraints, such as vocabulary size.
 - For rare elements such as `<thread>`, the vocabulary uses separate tokens — e.g. `<thread thread_id="`, the id, `"/>` — to limit vocabulary growth at the cost of slightly more inference work.
 
 | Token | Description |
