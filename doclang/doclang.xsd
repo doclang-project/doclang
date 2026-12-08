@@ -112,18 +112,20 @@
 
   <xs:element name="location">
     <xs:complexType>
-      <xs:attribute name="value" type="xs:nonNegativeInteger" use="required"/>
+      <!-- any integer: values outside [0, resolution) lie outside the page -->
+      <xs:attribute name="value" type="xs:integer" use="required"/>
       <xs:attribute name="resolution" type="xs:positiveInteger" use="optional"/>
     </xs:complexType>
   </xs:element>
 
   <!-- ============================================ -->
-  <!-- LOCATION_BLOCK: exactly 4 location elements -->
+  <!-- LOCATION_BLOCK: 4 location elements (bounding box) or 8 (quadrilateral) -->
+  <!-- (4 to 8 here, as a deterministic content model; the Schematron rejects 5 to 7) -->
   <!-- ============================================ -->
 
   <xs:group name="location_block">
     <xs:sequence>
-      <xs:element ref="dl:location" minOccurs="4" maxOccurs="4"/>
+      <xs:element ref="dl:location" minOccurs="4" maxOccurs="8"/>
     </xs:sequence>
   </xs:group>
 

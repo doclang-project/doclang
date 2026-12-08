@@ -125,9 +125,12 @@ _FIXED_TOKENS: tuple[str, ...] = (
 )
 
 
-def _location_tokens(resolution: int) -> list[str]:
-    """Return one concrete ``<location value="N"/>`` token per value in ``[0, resolution)``."""
-    return [f'<location value="{value}"/>' for value in range(resolution)]
+def _location_tokens(resolution: int, off_page_margin: int = 0) -> list[str]:
+    """Return one concrete ``<location value="N"/>`` token per value in
+    ``[-off_page_margin, resolution + off_page_margin)``, the page's values first."""
+    on_page = range(resolution)
+    off_page = [*range(-off_page_margin, 0), *range(resolution, resolution + off_page_margin)]
+    return [f'<location value="{value}"/>' for value in (*on_page, *off_page)]
 
 
 def _hours_tokens() -> list[str]:
@@ -150,7 +153,7 @@ def _msecs_tokens() -> list[str]:
     return [f'<msecs value="{value}"/>' for value in range(0, 1000, 10)]
 
 
-def get_special_tokens(*, max_resolution: int = DEFAULT_MAX_RESOLUTION) -> list[str]:
+def get_special_tokens(*, max_resolution: int = DEFAULT_MAX_RESOLUTION, off_page_margin: int = 0) -> list[str]:
     """
     Return the DocLang special-token vocabulary as a flat list of token strings.
 
@@ -161,10 +164,16 @@ def get_special_tokens(*, max_resolution: int = DEFAULT_MAX_RESOLUTION) -> list[
     ``max_resolution`` should be the largest ``location@resolution`` (i.e.
     ``default_resolution@width``/``@height``, or a per-``<location>`` override) used across your
     documents; pass the larger of your x/y resolutions if they differ.
+
+    ``off_page_margin`` is the number of location values to add on either side of the page, for
+    locations outside it (e.g. corners of a quadrilateral): ``51`` adds ``-51`` to ``-1`` and
+    ``max_resolution`` to ``max_resolution + 50``, a margin of about 10% at resolution 512.
     """
+    if off_page_margin < 0:
+        raise ValueError(f"off_page_margin must not be negative, got {off_page_margin}")
     return [
         *_FIXED_TOKENS,
-        *_location_tokens(max_resolution),
+        *_location_tokens(max_resolution, off_page_margin),
         *_hours_tokens(),
         *_minutes_tokens(),
         *_seconds_tokens(),

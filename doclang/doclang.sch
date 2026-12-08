@@ -159,80 +159,59 @@
   </sch:pattern>
 
   <!-- ============================================ -->
-  <!-- LOCATION: value must be within [0, axis_limit) -->
+  <!-- LOCATION: values are any integers; values outside [0, axis_limit) lie outside the page -->
   <!-- axis_limit precedence: location@resolution, head/default_resolution axis, fallback 512 -->
   <!-- ============================================ -->
 
-  <sch:pattern id="location-value-range">
-    <sch:rule context="dl:location">
-      <sch:let name="location-index" value="count(preceding-sibling::dl:location) + 1"/>
-      <sch:let name="is-x-axis" value="$location-index mod 2 = 1"/>
+  <!-- ============================================ -->
+  <!-- LOCATION BLOCK: a run of consecutive location siblings; 4 (bounding box) or 8 (quadrilateral) -->
+  <!-- (an element may hold several element heads, e.g. a list item's or table cell's, hence one block per run) -->
+  <!-- ============================================ -->
+
+  <sch:pattern id="location-block">
+    <sch:rule context="dl:location[not(preceding-sibling::*[1][self::dl:location])]">
+      <sch:let name="stop" value="following-sibling::*[not(self::dl:location)][1]"/>
+      <sch:let name="block" value="(., following-sibling::dl:location[empty($stop) or . &lt;&lt; $stop])"/>
+
+      <!-- each value normalized by its effective resolution: location@resolution, else head/default_resolution, else 512 -->
       <sch:let name="doc-default-width" value="if (/dl:doclang/dl:head[1]/dl:default_resolution[1]/@width)
                                                then number(/dl:doclang/dl:head[1]/dl:default_resolution[1]/@width)
                                                else 512"/>
       <sch:let name="doc-default-height" value="if (/dl:doclang/dl:head[1]/dl:default_resolution[1]/@height)
                                                 then number(/dl:doclang/dl:head[1]/dl:default_resolution[1]/@height)
                                                 else 512"/>
-      <sch:let name="axis-limit" value="if (@resolution)
-                                       then number(@resolution)
-                                       else if ($is-x-axis)
-                                       then $doc-default-width
-                                       else $doc-default-height"/>
+      <sch:let name="norm" value="for $i in 1 to count($block) return
+                                    number($block[$i]/@value)
+                                    div (if ($block[$i]/@resolution) then number($block[$i]/@resolution)
+                                         else if ($i mod 2 = 1) then $doc-default-width else $doc-default-height)"/>
 
-      <sch:assert test="number(@value) ge 0 and number(@value) lt $axis-limit">
-        Location value must satisfy 0 &lt;= value &lt; axis_limit.
-        Found value=<sch:value-of select="@value"/>, axis_limit=<sch:value-of select="$axis-limit"/>,
-        axis=<sch:value-of select="if ($is-x-axis) then 'x' else 'y'"/>,
-        location-index=<sch:value-of select="$location-index"/>.
+      <sch:assert test="count($block) = (4, 8)">
+        Location block must consist of either 4 or 8 consecutive location elements.
+        Found <sch:value-of select="count($block)"/>.
       </sch:assert>
-    </sch:rule>
-  </sch:pattern>
 
-  <!-- ============================================ -->
-  <!-- LOCATION BLOCK: enforce x0<=x1 and y0<=y1 -->
-  <!-- ============================================ -->
-
-  <sch:pattern id="location-block-order">
-    <sch:rule context="*[dl:location]">
-      <sch:let name="x0" value="number(dl:location[1]/@value)"/>
-      <sch:let name="y0" value="number(dl:location[2]/@value)"/>
-      <sch:let name="x1" value="number(dl:location[3]/@value)"/>
-      <sch:let name="y1" value="number(dl:location[4]/@value)"/>
-
-      <!-- Effective resolution for each coordinate -->
-      <sch:let name="doc-default-width" value="if (/dl:doclang/dl:head[1]/dl:default_resolution[1]/@width)
-                                               then number(/dl:doclang/dl:head[1]/dl:default_resolution[1]/@width)
-                                               else 512"/>
-      <sch:let name="doc-default-height" value="if (/dl:doclang/dl:head[1]/dl:default_resolution[1]/@height)
-                                                then number(/dl:doclang/dl:head[1]/dl:default_resolution[1]/@height)
-                                                else 512"/>
-
-      <sch:let name="x0-res" value="if (dl:location[1]/@resolution)
-                                     then number(dl:location[1]/@resolution)
-                                     else $doc-default-width"/>
-      <sch:let name="y0-res" value="if (dl:location[2]/@resolution)
-                                     then number(dl:location[2]/@resolution)
-                                     else $doc-default-height"/>
-      <sch:let name="x1-res" value="if (dl:location[3]/@resolution)
-                                     then number(dl:location[3]/@resolution)
-                                     else $doc-default-width"/>
-      <sch:let name="y1-res" value="if (dl:location[4]/@resolution)
-                                     then number(dl:location[4]/@resolution)
-                                     else $doc-default-height"/>
-
-      <sch:let name="x0-norm" value="$x0 div $x0-res"/>
-      <sch:let name="y0-norm" value="$y0 div $y0-res"/>
-      <sch:let name="x1-norm" value="$x1 div $x1-res"/>
-      <sch:let name="y1-norm" value="$y1 div $y1-res"/>
-
-      <sch:assert test="$x0-norm le $x1-norm and $y0-norm le $y1-norm">
-        Location block must satisfy x0_norm &lt;= x1_norm and y0_norm &lt;= y1_norm,
+      <!-- bounding box: x0_norm <= x1_norm and y0_norm <= y1_norm -->
+      <sch:assert test="count($block) ne 4 or ($norm[1] le $norm[3] and $norm[2] le $norm[4])">
+        Location block of 4 must satisfy x0_norm &lt;= x1_norm and y0_norm &lt;= y1_norm,
         where *_norm is each coordinate normalized by its effective resolution.
-        Found:
-        x0=<sch:value-of select="$x0"/>, x0_res=<sch:value-of select="$x0-res"/>, x0_norm=<sch:value-of select="$x0-norm"/>,
-        x1=<sch:value-of select="$x1"/>, x1_res=<sch:value-of select="$x1-res"/>, x1_norm=<sch:value-of select="$x1-norm"/>,
-        y0=<sch:value-of select="$y0"/>, y0_res=<sch:value-of select="$y0-res"/>, y0_norm=<sch:value-of select="$y0-norm"/>,
-        y1=<sch:value-of select="$y1"/>, y1_res=<sch:value-of select="$y1-res"/>, y1_norm=<sch:value-of select="$y1-norm"/>.
+        Found (normalized): x0=<sch:value-of select="$norm[1]"/>, y0=<sch:value-of select="$norm[2]"/>,
+        x1=<sch:value-of select="$norm[3]"/>, y1=<sch:value-of select="$norm[4]"/>.
+      </sch:assert>
+
+      <!-- quadrilateral: strictly convex, corners in clockwise order; in page coordinates (y pointing down)
+           every turn from one edge to the next has a positive cross product -->
+      <sch:let name="turns" value="if (count($block) ne 8) then () else
+                                     for $a in 1 to 4, $b in ($a mod 4) + 1, $c in ($b mod 4) + 1 return
+                                       ($norm[2 * $b - 1] - $norm[2 * $a - 1]) * ($norm[2 * $c] - $norm[2 * $b])
+                                       - ($norm[2 * $b] - $norm[2 * $a]) * ($norm[2 * $c - 1] - $norm[2 * $b - 1])"/>
+      <sch:assert test="every $turn in $turns satisfies $turn gt 0">
+        Location block of 8 must describe a strictly convex quadrilateral with its corners in clockwise order
+        (not self-intersecting, no three corners on a line), whereby each coordinate is normalized by its effective resolution.
+        Found corners (normalized):
+        (<sch:value-of select="$norm[1]"/>, <sch:value-of select="$norm[2]"/>),
+        (<sch:value-of select="$norm[3]"/>, <sch:value-of select="$norm[4]"/>),
+        (<sch:value-of select="$norm[5]"/>, <sch:value-of select="$norm[6]"/>),
+        (<sch:value-of select="$norm[7]"/>, <sch:value-of select="$norm[8]"/>).
       </sch:assert>
     </sch:rule>
   </sch:pattern>
