@@ -2553,6 +2553,47 @@ None
 | Raw text | Not allowed |
 | Primary semantic elements | Allowed |
 
+##### `<surface>`
+
+Represents a physical surface, such as a sheet of paper, a screen or a sign, e.g. each of the two pages of a book spread.
+
+###### Allowed context
+
+Any context that allows semantic elements.
+
+###### Attributes
+
+None
+
+###### Allowed content types
+
+| Content type | Allowed / Not allowed |
+| --- | --- |
+| Element head | Allowed |
+| Raw text | Not allowed |
+| Primary semantic elements | Allowed |
+
+###### Example
+
+```xml
+<doclang>
+  <surface>
+    <location value="40"/><location value="62"/><location value="250"/><location value="48"/>
+    <location value="262"/><location value="470"/><location value="38"/><location value="478"/>
+    <page_header>Chapter 3</page_header>
+    <text>The left page of the book spread...</text>
+    <page_footer>41</page_footer>
+  </surface>
+  <surface>
+    <location value="262"/><location value="48"/><location value="474"/><location value="60"/>
+    <location value="478"/><location value="476"/><location value="262"/><location value="470"/>
+    <page_header>Chapter 3</page_header>
+    <text>...continues on the right page.</text>
+    <page_footer>42</page_footer>
+  </surface>
+</doclang>
+```
+
 ##### `<field_heading>`
 
 Field heading within a `<field_region>; analogous to [`<heading>`](#heading) but scoped to field structures.
@@ -3714,6 +3755,7 @@ For the [`<location>`](#location)s of an element head, producers SHOULD:
 
 - make the area described overlap the page;
 - keep the values of a bounding box (4 locations) within the page.
+- keep the area of an element within a [`<surface>`](#surface) roughly within the area of that surface.
 
 #### Token vocabulary
 
@@ -3765,6 +3807,8 @@ The token vocabulary trades off size and inference cost:
 | `</marker>` | [`marker`](#marker) end |
 | `<group>` | [`group`](#group) start |
 | `</group>` | [`group`](#group) end |
+| `<surface>` | [`surface`](#surface) start |
+| `</surface>` | [`surface`](#surface) end |
 | `<field_heading>` | level-1 [`field_heading`](#field_heading) start |
 | `<field_heading level="2">` | level-2 [`field_heading`](#field_heading) start |
 | `<field_heading level="3">` | level-3 [`field_heading`](#field_heading) start |

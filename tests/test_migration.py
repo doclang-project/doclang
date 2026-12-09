@@ -857,6 +857,22 @@ def test_quadrilateral_migrates_to_a_valid_document(tmp_path):
     assert f"<text>{_locations(0, 60, 511, 500)}Off the page.</text>" in result.xml
 
 
+# --- surfaces down to the newest release ----------------------------------------------------------
+
+
+def test_surface_becomes_a_group():
+    box = _locations(10, 20, 30, 40)
+    xml, changes = _locations_down(f"<surface>{box}<surface><text>a</text></surface></surface>")
+    assert xml == f"<group>{box}<group><text>a</text></group></group>"
+    assert changes == [("mapped", "/doclang/surface"), ("mapped", "/doclang/surface/surface")]
+
+
+def test_surface_migrates_to_a_valid_document(tmp_path):
+    body = f"<surface>{_locations(20, 60, 400, 50, 420, 500, 10, 490)}<page_header>h</page_header></surface>"
+    result = migrate(_doc(tmp_path, body, version=None), to=NEWEST)  # validated against the target
+    assert f"<group>{_locations(10, 50, 420, 500)}<page_header>h</page_header></group>" in result.xml
+
+
 # --- semantic elements in <marker> down to 0.8 -----------------------------------------------------
 
 

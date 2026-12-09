@@ -43,6 +43,8 @@ _FIXED_TOKENS: tuple[str, ...] = (
     "</marker>",
     "<group>",
     "</group>",
+    "<surface>",
+    "</surface>",
     "<field_heading>",
     *(f'<field_heading level="{level}">' for level in _FIELD_HEADING_LEVELS),
     "</field_heading>",
