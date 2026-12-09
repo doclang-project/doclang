@@ -2884,7 +2884,7 @@ Can only be part of the [element head](#element-head) of a semantic element.
 
 | Attribute | Required / Optional | Allowed values | Description |
 |-----------|----------|----------------|-------------|
-| `uri` | Required | IRI reference (see [IRI references](#iri-references)) | The URI of the referenced resource. |
+| `uri` | Required | IRI reference (see [IRI references](#iri-references)) | A reference to the target resource. |
 
 ###### Allowed content types
 
@@ -3007,7 +3007,7 @@ Can only be part of the picture-specific element body sequence of [`<picture>`](
 
 | Attribute | Required / Optional | Allowed values | Description |
 |-----------|----------|----------------|-------------|
-| `uri` | Required | IRI reference (see [IRI references](#iri-references)) | The source URI. May use a `data:` URI (RFC 2397) with base64-encoded payload, e.g. `uri="data:image/png;base64,…"`. Relative references are allowed too, e.g. `uri="assets/chart.svg"`. |
+| `uri` | Required | IRI reference (see [IRI references](#iri-references)) | A reference to the source resource. May use a `data:` URI (RFC 2397) with base64-encoded payload, e.g. `uri="data:image/png;base64,…"`. Relative references are allowed too, e.g. `uri="assets/chart.svg"`. |
 
 ###### Allowed content types
 
@@ -3549,7 +3549,7 @@ video/                  # optional — whole-track video, e.g. 3.mp4, 4.mkv
 assets/                 # optional — files referenced from markup
 ```
 
-Since `document.xml` is at the package root, relative references in the markup (see [IRI references](#iri-references)) resolve from the archive root. The relative reference of a [`<src>`](#src) MUST resolve to a part of the archive. Every part SHOULD be one of: OPC metadata (`[Content_Types].xml` and relationship parts such as `_rels/.rels`), the target of a relationship, a page image or whole-track media file aligned with a page or [`<track>`](#track), or a part referenced by a relative URI in the markup.
+Since `document.xml` is at the package root, relative references in the markup (see [IRI references](#iri-references)) resolve from the archive root. The relative reference of a [`<src>`](#src) MUST resolve to a part of the archive. Every part SHOULD be one of: OPC metadata (`[Content_Types].xml` and relationship parts such as `_rels/.rels`), the target of a relationship, a page image or whole-track media file aligned with a page or [`<track>`](#track), or a part referenced by a relative reference in the markup.
 
 ##### `[Content_Types].xml` (required)
 
@@ -3599,7 +3599,7 @@ Optional whole-track media. Name files `{N}.{ext}` where `N` is the 1-based posi
 
 ##### `assets/` (optional)
 
-Optional payload referenced by relative URIs in markup (e.g. `<src uri="assets/chart.svg"/>`). URIs resolve from the archive root.
+Optional payload referenced by relative references in markup (e.g. `<src uri="assets/chart.svg"/>`). They resolve from the archive root.
 
 ##### Original source (optional)
 
