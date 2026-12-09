@@ -289,6 +289,8 @@ Producers MUST emit valid IRI references, percent-encoding characters not allowe
 
 Note: The schema type `xs:anyURI` does not enforce this syntax.
 
+For security considerations, see [Annex E](#annex-e-informative-security-considerations).
+
 ### Subclasses
 
 For core document components like `<picture>` or `<code>`, a subclass may be indicated via the [`<label>`](#label) element. DocLang provides some recommended value domains (see [Recommendations](#annex-c-informative-recommendations)), but for extensibility purposes, the label value is not to be validated.
@@ -318,6 +320,8 @@ The DocLang archive format is specified in [Annex B](#annex-b-normative-doclang-
 For recommendations, see [Annex C](#annex-c-informative-recommendations).
 
 For planned extensions, see [Annex D](#annex-d-informative-future-extensions).
+
+For security considerations, see [Annex E](#annex-e-informative-security-considerations).
 
 A reference toolkit for DocLang is provided by the [DocLang Project](https://github.com/doclang-project).
 
@@ -4343,6 +4347,39 @@ Notes:
 - The example uses illustrative values. Implementations SHOULD define controlled vocabularies for enums such as `pii_status`, `pii_sensitivity_level`, `extraction_scope`, `rag_embedding_scope`, and `training_model_type`.
 - When `training_permitted` is `false`, implementations SHOULD treat training-related fields as either omitted or set to explicit "none" values.
 - Where retention elements include a `unit` attribute, producers MUST use consistent units and pre-normalized values.
+
+### Annex E (informative): Security considerations
+
+This annex is informative. DocLang instances and archives may come from untrusted sources, including generative models. This annex lists the main risks for consumers and how to reduce them.
+
+#### References
+
+These apply to the `uri` attribute of [`<href>`](#href) and [`<src>`](#src) (see [IRI references](#iri-references)).
+
+- **Path traversal:** a relative reference such as `../../secret.txt` can point outside the archive or outside the folder of a standalone instance. Consumers SHOULD NOT resolve a reference to a location outside the archive, or, for a standalone instance, outside a location they trust (by default, the folder of the instance).
+- **Schemes:** consumers SHOULD follow or load only references with schemes they explicitly allow (e.g. `https` and `data`), and SHOULD NOT run `javascript:` references or load `file:` references.
+- **Remote resources:** loading a remote [`<src>`](#src) tells its server that the document was opened, and can be used to reach internal network services (server-side request forgery (SSRF)). Consumers SHOULD NOT load remote resources automatically unless the user or the deployment allows it.
+- **`data:` URIs:** a `data:` URI can be very large. Consumers SHOULD limit the size of the data they decode.
+- **Displayed links:** non-ASCII characters can make a link look like a different one (e.g. a Cyrillic `а` in place of a Latin `a`), and bidirectional control characters can change the order in which it is displayed. Consumers that display links SHOULD use the same safeguards as web browsers, e.g. showing internationalized host names in their ASCII form.
+- **Inconsistent parsing:** an IRI can be converted to a URI ([8], section 3.1) or normalized in different ways, and invalid values may be repaired in different ways. Consumers SHOULD check a reference in the same form in which they then use it to access the resource.
+
+#### XML processing
+
+DocLang instances need no document type declaration (DTD). Consumers SHOULD reject a DTD or ignore it, SHOULD NOT load external entities (XML external entity (XXE) attacks), and SHOULD limit entity expansion.
+
+#### Archives
+
+These apply to [DocLang archives](#annex-b-normative-doclang-archive-format).
+
+- **Size:** a small archive can expand to a very large size. Consumers SHOULD limit the total uncompressed size, the number of parts and the compression ratio.
+- **Extraction:** consumers that extract parts to a file system SHOULD reject part names that would land outside the target folder (e.g. names containing `..` segments). The same applies to the original file name in a source descriptor: consumers SHOULD NOT use it as a file path without checking it.
+- **Duplicate names:** part names are compared without regard to case. Consumers SHOULD reject archives that contain two parts whose names differ only in case.
+- **Original source:** the original source can be in any format (e.g. a word-processing document with macros). Consumers SHOULD treat it with the same care as any other file from the same origin.
+
+#### Content
+
+- **Rendering:** consumers that convert DocLang to other formats (e.g. HTML) SHOULD escape text content and SHOULD NOT copy markup from [`<custom>`](#custom) or from attribute values into the output without checking it.
+- **Language models:** text in a DocLang instance can contain instructions aimed at a language model that reads it (prompt injection). Consumers that pass DocLang to a language model SHOULD treat its content as data, not as instructions.
 
 <!--
 
