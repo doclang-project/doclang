@@ -1,6 +1,6 @@
 # DocLang: Universal AI Document Format
 
-Version: 0.11
+Version: 0.12
 
 ## Introduction
 
