@@ -40,6 +40,7 @@ The following documents are referred to in the text in such a way that some or a
 5. IETF RFC 3986: Uniform Resource Identifier (URI): Generic Syntax
 6. IETF RFC 2397: The "data" URL scheme
 7. Semantic Versioning 2.0.0 (semver.org)
+8. IETF RFC 3987: Internationalized Resource Identifiers (IRIs)
 
 ## Terms and definitions
 
@@ -91,6 +92,9 @@ An implementation may act in one or more of the following roles.
 
 **CDATA**
 Character data
+
+**IRI**
+Internationalized resource identifier
 
 **LLM**
 Large language model
@@ -276,6 +280,14 @@ This reads as `Water (H₂O) is clear and odorless. This keeps two  spaces as wr
 | one space between `clear` and `and`, which is bold | rules 3 and 4: one sequence across the tags; its first character is in `<bold>` |
 | one space between `odorless.` and `This` | rule 3: the line break and indentation read as a single space |
 | `two  spaces` keeps both spaces | `<content>` is literal |
+
+### IRI references
+
+The `uri` attribute of [`<href>`](#href) and [`<src>`](#src) is an IRI reference [8]: either an absolute IRI (e.g. `https://example.com/image.jpg` or a `data:` URI [6]) or a relative reference (e.g. `assets/chart.svg`). Relative references resolve against the location of the DocLang instance itself, as defined in [5], section 5.1.
+
+Producers MUST emit valid IRI references, percent-encoding characters not allowed in them (e.g. `my chart.png` → `my%20chart.png`). If a value cannot be made valid without changing its meaning, producers SHOULD omit the `<href>` or `<src>` element. Consumers SHOULD tolerate invalid values.
+
+Note: The schema type `xs:anyURI` does not enforce this syntax.
 
 ### Subclasses
 
@@ -2872,7 +2884,7 @@ Can only be part of the [element head](#element-head) of a semantic element.
 
 | Attribute | Required / Optional | Allowed values | Description |
 |-----------|----------|----------------|-------------|
-| `uri` | Required | URI | The URI of the referenced resource. |
+| `uri` | Required | IRI reference (see [IRI references](#iri-references)) | A reference to the target resource. |
 
 ###### Allowed content types
 
@@ -2995,7 +3007,7 @@ Can only be part of the picture-specific element body sequence of [`<picture>`](
 
 | Attribute | Required / Optional | Allowed values | Description |
 |-----------|----------|----------------|-------------|
-| `uri` | Required | URI | The source URI. May use a `data:` URI (RFC 2397) with base64-encoded payload, e.g. `uri="data:image/png;base64,…"`. Relative URIs are allowed too, e.g. `uri="assets/chart.svg"`. |
+| `uri` | Required | IRI reference (see [IRI references](#iri-references)) | A reference to the source resource. May use a `data:` URI (RFC 2397) with base64-encoded payload, e.g. `uri="data:image/png;base64,…"`. Relative references are allowed too, e.g. `uri="assets/chart.svg"`. |
 
 ###### Allowed content types
 
@@ -3537,7 +3549,7 @@ video/                  # optional — whole-track video, e.g. 3.mp4, 4.mkv
 assets/                 # optional — files referenced from markup
 ```
 
-Relative URIs in the markup resolve from the archive root. The relative URI of a [`<src>`](#src) MUST resolve to a part of the archive. Every part SHOULD be one of: OPC metadata (`[Content_Types].xml` and relationship parts such as `_rels/.rels`), the target of a relationship, a page image or whole-track media file aligned with a page or [`<track>`](#track), or a part referenced by a relative URI in the markup.
+Since `document.xml` is at the package root, relative references in the markup (see [IRI references](#iri-references)) resolve from the archive root. The relative reference of a [`<src>`](#src) MUST resolve to a part of the archive. Every part SHOULD be one of: OPC metadata (`[Content_Types].xml` and relationship parts such as `_rels/.rels`), the target of a relationship, a page image or whole-track media file aligned with a page or [`<track>`](#track), or a part referenced by a relative reference in the markup.
 
 ##### `[Content_Types].xml` (required)
 
@@ -3587,7 +3599,7 @@ Optional whole-track media. Name files `{N}.{ext}` where `N` is the 1-based posi
 
 ##### `assets/` (optional)
 
-Optional payload referenced by relative URIs in markup (e.g. `<src uri="assets/chart.svg"/>`). URIs resolve from the archive root.
+Optional payload referenced by relative references in markup (e.g. `<src uri="assets/chart.svg"/>`). They resolve from the archive root.
 
 ##### Original source (optional)
 
