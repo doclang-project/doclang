@@ -800,11 +800,11 @@ def test_semantic_elements_in_a_transcript_migrate_to_a_valid_document(tmp_path)
 def _locations_down(body: str):
     from lxml import etree
 
-    from doclang.migration._steps import from_next
+    from doclang.migration._steps import v0_12_to_0_11
     from doclang.migration._tree import Changes
 
     root, changes = etree.fromstring(f'<doclang xmlns="{NS}">{body}</doclang>'.encode()), Changes()
-    from_next.migrate(root, changes)
+    v0_12_to_0_11.migrate(root, changes)
     xml = "".join(etree.tostring(c).decode() for c in root).replace(f' xmlns="{NS}"', "")
     return xml, [(c["kind"], c["location"]) for c in changes.items]
 
@@ -853,7 +853,7 @@ def test_locations_on_the_page_are_kept_as_is():
 
 def test_quadrilateral_migrates_to_a_valid_document(tmp_path):
     body = f"<text>{_locations(20, 60, 400, 60, 530, 500, -12, 500)}Off the page.</text>"
-    result = migrate(_doc(tmp_path, body, version=None), to=NEWEST)  # validated against the target
+    result = migrate(_doc(tmp_path, body, version="0.12"), to="0.11")  # validated against the target
     assert f"<text>{_locations(0, 60, 511, 500)}Off the page.</text>" in result.xml
 
 
@@ -869,7 +869,7 @@ def test_surface_becomes_a_group():
 
 def test_surface_migrates_to_a_valid_document(tmp_path):
     body = f"<surface>{_locations(20, 60, 400, 50, 420, 500, 10, 490)}<page_header>h</page_header></surface>"
-    result = migrate(_doc(tmp_path, body, version=None), to=NEWEST)  # validated against the target
+    result = migrate(_doc(tmp_path, body, version="0.12"), to="0.11")  # validated against the target
     assert f"<group>{_locations(10, 50, 420, 500)}<page_header>h</page_header></group>" in result.xml
 
 

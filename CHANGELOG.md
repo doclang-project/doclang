@@ -1,3 +1,10 @@
+## [v0.12.0](https://github.com/doclang-project/doclang/releases/tag/v0.12.0)
+
+* add surface element (#257)
+* add security considerations annex (#255)
+* define uri attributes as IRI references (#254)
+* allow quadrilateral locations (#253)
+
 ## [v0.11.0](https://github.com/doclang-project/doclang/releases/tag/v0.11.0)
 
 * move track recommendations to Annex C (#251)
