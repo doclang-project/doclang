@@ -3020,7 +3020,7 @@ None (empty element).
 
 ##### `<layer>`
 
-The conceptual layer of the host element in the DocLang instance.
+The conceptual layer of the host element within its closest [`<surface>`](#surface) ancestor, if any, otherwise within the DocLang instance.
 
 ###### Allowed context
 
@@ -3755,7 +3755,6 @@ For the [`<location>`](#location)s of an element head, producers SHOULD:
 
 - make the area described overlap the page;
 - keep the values of a bounding box (4 locations) within the page.
-- keep the area of an element within a [`<surface>`](#surface) roughly within the area of that surface.
 
 #### Token vocabulary
 
