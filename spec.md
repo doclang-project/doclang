@@ -343,7 +343,7 @@ In the simplest document example, document elements are in a flat list,
 </doclang>
 ```
 
-In case of page-layout information, the coordinates are provided only at the semantic element level. Coordinates are not allowed at the group level.
+In case of page-layout information, the coordinates are provided at the semantic element level.
 
 ```xml
 <doclang>
