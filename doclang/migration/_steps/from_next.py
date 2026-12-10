@@ -32,6 +32,11 @@ def migrate(root: etree._Element, changes: Changes) -> None:
             _quad_to_box(locations, width, height, changes)
             del locations[4:]
         _clamp(locations, width, height, changes)
+    surfaces = [e for e in root.iter() if is_element(e) and local_name(e) == "surface"]
+    for surface in surfaces:
+        changes.record("mapped", surface, "surface mapped to group")
+    for surface in surfaces:
+        surface.tag = etree.QName(etree.QName(surface).namespace, "group").text
 
 
 def _default_resolution(root: etree._Element) -> tuple[int, int]:

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doclang xmlns="https://www.doclang.ai/ns/v0">
+  <surface>
+    <layer value="furniture"/>
+    <location value="0"/><location value="40"/>
+    <location value="30"/><location value="36"/>
+    <location value="34"/><location value="470"/>
+    <location value="0"/><location value="480"/>
+    <text>Part of a neighbouring page at the edge of the photo.</text>
+  </surface>
+  <surface>
+    <location value="60"/><location value="50"/>
+    <location value="450"/><location value="30"/>
+    <location value="470"/><location value="490"/>
+    <location value="50"/><location value="500"/>
+    <page_header>
+      <layer value="furniture"/>
+      The photographed page's header
+    </page_header>
+    <heading>A photographed page</heading>
+    <text>Its content, transcribed as structure.</text>
+    <list>
+      <ldiv/>also lists,
+      <ldiv/><surface><text>and even surfaces in a list item.</text></surface>
+    </list>
+    <page_footer>
+      <layer value="furniture"/>
+      7
+    </page_footer>
+  </surface>
+</doclang>

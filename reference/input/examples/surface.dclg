@@ -1,0 +1,16 @@
+<doclang>
+  <surface>
+    <location value="40"/><location value="62"/><location value="250"/><location value="48"/>
+    <location value="262"/><location value="470"/><location value="38"/><location value="478"/>
+    <page_header>Chapter 3</page_header>
+    <text>The left page of the book spread...</text>
+    <page_footer>41</page_footer>
+  </surface>
+  <surface>
+    <location value="262"/><location value="48"/><location value="474"/><location value="60"/>
+    <location value="478"/><location value="476"/><location value="262"/><location value="470"/>
+    <page_header>Chapter 3</page_header>
+    <text>...continues on the right page.</text>
+    <page_footer>42</page_footer>
+  </surface>
+</doclang>
