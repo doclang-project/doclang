@@ -283,11 +283,17 @@ This reads as `Water (H₂O) is clear and odorless. This keeps two  spaces as wr
 
 ### IRI references
 
-The `uri` attribute of [`<href>`](#href) and [`<src>`](#src) is an IRI reference [8]: either an absolute IRI (e.g. `https://example.com/image.jpg` or a `data:` URI [6]) or a relative reference (e.g. `assets/chart.svg`). Relative references resolve against the location of the DocLang instance itself, as defined in [5], section 5.1.
+The `uri` attribute of [`<href>`](#href) and [`<src>`](#src) is an IRI reference [8]: either an absolute IRI (e.g. `https://example.com/image.jpg` or a `data:` URI [6]) or a relative reference (e.g. `assets/chart.svg`). Relative references resolve against the location of the DocLang instance itself, following [5], section 5.2. DocLang does not use `xml:base`; in a DocLang archive the base is the archive root (see [Annex B](#annex-b-normative-doclang-archive-format)).
 
-Producers MUST emit valid IRI references, percent-encoding characters not allowed in them (e.g. `my chart.png` → `my%20chart.png`). If a value cannot be made valid without changing its meaning, producers SHOULD omit the `<href>` or `<src>` element. Consumers SHOULD tolerate invalid values.
+Producers MUST emit valid IRI references. A character that is not allowed in an IRI reference MUST be percent-encoded (e.g. `my chart.png` → `my%20chart.png`), and a percent escape that is already present MUST NOT be encoded again (`%20` stays `%20`). Characters MUST be encoded where they would otherwise be read as part of the reference syntax: whitespace and control characters; `` ` `` `<` `>` `"` `{` `}` `|` `\` `^`; a `%` that does not start a valid escape; a `#` after the first one; a `:` in the first segment of a reference that has no scheme; and `[` and `]` outside an IP-literal host. Non-ASCII text need not be encoded: `Überblick.pdf` is a valid IRI reference as it stands.
 
-Note: The schema type `xs:anyURI` does not enforce this syntax.
+If a value cannot be made valid without changing its meaning, producers SHOULD omit the [`<href>`](#href) or [`<src>`](#src) element. This applies to values that are not references at all, such as free text that a source document used as a link target (e.g. an image attribution). For [`<src>`](#src), when the payload is available to the producer, embedding it as a `data:` URI [6] is preferable to omitting the element.
+
+Consumers SHOULD tolerate invalid values, and a validator SHOULD report an invalid value as a finding about that value rather than as an error about the document. A consumer MUST convert an IRI to a URI ([8], section 3.1) before dereferencing it, and SHOULD check a reference in the same form in which it then uses it (see [Annex E](#annex-e-informative-security-considerations)).
+
+Note: Instances produced before this version may carry values that are not valid IRI references, e.g. a space in `@uri`. A producer that reproduces such a value SHOULD encode it as described above, and a consumer SHOULD tolerate it.
+
+Note: The schema type `xs:anyURI` does not define this syntax, and processors interpret it differently: an XSD 1.1 processor accepts any string, while an XSD 1.0 processor rejects some values, e.g. a `%` that does not start an escape, a second `#`, or a `[` outside a host, and with them the whole instance. A validator SHOULD therefore not use the schema as the check for this attribute (see [Conformance](#conformance)).
 
 For security considerations, see [Annex E](#annex-e-informative-security-considerations).
 
@@ -372,10 +378,9 @@ In case of page-layout information, the coordinates are provided at the semantic
 ### Pictures
 
 Pictures are captured with the `<picture>` element and may be specialized via the `class` attribute, as detailed
-in the [reference](#picture). The picture data can be provided via the `<src>` element as a URI [5] capturing the image
-either by reference (e.g. https URL) or as base64-encoded data (data URI [6]).
+in the [reference](#picture). The picture data can be provided via the [`<src>`](#src) element as an IRI reference (see [IRI references](#iri-references)), capturing the image either by reference (e.g. an `https` URL) or as base64-encoded data (a `data:` URI [6]).
 
-Picture by reference URI:
+Picture by reference:
 
 ```xml
 <picture>
@@ -2035,7 +2040,7 @@ Cross-references can be captured using the `<xref>` element as part of the eleme
 
 #### Hyperlinks
 
-Hyperlinks can be captured using the `<href>` element as part of the element head, for pointing to a URI.
+Hyperlinks can be captured using the [`<href>`](#href) element as part of the element head, for pointing to an IRI reference (see [IRI references](#iri-references)).
 
 Basic example:
 
@@ -2045,12 +2050,12 @@ Basic example:
 </text>
 ```
 
-Hyperink from a non-text element:
+Hyperlink from a non-text element:
 ```xml
 <text>Click on the image below:</text>
 <picture>
-  <href uri="https://www.example.com"/>  <!-- the target URI -->
-  <src uri="https://www.example.com/image.jpg"/>  <!-- the image source URI -->
+  <href uri="https://www.example.com"/>  <!-- the target reference -->
+  <src uri="https://www.example.com/image.jpg"/>  <!-- the image source reference -->
 </picture>
 ```
 
@@ -2919,7 +2924,7 @@ None (empty element).
 
 ##### `<href>`
 
-Optional part of the element head; serves for capturing a URI referenced by this component.
+Optional part of the element head; captures the resource that this component links to (see [IRI references](#iri-references)).
 
 ###### Allowed context
 
