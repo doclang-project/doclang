@@ -240,7 +240,7 @@ def _validate(
     scope: str,
     *,
     allow_empty_namespace: bool,
-    failure: Callable[[ValidationError], Exception],
+    failure: Callable[[ValidationError], MigrationError],
     spec_version: str | None = None,
     head: bool = False,
 ) -> None:
