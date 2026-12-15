@@ -485,14 +485,16 @@ seq 1 5 | while read n; do echo $n; done</content>
 
 ### Math and equations
 
-All math is authored as LaTeX inside <formula>, whether in standalone blocks or inlined within a semantic element (similar to code).
+All math is authored as LaTeX inside `<formula>`, whether in standalone blocks or inlined within a semantic element (similar to code).
+
+For recommendations on representing math next to scripts and symbols, see [Representing scripts, symbols and math](#representing-scripts-symbols-and-math).
 
 Inline formula:
 
 ```xml
 <text>
   The famous relation <formula>E = mc^2</formula> connects mass and energy.
-  For small x, <formula>\sin x \approx x - x^3/3!</formula> holds.
+  For small <formula>x</formula>, <formula>\sin x \approx x - x^3/3!</formula> holds.
   The binomial: <formula>(a+b)^n = \sum_{k=0}^n \binom{n}{k} a^{n-k} b^k</formula>.
 </text>
 ```
@@ -1795,7 +1797,7 @@ under `<text>`, not mixed `<text>` and `<picture>`).
   <thread thread_id="1"/>
   <location value="10"/><location value="20"/>
   <location value="30"/><location value="40"/>
-  where τ<subscript>x,y,z</subscript> are the Pauli matrices acting
+  where <formula>\tau_{x,y,z}</formula> are the Pauli matrices acting
   on Nambu space. We consider a circular-shaped boundary, the nor-
 </text>
 
@@ -1814,7 +1816,7 @@ under `<text>`, not mixed `<text>` and `<picture>`).
   <thread thread_id="1"/>
   <location value="30"/><location value="40"/>
   <location value="50"/><location value="60"/>
-  mal direction of the boundary tangent for arbitrary angle θ is
+  mal direction of the boundary tangent for arbitrary angle <formula>\theta</formula> is
   <formula><!-- ... --></formula>
   <!-- ... -->
 </text>
@@ -2097,6 +2099,8 @@ Superscript and subscript:
   Answer: H<subscript>2</subscript>O.
 </text>
 ```
+
+For recommendations on when to use superscript and subscript rather than a formula or a Unicode character, see [Representing scripts, symbols and math](#representing-scripts-symbols-and-math).
 
 ### Page break with continuation
 
@@ -3730,6 +3734,46 @@ For the `label@value` of `<code>` elements, we recommend using the values define
 Additional special cases:
 - `other`: use when the code was examined but does not match any of the recommended values from above.
 - `undefined`: use when classification has not been performed (default [`label@value`](#label)).
+
+#### Representing scripts, symbols and math
+
+Text that is raised, lowered or mathematical can often be written in several equivalent ways in DocLang. Producers SHOULD use one representation per case, following this principle:
+
+- A [`<formula>`](#formula) is a mathematical expression written in full LaTeX: a span containing a variable, an operator or a relation, judged on the whole span rather than on the scripted token alone. An expression SHOULD be captured as one formula: it SHOULD NOT be split into several formulas, nor combined with [`<superscript>`](#superscript), [`<subscript>`](#subscript) or Unicode math characters.
+- Everything else is typography: [`<superscript>`](#superscript) or [`<subscript>`](#subscript) when the source raises or lowers it, and a plain Unicode character for a symbol that is a character of its own (`°`, `™`, `μ`). Producers SHOULD NOT use Unicode superscript and subscript characters (`²`, `₂`, `ⁿ`).
+
+| Case | Recommended | How to tell |
+| --- | --- | --- |
+| Expression: `2x+b`, `∠ABC = 90°`, `f(x)=x²` | one `<formula>`, all LaTeX: `<formula>\angle ABC = 90^{\circ}</formula>`; not split, as in `<formula>2x</formula><superscript>2</superscript>` | contains a variable, an operator or a relation |
+| Variable with a script: `x²`, `Iₙ`, `R²` | `<formula>x^{2}</formula>`, `<formula>I_{n}</formula>` | a single letter with a script, used as a symbol rather than as chemistry, a unit or a mark |
+| Bare letter as a quantity: `x` in "for small x" | `<formula>x</formula>` | it stands for a quantity |
+| Bare letter as a label: `a)`, `(b)`, `A` starting a list item | [`<marker>`](#marker) for the label of a list item, otherwise plain text | it starts or names an item |
+| Bare letter otherwise: a name such as `option B`, or a letter whose role is unclear | plain text | neither a quantity nor a label |
+| Greek letters | as math, in LaTeX inside the `<formula>` (`<formula>\alpha</formula>`, `<formula>\sigma = 0.3</formula>`); otherwise the Unicode character (`α-helix`, `5 μm`, `TNF-α`, labels such as `α)`) | as for any other letter |
+| Scientific notation: `3 × 10⁻⁵` | `<formula>3 \times 10^{-5}</formula>` | a number, `×` and a power of ten; a unit after it stays text |
+| Chemistry: `CO₂`, `H₂O`, `Ca²⁺` | `CO<subscript>2</subscript>`, `Ca<superscript>2+</superscript>` | upright element symbols; a chemical equation with `+` and `→` is a formula |
+| Isotopes: `¹³C` | `<superscript>13</superscript>C` | as chemistry |
+| Units: `km²`, `cm⁻¹`, `kg m⁻³` | `km<superscript>2</superscript>` | an upright unit after a number or a slash |
+| Marks, e.g. reference, cross-reference, footnote or significance marks: `Smith¹`, `2.71ᵇ` | `Smith<superscript>1</superscript>`, `2.71<superscript>b</superscript>` | marks a word, a name or a value |
+| Ordinals: `30th`, `1er` | following the source wherever possible: `30<superscript>th</superscript>` if raised, `30th` if not | how the source writes it |
+| Degrees: `90°`, `37 °C` | `90°`, `37 °C`; not look-alike characters (`◦`, `˚`, `º`, `∘`) or a raised `o` | a number followed by a degree sign |
+| `℃`, `℉` | `°C`, `°F` | always |
+| Tolerances: `20 °C ± 5 °C` | plain text | numbers with units and no variable |
+| `™`, `®`, `©` | the character; not `<superscript>TM</superscript>` | always |
+
+Whether a letter is italic or upright, or a script raised in the source, can only be judged from the rendered source. Where the source is not available, as for a document converted from markup, producers SHOULD rely on the context instead.
+
+Example:
+
+```xml
+<text>
+  We measured <formula>x^{2}</formula> and <formula>2x^{2} + b</formula>
+  for the parameter <formula>\alpha</formula> with <formula>p &lt; 0.05</formula>
+  at 37 °C, using 3 mg of <superscript>13</superscript>C-labelled CO<subscript>2</subscript>
+  per km<superscript>2</superscript> in the α-helix study by Smith<superscript>1</superscript>
+  for the 2<superscript>nd</superscript> time with Teflon™.
+</text>
+```
 
 #### Custom vocabulary naming and namespacing
 
