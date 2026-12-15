@@ -3737,31 +3737,31 @@ Additional special cases:
 
 #### Representing scripts, symbols and math
 
-Text that is raised, lowered or mathematical can often be written in several equivalent ways in DocLang. Producers are recommended to use one representation per case, following this principle:
+Text that is raised, lowered or mathematical can often be written in several equivalent ways in DocLang. Producers SHOULD use one representation per case, following this principle:
 
-- A [`<formula>`](#formula) is a mathematical expression written in full LaTeX: a span containing a variable, an operator or a relation, judged on the whole span rather than on the scripted token alone. An expression is captured as one formula: it is not split into several formulas, nor combined with [`<superscript>`](#superscript), [`<subscript>`](#subscript) or Unicode math characters.
-- Everything else is typography: [`<superscript>`](#superscript) or [`<subscript>`](#subscript) when the source raises or lowers it, and a plain Unicode character for a symbol that is a character of its own (`°`, `™`, `μ`). Unicode superscript and subscript characters (`²`, `₂`, `ⁿ`) are not used.
+- A [`<formula>`](#formula) is a mathematical expression written in full LaTeX: a span containing a variable, an operator or a relation, judged on the whole span rather than on the scripted token alone. An expression SHOULD be captured as one formula: it SHOULD NOT be split into several formulas, nor combined with [`<superscript>`](#superscript), [`<subscript>`](#subscript) or Unicode math characters.
+- Everything else is typography: [`<superscript>`](#superscript) or [`<subscript>`](#subscript) when the source raises or lowers it, and a plain Unicode character for a symbol that is a character of its own (`°`, `™`, `μ`). Producers SHOULD NOT use Unicode superscript and subscript characters (`²`, `₂`, `ⁿ`).
 
-| Case | Recommended | Equivalent, not recommended | How to tell |
-| --- | --- | --- | --- |
-| Expression: `2x+b`, `∠ABC = 90°`, `f(x)=x²` | one `<formula>`, all LaTeX: `<formula>\angle ABC = 90^{\circ}</formula>` | split formulas; `<formula>2x</formula><superscript>2</superscript>`; Unicode inside a formula (`<formula>∠ABC = 90°</formula>`) | contains a variable, an operator or a relation |
-| Variable with a script: `x²`, `Iₙ`, `R²` | `<formula>x^{2}</formula>`, `<formula>I_{n}</formula>` | `x<superscript>2</superscript>`, `x²` | a single letter with a script, used as a symbol rather than as chemistry, a unit or a mark |
-| Bare letter as a quantity: `x` in "for small x" | `<formula>x</formula>` | `x` as text | it stands for a quantity |
-| Bare letter as a label: `a)`, `(b)`, `A` starting a list item | [`<marker>`](#marker) for the label of a list item, otherwise plain text | `<formula>a</formula>` | it starts or names an item |
-| Bare letter otherwise: a name such as `option B`, or a letter whose role is unclear | plain text | `<formula>B</formula>` | neither a quantity nor a label |
-| Greek letters | as math, in LaTeX inside the `<formula>` (`<formula>\alpha</formula>`, `<formula>\sigma = 0.3</formula>`); otherwise the Unicode character (`α-helix`, `5 μm`, `TNF-α`, labels such as `α)`) | `<formula>\alpha</formula>-helix`; `α` inside a formula | as for any other letter |
-| Scientific notation: `3 × 10⁻⁵` | `<formula>3 \times 10^{-5}</formula>` | `3 × 10<superscript>-5</superscript>` | a number, `×` and a power of ten; a unit after it stays text |
-| Chemistry: `CO₂`, `H₂O`, `Ca²⁺` | `CO<subscript>2</subscript>`, `Ca<superscript>2+</superscript>` | `CO₂`, `<formula>CO_2</formula>` | upright element symbols; a chemical equation with `+` and `→` is a formula |
-| Isotopes: `¹³C` | `<superscript>13</superscript>C` | `¹³C` | as chemistry |
-| Units: `km²`, `cm⁻¹`, `kg m⁻³` | `km<superscript>2</superscript>` | `km²`, `<formula>km^2</formula>` | an upright unit after a number or a slash |
-| Marks, e.g. reference, cross-reference, footnote or significance marks: `Smith¹`, `2.71ᵇ` | `Smith<superscript>1</superscript>`, `2.71<superscript>b</superscript>` | `¹`, `ᵇ`, `<formula>^{1}</formula>` | marks a word, a name or a value |
-| Ordinals: `30th`, `1er` | following the source wherever possible: `30<superscript>th</superscript>` if raised, `30th` if not | `<formula>30^{th}</formula>`, `2ⁿᵈ` | how the source writes it |
-| Degrees: `90°`, `37 °C` | `90°`, `37 °C` | `<formula>90^{\circ}</formula>`, `37<superscript>o</superscript>C`, `37 o C`, look-alike characters (`◦`, `˚`, `º`, `∘`) | a number followed by a degree sign |
-| `℃`, `℉` | `°C`, `°F` | `℃`, `℉` | always |
-| Tolerances: `20 °C ± 5 °C` | plain text | a formula | numbers with units and no variable |
-| `™`, `®`, `©` | the character | `<superscript>TM</superscript>`, `<formula>^{TM}</formula>` | always |
+| Case | Recommended | How to tell |
+| --- | --- | --- |
+| Expression: `2x+b`, `∠ABC = 90°`, `f(x)=x²` | one `<formula>`, all LaTeX: `<formula>\angle ABC = 90^{\circ}</formula>`; not split, as in `<formula>2x</formula><superscript>2</superscript>` | contains a variable, an operator or a relation |
+| Variable with a script: `x²`, `Iₙ`, `R²` | `<formula>x^{2}</formula>`, `<formula>I_{n}</formula>` | a single letter with a script, used as a symbol rather than as chemistry, a unit or a mark |
+| Bare letter as a quantity: `x` in "for small x" | `<formula>x</formula>` | it stands for a quantity |
+| Bare letter as a label: `a)`, `(b)`, `A` starting a list item | [`<marker>`](#marker) for the label of a list item, otherwise plain text | it starts or names an item |
+| Bare letter otherwise: a name such as `option B`, or a letter whose role is unclear | plain text | neither a quantity nor a label |
+| Greek letters | as math, in LaTeX inside the `<formula>` (`<formula>\alpha</formula>`, `<formula>\sigma = 0.3</formula>`); otherwise the Unicode character (`α-helix`, `5 μm`, `TNF-α`, labels such as `α)`) | as for any other letter |
+| Scientific notation: `3 × 10⁻⁵` | `<formula>3 \times 10^{-5}</formula>` | a number, `×` and a power of ten; a unit after it stays text |
+| Chemistry: `CO₂`, `H₂O`, `Ca²⁺` | `CO<subscript>2</subscript>`, `Ca<superscript>2+</superscript>` | upright element symbols; a chemical equation with `+` and `→` is a formula |
+| Isotopes: `¹³C` | `<superscript>13</superscript>C` | as chemistry |
+| Units: `km²`, `cm⁻¹`, `kg m⁻³` | `km<superscript>2</superscript>` | an upright unit after a number or a slash |
+| Marks, e.g. reference, cross-reference, footnote or significance marks: `Smith¹`, `2.71ᵇ` | `Smith<superscript>1</superscript>`, `2.71<superscript>b</superscript>` | marks a word, a name or a value |
+| Ordinals: `30th`, `1er` | following the source wherever possible: `30<superscript>th</superscript>` if raised, `30th` if not | how the source writes it |
+| Degrees: `90°`, `37 °C` | `90°`, `37 °C`; not look-alike characters (`◦`, `˚`, `º`, `∘`) or a raised `o` | a number followed by a degree sign |
+| `℃`, `℉` | `°C`, `°F` | always |
+| Tolerances: `20 °C ± 5 °C` | plain text | numbers with units and no variable |
+| `™`, `®`, `©` | the character; not `<superscript>TM</superscript>` | always |
 
-Whether a letter is italic or upright, or a script raised in the source, can only be judged from the rendered source. Where the source is not available, as for a document converted from markup, producers rely on the context instead.
+Whether a letter is italic or upright, or a script raised in the source, can only be judged from the rendered source. Where the source is not available, as for a document converted from markup, producers SHOULD rely on the context instead.
 
 Example:
 
