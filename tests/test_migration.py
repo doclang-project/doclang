@@ -873,6 +873,32 @@ def test_surface_migrates_to_a_valid_document(tmp_path):
     assert f"<group>{_locations(10, 50, 420, 500)}<page_header>h</page_header></group>" in result.xml
 
 
+# --- redactions down to the newest release --------------------------------------------------------
+
+
+def _from_head(body: str):
+    from lxml import etree
+
+    from doclang.migration._steps import from_next
+    from doclang.migration._tree import Changes
+
+    root, changes = etree.fromstring(f'<doclang xmlns="{NS}">{body}</doclang>'.encode()), Changes()
+    from_next.migrate(root, changes)
+    xml = "".join(etree.tostring(c).decode() for c in root).replace(f' xmlns="{NS}"', "")
+    return xml, [(c["kind"], c["location"]) for c in changes.items]
+
+
+def test_redaction_is_unwrapped():
+    xml, changes = _from_head("<text>a <redaction/> b <redaction>***</redaction></text>")
+    assert xml == "<text>a  b ***</text>"
+    assert changes == [("dropped", "/doclang/text/redaction[1]"), ("dropped", "/doclang/text/redaction[2]")]
+
+
+def test_redaction_migrates_to_a_valid_document(tmp_path):
+    result = migrate(_doc(tmp_path, "<text>Signed by <redaction>███</redaction>.</text>", version=None), to=NEWEST)
+    assert "<text>Signed by ███.</text>" in result.xml
+
+
 # --- semantic elements in <marker> down to 0.8 -----------------------------------------------------
 
 

@@ -74,6 +74,7 @@ _FIXED_TOKENS: tuple[str, ...] = (
     "</tabular>",
     '<checkbox class="unselected"/>',
     '<checkbox class="selected"/>',
+    "<redaction/>",
     "<content>",
     "</content>",
     "<![CDATA[",

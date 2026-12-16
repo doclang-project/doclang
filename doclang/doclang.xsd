@@ -88,6 +88,12 @@
   </xs:element>
 
   <!-- ============================================ -->
+  <!-- REDACTION ELEMENT: text redaction, optionally with the raw text that remains visible -->
+  <!-- ============================================ -->
+
+  <xs:element name="redaction" type="xs:string"/>
+
+  <!-- ============================================ -->
   <!-- PAGE_BREAK ELEMENT: empty element (page break marker) -->
   <!-- ============================================ -->
 
@@ -298,7 +304,7 @@
   </xs:group>
 
   <!-- ============================================ -->
-  <!-- HEADLESS_TXT: formatting, marker, hint, checkbox (no picture) -->
+  <!-- HEADLESS_TXT: formatting, marker, hint, checkbox, redaction (no picture) -->
   <!-- Reuses formatting_group -->
   <!-- ============================================ -->
 
@@ -308,6 +314,7 @@
       <xs:element ref="dl:marker"/>
       <xs:element ref="dl:hint"/>
       <xs:element ref="dl:checkbox"/>
+      <xs:element ref="dl:redaction"/>
     </xs:choice>
   </xs:group>
 
