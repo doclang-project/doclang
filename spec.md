@@ -2108,7 +2108,7 @@ A text redaction is captured with [`<redaction>`](#redaction), optionally contai
 
 ```xml
 <text>
-  The contract was signed by <redaction/> on behalf of <redaction>████</redaction>.
+  The contract was signed by <redaction/> on behalf of the company.
 </text>
 ```
 
