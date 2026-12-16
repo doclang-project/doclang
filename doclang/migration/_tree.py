@@ -53,6 +53,29 @@ def remove_keeping_tail(element: etree._Element) -> None:
     parent.remove(element)
 
 
+def unwrap(element: etree._Element) -> None:
+    """Replace ``element`` by its content."""
+    parent = element.getparent()
+    assert parent is not None
+    previous = element.getprevious()
+    text = element.text or ""
+    if previous is not None:
+        previous.tail = (previous.tail or "") + text or None
+    else:
+        parent.text = (parent.text or "") + text or None
+    position = parent.index(element)
+    children = list(element)
+    if children:
+        children[-1].tail = (children[-1].tail or "") + (element.tail or "") or None
+    elif previous is not None:
+        previous.tail = (previous.tail or "") + (element.tail or "") or None
+    else:
+        parent.text = (parent.text or "") + (element.tail or "") or None
+    parent.remove(element)
+    for offset, child in enumerate(children):
+        parent.insert(position + offset, child)
+
+
 class Changes:
     """What a migration mapped or dropped, in document order, followed by the archive members it renamed, removed
     or orphaned."""

@@ -30,12 +30,12 @@
   </xs:complexType>
 
   <!-- ============================================ -->
-  <!-- FORMATTING: bold, italic, strikethrough, superscript, subscript, rtl, handwriting (nestable) -->
+  <!-- FORMATTING: bold, italic, strikethrough, superscript, subscript, rtl, handwriting, redaction (nestable) -->
   <!-- ============================================ -->
 
   <!-- ============================================ -->
   <!-- FORMATTING_GROUP: Reusable group for formatting elements -->
-  <!-- Includes: bold, italic, strikethrough, underline, superscript, subscript, rtl, handwriting -->
+  <!-- Includes: bold, italic, strikethrough, underline, superscript, subscript, rtl, handwriting, redaction -->
   <!-- ============================================ -->
 
   <xs:group name="formatting_group">
@@ -48,6 +48,7 @@
       <xs:element name="subscript" type="dl:formatting_cat"/>
       <xs:element name="rtl" type="dl:formatting_cat"/>
       <xs:element name="handwriting" type="dl:formatting_cat"/>
+      <xs:element name="redaction" type="dl:formatting_cat"/>
     </xs:choice>
   </xs:group>
 

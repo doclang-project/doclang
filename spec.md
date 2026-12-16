@@ -2060,7 +2060,7 @@ Hyperink from a non-text element:
 
 Formatting may be preserved through nested tags or escape sequences:
 
-- Bold, italic, underline, strikethrough, handwriting
+- Bold, italic, underline, strikethrough, handwriting, redaction
 - Superscript, subscript
 - Text direction markers
 
@@ -2088,6 +2088,14 @@ Handwriting formatting (for handwritten annotations or text):
 <text>
   The printed text says "Sign here:" followed by
   <handwriting>John Smith</handwriting> in handwritten form.
+</text>
+```
+
+Redaction formatting (for redacted text, e.g. blacked out; its content, if any, is what remains visible):
+
+```xml
+<text>
+  The contract was signed by <redaction>█████████</redaction> on behalf of the company.
 </text>
 ```
 
@@ -3336,6 +3344,26 @@ None
 | Raw text | Allowed |
 | Primary semantic elements | Not allowed |
 
+##### `<redaction>`
+
+Indicates redacted text.
+
+###### Allowed context
+
+Any context that allows raw text content.
+
+###### Attributes
+
+None
+
+###### Allowed content types
+
+| Content type | Allowed / Not allowed |
+| --- | --- |
+| Element head | Not allowed |
+| Raw text | Allowed |
+| Primary semantic elements | Not allowed |
+
 ##### `<rtl>`
 
 Indicates right-to-left direction.
@@ -3903,6 +3931,8 @@ The token vocabulary trades off size and inference cost:
 | `</subscript>` | [`subscript`](#subscript) end |
 | `<handwriting>` | [`handwriting`](#handwriting) start |
 | `</handwriting>` | [`handwriting`](#handwriting) end |
+| `<redaction>` | [`redaction`](#redaction) start |
+| `</redaction>` | [`redaction`](#redaction) end |
 | `<rtl>` | [`rtl`](#rtl) start |
 | `</rtl>` | [`rtl`](#rtl) end |
 | `<fcel/>` | [`fcel`](#fcel) |

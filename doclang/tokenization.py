@@ -92,6 +92,8 @@ _FIXED_TOKENS: tuple[str, ...] = (
     "</subscript>",
     "<handwriting>",
     "</handwriting>",
+    "<redaction>",
+    "</redaction>",
     "<rtl>",
     "</rtl>",
     "<fcel/>",
