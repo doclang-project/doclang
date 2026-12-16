@@ -30,12 +30,12 @@
   </xs:complexType>
 
   <!-- ============================================ -->
-  <!-- FORMATTING: bold, italic, strikethrough, superscript, subscript, rtl, handwriting, redaction (nestable) -->
+  <!-- FORMATTING: bold, italic, strikethrough, superscript, subscript, rtl, handwriting (nestable) -->
   <!-- ============================================ -->
 
   <!-- ============================================ -->
   <!-- FORMATTING_GROUP: Reusable group for formatting elements -->
-  <!-- Includes: bold, italic, strikethrough, underline, superscript, subscript, rtl, handwriting, redaction -->
+  <!-- Includes: bold, italic, strikethrough, underline, superscript, subscript, rtl, handwriting -->
   <!-- ============================================ -->
 
   <xs:group name="formatting_group">
@@ -48,7 +48,6 @@
       <xs:element name="subscript" type="dl:formatting_cat"/>
       <xs:element name="rtl" type="dl:formatting_cat"/>
       <xs:element name="handwriting" type="dl:formatting_cat"/>
-      <xs:element name="redaction" type="dl:formatting_cat"/>
     </xs:choice>
   </xs:group>
 
@@ -87,6 +86,12 @@
       </xs:attribute>
     </xs:complexType>
   </xs:element>
+
+  <!-- ============================================ -->
+  <!-- REDACTION ELEMENT: text redaction, optionally with the raw text that remains visible -->
+  <!-- ============================================ -->
+
+  <xs:element name="redaction" type="xs:string"/>
 
   <!-- ============================================ -->
   <!-- PAGE_BREAK ELEMENT: empty element (page break marker) -->
@@ -299,7 +304,7 @@
   </xs:group>
 
   <!-- ============================================ -->
-  <!-- HEADLESS_TXT: formatting, marker, hint, checkbox (no picture) -->
+  <!-- HEADLESS_TXT: formatting, marker, hint, checkbox, redaction (no picture) -->
   <!-- Reuses formatting_group -->
   <!-- ============================================ -->
 
@@ -309,6 +314,7 @@
       <xs:element ref="dl:marker"/>
       <xs:element ref="dl:hint"/>
       <xs:element ref="dl:checkbox"/>
+      <xs:element ref="dl:redaction"/>
     </xs:choice>
   </xs:group>
 

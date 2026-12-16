@@ -405,8 +405,11 @@ Third line</content>
   <text>
     Normal text, <bold>bold</bold>, <italic>italic</italic>, <strikethrough>deleted</strikethrough>,
     <superscript>superscript</superscript>, <subscript>subscript</subscript>,
-    <rtl>right-to-left</rtl>, <handwriting>handwritten</handwriting>, and <redaction>█████</redaction>.
+    <rtl>right-to-left</rtl>, and <handwriting>handwritten</handwriting>.
   </text>
+
+  <!-- Redactions -->
+  <text>Signed by <redaction/> on behalf of <redaction>█████</redaction>.</text>
 
   <!-- Example 24: Nested new formatting -->
   <text>

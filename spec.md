@@ -2060,7 +2060,7 @@ Hyperink from a non-text element:
 
 Formatting may be preserved through nested tags or escape sequences:
 
-- Bold, italic, underline, strikethrough, handwriting, redaction
+- Bold, italic, underline, strikethrough, handwriting
 - Superscript, subscript
 - Text direction markers
 
@@ -2091,14 +2091,6 @@ Handwriting formatting (for handwritten annotations or text):
 </text>
 ```
 
-Redaction formatting (for redacted text, e.g. blacked out; its content, if any, is what remains visible):
-
-```xml
-<text>
-  The contract was signed by <redaction>█████████</redaction> on behalf of the company.
-</text>
-```
-
 Superscript and subscript:
 
 ```xml
@@ -2109,6 +2101,16 @@ Superscript and subscript:
 ```
 
 For recommendations on when to use superscript and subscript rather than a formula or a Unicode character, see [Representing scripts, symbols and math](#representing-scripts-symbols-and-math).
+
+### Redactions
+
+A text redaction is captured with [`<redaction>`](#redaction), optionally containing what remains visible, e.g. asterisks or block glyphs:
+
+```xml
+<text>
+  The contract was signed by <redaction/> on behalf of <redaction>████</redaction>.
+</text>
+```
 
 ### Page break with continuation
 
@@ -3108,6 +3110,26 @@ Any context that allows raw text content.
 
 None (empty element).
 
+##### `<redaction>`
+
+Indicates a text redaction. Optionally contains what remains visible, e.g. asterisks or block glyphs.
+
+###### Allowed context
+
+Any context that allows raw text content.
+
+###### Attributes
+
+None
+
+###### Allowed content types
+
+| Content type | Allowed / Not allowed |
+| --- | --- |
+| Element head | Not allowed |
+| Raw text | Allowed |
+| Primary semantic elements | Not allowed |
+
 ##### `<content>`
 
 Whitespace-preserving text container. Retains all whitespace within the element (equivalent to `xml:space="preserve"`), enabling use in whitespace-sensitive scenarios such as code blocks. XML special characters may alternatively be conveyed via CDATA.
@@ -3327,26 +3349,6 @@ None
 ##### `<handwriting>`
 
 Indicates handwritten text.
-
-###### Allowed context
-
-Any context that allows raw text content.
-
-###### Attributes
-
-None
-
-###### Allowed content types
-
-| Content type | Allowed / Not allowed |
-| --- | --- |
-| Element head | Not allowed |
-| Raw text | Allowed |
-| Primary semantic elements | Not allowed |
-
-##### `<redaction>`
-
-Indicates redacted text.
 
 ###### Allowed context
 
@@ -3913,6 +3915,7 @@ The token vocabulary trades off size and inference cost:
 | `</tabular>` | [`tabular`](#tabular) end |
 | `<checkbox class="unselected"/>` | unselected [`checkbox`](#checkbox) |
 | `<checkbox class="selected"/>` | selected [`checkbox`](#checkbox) |
+| `<redaction/>` | [`redaction`](#redaction) |
 | `<content>` | [`content`](#content) start |
 | `</content>` | [`content`](#content) end |
 | `<![CDATA[` | CDATA section start |
@@ -3931,8 +3934,6 @@ The token vocabulary trades off size and inference cost:
 | `</subscript>` | [`subscript`](#subscript) end |
 | `<handwriting>` | [`handwriting`](#handwriting) start |
 | `</handwriting>` | [`handwriting`](#handwriting) end |
-| `<redaction>` | [`redaction`](#redaction) start |
-| `</redaction>` | [`redaction`](#redaction) end |
 | `<rtl>` | [`rtl`](#rtl) start |
 | `</rtl>` | [`rtl`](#rtl) end |
 | `<fcel/>` | [`fcel`](#fcel) |

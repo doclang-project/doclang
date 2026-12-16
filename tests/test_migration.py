@@ -889,9 +889,9 @@ def _from_head(body: str):
 
 
 def test_redaction_is_unwrapped():
-    xml, changes = _from_head("<text>a <redaction>b<bold>c<redaction>d</redaction></bold></redaction> e</text>")
-    assert xml == "<text>a b<bold>cd</bold> e</text>"
-    assert changes == [("dropped", "/doclang/text/redaction"), ("dropped", "/doclang/text/redaction/bold/redaction")]
+    xml, changes = _from_head("<text>a <redaction/> b <redaction>***</redaction></text>")
+    assert xml == "<text>a  b ***</text>"
+    assert changes == [("dropped", "/doclang/text/redaction[1]"), ("dropped", "/doclang/text/redaction[2]")]
 
 
 def test_redaction_migrates_to_a_valid_document(tmp_path):

@@ -17,5 +17,5 @@ def migrate(root: etree._Element, changes: Changes) -> None:
     redactions = [e for e in root.iter() if is_element(e) and local_name(e) == "redaction"]
     for redaction in redactions:
         changes.record("dropped", redaction, "<redaction> has no equivalent in the target version and was unwrapped")
-    for redaction in reversed(redactions):  # inner ones first
+    for redaction in redactions:
         unwrap(redaction)
