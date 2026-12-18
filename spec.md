@@ -283,7 +283,7 @@ This reads as `Water (H₂O) is clear and odorless. This keeps two  spaces as wr
 
 ### IRI references
 
-The `uri` attribute of [`<href>`](#href) and [`<src>`](#src) is an IRI reference [8]: either an absolute IRI (e.g. `https://example.com/image.jpg` or a `data:` URI [6]) or a relative reference (e.g. `assets/chart.svg`). Relative references resolve against the location of the DocLang instance itself, as defined in [5].
+The `uri` attribute of [`<href>`](#href) and [`<src>`](#src) is an IRI reference [8]: either an absolute IRI (e.g. `https://example.com/image.jpg` or a `data:` URI [6]) or a relative reference (e.g. `assets/chart.svg`). Relative references resolve against the location of the DocLang instance itself, as defined in [5], section 5.
 
 Producers MUST emit valid IRI references, percent-encoding characters not allowed in them (e.g. `my chart.png` → `my%20chart.png`). If a value cannot be made valid without changing its meaning, producers SHOULD omit the `<href>` or `<src>` element. Consumers SHOULD tolerate invalid values.
 
@@ -4478,7 +4478,7 @@ These apply to the `uri` attribute of [`<href>`](#href) and [`<src>`](#src) (see
 - **Remote resources:** loading a remote [`<src>`](#src) tells its server that the document was opened, and can be used to reach internal network services (server-side request forgery (SSRF)). Consumers SHOULD NOT load remote resources automatically unless the user or the deployment allows it.
 - **`data:` URIs:** a `data:` URI can be very large. Consumers SHOULD limit the size of the data they decode.
 - **Displayed links:** non-ASCII characters can make a link look like a different one (e.g. a Cyrillic `а` in place of a Latin `a`), and bidirectional control characters can change the order in which it is displayed. Consumers that display links SHOULD use the same safeguards as web browsers, e.g. showing internationalized host names in their ASCII form.
-- **Inconsistent parsing:** an IRI can be converted to a URI ([8], section 3.1) or normalized in different ways, and invalid values may be repaired in different ways. Consumers SHOULD check an IRI reference in the same form in which they then use it to access the resource.
+- **Inconsistent parsing:** an IRI reference can be converted to a URI reference ([8], section 3.1) or normalized in different ways, and invalid values may be repaired in different ways. Consumers SHOULD check an IRI reference in the same form in which they then use it to access the resource.
 
 #### XML processing
 
