@@ -4469,7 +4469,7 @@ Notes:
 
 This annex is informative. DocLang instances and archives may come from untrusted sources, including generative models. This annex lists the main risks for consumers and how to reduce them.
 
-#### IRI references
+#### Handling IRI references
 
 These apply to the `uri` attribute of [`<href>`](#href) and [`<src>`](#src) (see [IRI references](#iri-references)).
 
