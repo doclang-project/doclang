@@ -95,9 +95,10 @@ _ISO_SCHEMATRON_TRANSPILER = """<?xml version="1.0" encoding="UTF-8"?>
     <xsl2:value-of select="{@select}"/>
   </xsl:template>
 
-  <!-- Copy text content -->
+  <!-- Copy text content as is: whitespace is collapsed once for the whole message (see _svrl.py), so the spaces
+       around an inserted <sch:value-of> are kept -->
   <xsl:template match="text()">
-    <xsl:value-of select="normalize-space(.)"/>
+    <xsl:value-of select="."/>
   </xsl:template>
 
 </xsl:stylesheet>

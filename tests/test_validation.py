@@ -75,6 +75,40 @@ def test_invalid_reports_both_xsd_and_schematron_errors():
     assert len(exc.schematron_errors) == 1
 
 
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        (
+            "<table><fcel/>a<lcel/><nl/><fcel/>b<fcel/>c<fcel/>d<nl/></table>",
+            "First row has 2 cells, but at least one other row has a different count.",
+        ),
+        (
+            '<text><location value="1"/><location value="2"/><location value="3"/>t</text>',
+            "Found 3.",
+        ),
+        ("<list><text>t</text></list>", "Found: text"),
+        (
+            '<text>a\u00a0\u00a0b<location value="1"/><location value="2"/><location value="3"/>'
+            '<location value="4"/>t</text>',
+            "Found non-whitespace text before element head: 'a\u00a0\u00a0b'",
+        ),
+    ],
+    ids=["table-rows", "location-block", "list-first-element", "no-break-spaces-in-document-text"],
+)
+def test_schematron_message_keeps_spaces_around_values(tmp_path: Path, body: str, expected: str):
+    """A value inserted into a Schematron message keeps the spaces around it ("has 2 cells", not "has2cells").
+
+    Only XML whitespace is collapsed, as by normalize-space(): quoted document text keeps its no-break spaces.
+    """
+    xml_file = tmp_path / "doc.dclg"
+    xml_file.write_text(f'<doclang xmlns="https://www.doclang.ai/ns/v0">{body}</doclang>', encoding="utf-8")
+    with pytest.raises(ValidationError) as exc_info:
+        validate(xml_file, schematron_only=True)
+
+    messages = [e["message"] for e in exc_info.value.schematron_errors]
+    assert any(expected in m for m in messages), messages
+
+
 def test_dtd_and_entity_payloads_are_rejected(tmp_path: Path):
     """DTD / entity payloads are rejected with a clear error (no expansion)."""
     bomb = """<?xml version="1.0" encoding="UTF-8"?>
