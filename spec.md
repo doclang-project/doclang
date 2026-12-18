@@ -283,11 +283,11 @@ This reads as `Water (H₂O) is clear and odorless. This keeps two  spaces as wr
 
 ### IRI references
 
-The `uri` attribute of [`<href>`](#href) and [`<src>`](#src) is an IRI reference [8]: either an absolute IRI (e.g. `https://example.com/image.jpg` or a `data:` URI [6]) or a relative reference (e.g. `assets/chart.svg`). Relative references resolve against the location of the DocLang instance itself, as defined in [5].
+The `uri` attribute of [`<href>`](#href) and [`<src>`](#src) is an IRI reference [8]: either an absolute IRI (e.g. `https://example.com/image.jpg` or a `data:` URI [6]) or a relative reference (e.g. `assets/chart.svg`). Relative references resolve against the location of the DocLang instance itself, as defined in [5], section 5.
 
 Producers MUST emit valid IRI references, percent-encoding characters not allowed in them (e.g. `my chart.png` → `my%20chart.png`). If a value cannot be made valid without changing its meaning, producers SHOULD omit the `<href>` or `<src>` element. Consumers SHOULD tolerate invalid values.
 
-Note: The schema type `xs:anyURI` does not enforce this syntax, so schema validation is not a check for it.
+Note: The schema type `xs:anyURI` does not enforce this syntax.
 
 For security considerations, see [Annex E](#annex-e-informative-security-considerations).
 
@@ -372,9 +372,9 @@ In case of page-layout information, the coordinates are provided at the semantic
 ### Pictures
 
 Pictures are captured with the `<picture>` element and may be specialized via the `class` attribute, as detailed
-in the [reference](#picture). The picture data can be provided via the [`<src>`](#src) element as an IRI reference (see [IRI references](#iri-references)), capturing the image either by reference (e.g. an `https` URL) or as base64-encoded data (a `data:` URI [6]).
+in the [reference](#picture). The picture data can be provided via the [`<src>`](#src) element as an IRI reference (see [IRI references](#iri-references)), capturing the image either by linking to it (e.g. an `https` URL) or as base64-encoded data (a `data:` URI [6]).
 
-Picture by reference:
+Picture by URL:
 
 ```xml
 <picture>
@@ -2036,7 +2036,7 @@ Cross-references can be captured using the `<xref>` element as part of the eleme
 
 #### Hyperlinks
 
-Hyperlinks can be captured using the [`<href>`](#href) element as part of the element head, for pointing to an IRI reference (see [IRI references](#iri-references)).
+Hyperlinks can be captured using the [`<href>`](#href) element as part of the element head, for linking to a resource identified by an IRI reference (see [IRI references](#iri-references)).
 
 Basic example:
 
@@ -2050,8 +2050,8 @@ Hyperlink from a non-text element:
 ```xml
 <text>Click on the image below:</text>
 <picture>
-  <href uri="https://www.example.com"/>  <!-- the target IRI -->
-  <src uri="https://www.example.com/image.jpg"/>  <!-- the image source IRI -->
+  <href uri="https://www.example.com"/>  <!-- the target IRI reference -->
+  <src uri="https://www.example.com/image.jpg"/>  <!-- the image source IRI reference -->
 </picture>
 ```
 
@@ -2942,7 +2942,7 @@ Can only be part of the [element head](#element-head) of a semantic element.
 
 | Attribute | Required / Optional | Allowed values | Description |
 |-----------|----------|----------------|-------------|
-| `uri` | Required | IRI reference (see [IRI references](#iri-references)) | A reference to the target resource. |
+| `uri` | Required | IRI reference (see [IRI references](#iri-references)) | An IRI reference to the target resource. |
 
 ###### Allowed content types
 
@@ -3065,7 +3065,7 @@ Can only be part of the picture-specific element body sequence of [`<picture>`](
 
 | Attribute | Required / Optional | Allowed values | Description |
 |-----------|----------|----------------|-------------|
-| `uri` | Required | IRI reference (see [IRI references](#iri-references)) | A reference to the source resource. May use a `data:` URI (RFC 2397) with base64-encoded payload, e.g. `uri="data:image/png;base64,…"`. Relative references are allowed too, e.g. `uri="assets/chart.svg"`. |
+| `uri` | Required | IRI reference (see [IRI references](#iri-references)) | An IRI reference to the source resource. May use a `data:` URI (RFC 2397) with base64-encoded payload, e.g. `uri="data:image/png;base64,…"`. Relative references are allowed too, e.g. `uri="assets/chart.svg"`. |
 
 ###### Allowed content types
 
@@ -4469,16 +4469,16 @@ Notes:
 
 This annex is informative. DocLang instances and archives may come from untrusted sources, including generative models. This annex lists the main risks for consumers and how to reduce them.
 
-#### References
+#### Handling IRI references
 
 These apply to the `uri` attribute of [`<href>`](#href) and [`<src>`](#src) (see [IRI references](#iri-references)).
 
-- **Path traversal:** a relative reference such as `../../secret.txt` can point outside the archive or outside the folder of a standalone instance. Consumers SHOULD NOT resolve a reference to a location outside the archive, or, for a standalone instance, outside a location they trust (by default, the folder of the instance).
-- **Schemes:** consumers SHOULD follow or load only references with schemes they explicitly allow (e.g. `https` and `data`), and SHOULD NOT run `javascript:` references or load `file:` references.
+- **Path traversal:** a relative reference such as `../../secret.txt` can point outside the archive or outside the folder of a standalone instance. Consumers SHOULD NOT resolve an IRI reference to a location outside the archive, or, for a standalone instance, outside a location they trust (by default, the folder of the instance).
+- **Schemes:** consumers SHOULD follow or load only IRI references with schemes they explicitly allow (e.g. `https` and `data`), and SHOULD NOT run `javascript:` IRI references or load `file:` IRI references.
 - **Remote resources:** loading a remote [`<src>`](#src) tells its server that the document was opened, and can be used to reach internal network services (server-side request forgery (SSRF)). Consumers SHOULD NOT load remote resources automatically unless the user or the deployment allows it.
 - **`data:` URIs:** a `data:` URI can be very large. Consumers SHOULD limit the size of the data they decode.
 - **Displayed links:** non-ASCII characters can make a link look like a different one (e.g. a Cyrillic `а` in place of a Latin `a`), and bidirectional control characters can change the order in which it is displayed. Consumers that display links SHOULD use the same safeguards as web browsers, e.g. showing internationalized host names in their ASCII form.
-- **Inconsistent parsing:** an IRI can be converted to a URI ([8], section 3.1) or normalized in different ways, and invalid values may be repaired in different ways. Consumers SHOULD check a reference in the same form in which they then use it to access the resource.
+- **Inconsistent parsing:** an IRI reference can be converted to a URI reference ([8], section 3.1) or normalized in different ways, and invalid values may be repaired in different ways. Consumers SHOULD check an IRI reference in the same form in which they then use it to access the resource.
 
 #### XML processing
 
