@@ -3,7 +3,7 @@
 #include <doclang/dclg_node/dclg_text.h>
 #include <doclang/validation/rules.h>
 
-#include "test_support.h"
+#include "validation_cases.h"
 
 #include <fstream>
 #include <iterator>
@@ -15,13 +15,6 @@ using namespace doclang::native;
 
 namespace
 {
-  struct assertion_case
-  {
-    const char* id;
-    const char* valid;
-    const char* invalid;
-  };
-
   std::string xml(std::string_view body)
   {
     return "<doclang xmlns=\"https://www.doclang.ai/ns/v0\">" + std::string(body) + "</doclang>";
@@ -43,71 +36,7 @@ namespace
 
   void every_schematron_assertion()
   {
-    const assertion_case cases[] = {
-      { "list-structure", "<list><ldiv/></list>", "<list><text/><ldiv/></list>" },
-      { "table-structure", "<table><fcel/></table>", "<table><nl/></table>" },
-      { "table-rectangular-grid", "<table><fcel/><lcel/><nl/><fcel/><lcel/><nl/></table>",
-        "<table><fcel/><lcel/><nl/><fcel/><nl/></table>" },
-      { "element-head-placement", "<text><label/>Body</text>", "<text>Body<label/></text>" },
-      { "xref-href-mutual-exclusivity",
-        "<text><xref thread_id=\"1\"/></text><text><thread thread_id=\"1\"/></text>",
-        "<text><xref thread_id=\"1\"/><href uri=\"https://example.org\"/></text>"
-        "<text><thread thread_id=\"1\"/></text>" },
-      { "xref-thread-defined",
-        "<text><xref thread_id=\"1\"/></text><text><thread thread_id=\"1\"/></text>",
-        "<text><xref thread_id=\"1\"/></text>" },
-      { "location-value-range",
-        "<text><location value=\"0\" resolution=\"10\"/><location value=\"0\"/>"
-        "<location value=\"9\" resolution=\"10\"/><location value=\"9\"/></text>",
-        "<text><location value=\"10\" resolution=\"10\"/><location value=\"0\"/>"
-        "<location value=\"9\" resolution=\"10\"/><location value=\"9\"/></text>" },
-      { "location-block-order",
-        "<text><location value=\"10\"/><location value=\"10\"/>"
-        "<location value=\"50\"/><location value=\"50\"/></text>",
-        "<text><location value=\"100\"/><location value=\"10\"/>"
-        "<location value=\"50\"/><location value=\"50\"/></text>" },
-      { "thread-host-type-consistency",
-        "<text><thread thread_id=\"1\"/></text><text><thread thread_id=\"1\"/></text>",
-        "<text><thread thread_id=\"1\"/></text><picture><thread thread_id=\"1\"/></picture>" },
-      { "list-virtual-text-element-head", "<list><ldiv/><label/>Body</list>",
-        "<list><ldiv/>Body<label/></list>" },
-      { "table-virtual-text-element-head", "<table><fcel/><label/>Body</table>",
-        "<table><fcel/>Body<label/></table>" },
-      { "field-heading-region", "<field_region><field_heading/></field_region>",
-        "<field_heading/>" },
-      { "field-item-region", "<field_region><field_item/></field_region>", "<field_item/>" },
-      { "key-field-item", "<field_region><field_item><key/></field_item></field_region>",
-        "<key/>" },
-      { "value-field-item", "<field_region><field_item><value/></field_item></field_region>",
-        "<value/>" },
-      { "field-item-own-key", "<field_region><field_item><key/></field_item></field_region>",
-        "<field_region><field_item><key/><key/></field_item></field_region>" },
-      { "picture-tabular-chart", "<picture class=\"chart\"><tabular/></picture>",
-        "<picture><tabular/></picture>" },
-      { "picture-src-first", "<picture><src/></picture>", "<picture><text/><src/></picture>" },
-      { "picture-tabular-after-src", "<picture class=\"chart\"><src/><tabular/></picture>",
-        "<picture class=\"chart\"><src/><text/><tabular/></picture>" },
-      { "track-structure", R"(<track><bdiv/><seconds value="0"/></track>)",
-        R"(<track><seconds value="0"/></track>)" },
-      { "track-structure", R"(<track><bdiv/><seconds value="0"/></track>)",
-        R"(<track>stray<bdiv/><seconds value="0"/></track>)" },
-      { "track-cue-block", R"(<track><bdiv/><seconds value="0"/></track>)",
-        R"(<track><bdiv/><frame/><seconds value="0"/></track>)" },
-      { "track-cue-block", R"(<track><bdiv/><seconds value="0"/></track>)",
-        R"(<track><bdiv/>stray<seconds value="0"/></track>)" },
-      { "track-cue-block-timestamp-order",
-        R"(<track><bdiv/><seconds value="1"/><seconds value="2"/></track>)",
-        R"(<track><bdiv/><seconds value="2"/><seconds value="1"/></track>)" },
-      { "track-cue-block-sequence",
-        R"(<track><bdiv/><seconds value="1"/><bdiv/><seconds value="2"/></track>)",
-        R"(<track><bdiv/><seconds value="2"/><bdiv/><seconds value="1"/></track>)" },
-      { "track-chapter-strictly-increasing",
-        R"(<track><bdiv/><seconds value="1"/><chapter>A</chapter><bdiv/><seconds value="2"/><chapter>B</chapter></track>)",
-        R"(<track><bdiv/><seconds value="1"/><chapter>A</chapter><bdiv/><seconds value="1"/><chapter>B</chapter></track>)" },
-      { "track-audio-requires-end",
-        R"(<track><bdiv/><seconds value="1"/><seconds value="2"/><audio/></track>)",
-        R"(<track><bdiv/><seconds value="1"/><audio/></track>)" },
-    };
+    const auto cases = test_support::validation_cases();
     CHECK(std::size(cases) == 27);
     for(const auto& item : cases)
       {

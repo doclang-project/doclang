@@ -71,7 +71,7 @@ target_link_libraries(doclang_native INTERFACE
 # Keep the generated public version header separate from private schema data.
 configure_file(include/doclang_version.h.in include/doclang_version.h @ONLY)
 set(doclang_compat "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}")
-add_library(doclang_c SHARED src/capi/doclang.cpp src/capi/vocabulary.cpp src/capi/traversal.cpp src/capi/editing.cpp)
+add_library(doclang_c SHARED src/capi/doclang.cpp src/capi/vocabulary.cpp src/capi/traversal.cpp src/capi/editing.cpp src/capi/validation.cpp)
 add_library(Doclang::c ALIAS doclang_c)
 target_link_libraries(doclang_c PRIVATE doclang_native)
 target_compile_definitions(doclang_c PRIVATE DCLG_BUILDING)

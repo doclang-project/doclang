@@ -370,6 +370,50 @@ namespace doclang
       return out;
     }
   }
+
+  struct XsdIssue
+  {
+    int line;
+    std::string message;
+  };
+  struct SchematronIssue
+  {
+    std::string assertion, location, message;
+  };
+  struct ValidationReport
+  {
+    bool ok() const noexcept;
+    std::string first_error() const;
+    std::pair<bool, std::string> is_valid() const;
+    std::string scope;
+    std::string first_message;
+    std::vector<XsdIssue> xsd_errors;
+    std::vector<SchematronIssue> schematron_errors;
+  };
+  struct ValidationOptions
+  {
+    bool allow_empty_namespace = false;
+    bool xsd_only = false;
+    bool schematron_only = false;
+  };
+  enum class InsertionKind : std::uint32_t
+  {
+    append_child = DCLG_APPEND_CHILD,
+    prepend_child = DCLG_PREPEND_CHILD,
+    before = DCLG_BEFORE,
+    after = DCLG_AFTER
+  };
+  struct InsertionSite
+  {
+    InsertionKind kind;
+    std::string xpath;
+    static InsertionSite append_child(std::string path);
+    static InsertionSite prepend_child(std::string path);
+    static InsertionSite before(std::string path);
+    static InsertionSite after(std::string path);
+  };
+  class Document;
+
   class Node
   {
   public:
@@ -385,6 +429,15 @@ namespace doclang
     void remove_attribute(AttributeName name);
     std::string name() const;
     std::string to_xml() const;
+
+    /* validation */
+    ValidationReport validate_local() const;
+    std::pair<bool, std::string> is_valid() const;
+    ValidationReport validate_in(const Document& document, const InsertionSite& site) const;
+    std::pair<bool, std::string> is_valid_in(const Document& document,
+                                             const InsertionSite& site) const;
+
+    /* editing */
     void set_attribute(std::string_view name, std::string_view value);
     void remove_attribute(std::string_view name);
     void append_text(std::string_view text_value);
@@ -524,6 +577,10 @@ namespace doclang
     /* XML */
     void read_xml(std::string_view xml);
     std::string xml() const;
+    /* validation */
+    ValidationReport validate(ValidationOptions options = {}) const;
+    std::pair<bool, std::string> is_valid(ValidationOptions options = {}) const;
+    std::vector<SchematronIssue> schematron_errors(bool allow_empty_namespace = false) const;
     /* editing */
     std::string append_child(std::string_view xpath, const Node& content);
     std::string prepend_child(std::string_view xpath, const Node& content);
@@ -922,6 +979,112 @@ namespace doclang
   inline void Table::set_cell(std::size_t row, std::size_t column, const Node& content)
   {
     detail::check(dclg_table_set_cell(get(), row, column, content.get()));
+  }
+
+  inline bool ValidationReport::ok() const noexcept
+  {
+    return xsd_errors.empty() and schematron_errors.empty();
+  }
+  inline std::string ValidationReport::first_error() const
+  {
+    return first_message;
+  }
+  inline std::pair<bool, std::string> ValidationReport::is_valid() const
+  {
+    return { ok(), first_error() };
+  }
+  inline InsertionSite InsertionSite::append_child(std::string path)
+  {
+    return { InsertionKind::append_child, std::move(path) };
+  }
+  inline InsertionSite InsertionSite::prepend_child(std::string path)
+  {
+    return { InsertionKind::prepend_child, std::move(path) };
+  }
+  inline InsertionSite InsertionSite::before(std::string path)
+  {
+    return { InsertionKind::before, std::move(path) };
+  }
+  inline InsertionSite InsertionSite::after(std::string path)
+  {
+    return { InsertionKind::after, std::move(path) };
+  }
+
+  namespace detail
+  {
+    inline std::uint32_t flags(ValidationOptions o)
+    {
+      return (o.allow_empty_namespace ? DCLG_ALLOW_EMPTY_NAMESPACE : 0)
+             | (o.xsd_only ? DCLG_XSD_ONLY : 0) | (o.schematron_only ? DCLG_SCHEMATRON_ONLY : 0);
+    }
+    inline ValidationReport report(dclg_report* raw)
+    {
+      Owner<dclg_report, dclg_report_release> owner(raw);
+      dclg_report_view info{};
+      check(dclg_report_get(raw, &info));
+      ValidationReport result;
+      result.scope = copy(info.scope);
+      result.first_message = copy(info.first_error);
+      result.xsd_errors.reserve(info.xsd_count);
+      for(std::size_t i = 0; i < info.xsd_count; ++i)
+        {
+          dclg_xsd_issue issue{};
+          check(dclg_report_xsd(raw, i, &issue));
+          result.xsd_errors.push_back({ issue.line, copy(issue.message) });
+        }
+      result.schematron_errors.reserve(info.schematron_count);
+      for(std::size_t i = 0; i < info.schematron_count; ++i)
+        {
+          dclg_schematron_issue issue{};
+          check(dclg_report_schematron(raw, i, &issue));
+          result.schematron_errors.push_back(
+              { copy(issue.assertion), copy(issue.location), copy(issue.message) });
+        }
+      return result;
+    }
+  }
+  inline ValidationReport validate_xml(std::string_view xml, ValidationOptions options = {})
+  {
+    dclg_report* raw = nullptr;
+    detail::check(dclg_validate_xml(detail::span(xml), detail::flags(options), &raw));
+    return detail::report(raw);
+  }
+  inline ValidationReport Document::validate(ValidationOptions options) const
+  {
+    dclg_report* raw = nullptr;
+    detail::check(dclg_document_validate(handle, detail::flags(options), &raw));
+    return detail::report(raw);
+  }
+  inline std::pair<bool, std::string> Document::is_valid(ValidationOptions options) const
+  {
+    return validate(options).is_valid();
+  }
+  inline std::vector<SchematronIssue> Document::schematron_errors(bool allow_empty_namespace) const
+  {
+    return validate({ .allow_empty_namespace = allow_empty_namespace, .schematron_only = true })
+        .schematron_errors;
+  }
+  inline ValidationReport Node::validate_local() const
+  {
+    dclg_report* raw = nullptr;
+    detail::check(dclg_node_validate_local(get(), &raw));
+    return detail::report(raw);
+  }
+  inline std::pair<bool, std::string> Node::is_valid() const
+  {
+    return validate_local().is_valid();
+  }
+  inline ValidationReport Node::validate_in(const Document& doc, const InsertionSite& site) const
+  {
+    dclg_report* raw = nullptr;
+    detail::check(dclg_node_validate_in(get(), doc.get(), static_cast<uint32_t>(site.kind),
+                                        detail::span(site.xpath), &raw));
+    return detail::report(raw);
+  }
+  inline std::pair<bool, std::string> Node::is_valid_in(const Document& doc,
+                                                        const InsertionSite& site) const
+  {
+    return validate_in(doc, site).is_valid();
   }
 
 }

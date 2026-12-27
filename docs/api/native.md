@@ -95,6 +95,16 @@ Append, prepend and relative insertion copy the supplied subtree. The inserted c
 
 List and grid indexes start at zero. Insertion at the current size appends. An ordinary cell mutation requires a simple rectangular grid. A table must retain at least one row and one column. Use `set_cell` to replace content and `append_to_cell` to keep earlier content. Clearing the original table after adding it to a picture leaves the copied table intact. See [C editing](../../tests/c/test_editing.c) and [SDK editing](../../tests/cpp/test_sdk_editing.cpp).
 
+## Validation reports and insertion sites
+
+`dclg_validate_xml`, `dclg_document_validate`, `dclg_node_validate_local` and `dclg_node_validate_in` each produce one owned, immutable report. Inspect `dclg_report_get` and each zero-based XSD or Schematron entry before `dclg_report_release`. An invalid document returns a successful call with a negative report. A missing required handle, an unknown option bit, both exclusive modes or an invalid site discriminator produce an argument error.
+
+Zero flags enable both validators. Combine the empty-namespace option with either mode. Parsing and the DTD/entity rejection policy still apply with Schematron alone. XSD entries carry the line and diagnostic. Schematron entries carry the assertion ID, location and diagnostic. The first message uses the engine's XSD-first ordering. SDK reports own all fields after the C report and inputs have been released. The SDK's `ok()`, `first_error()` and `is_valid()` cover the boolean and diagnostic forms.
+
+Local scope omits context-dependent checks. Contextual validation stages the node on a private document copy at append, prepend, before or after. An unresolved target becomes a contextual issue. The operation leaves both originals and existing cursors intact. See [validation matrix](../../tests/conformance/validation.tsv), [C lifetime checks](../../tests/c/test_validation.c) and [SDK corpus tests](../../tests/cpp/test_sdk_validation.cpp).
+
+The adapter follows the native rules. The baseline has an assertion inventory gap, ten fixture differences and a vocabulary mismatch. The shared matrix covers the 27 existing rule pairs. Keep the outstanding schema and rule updates in the comparison when evaluating the new Python backend.
+
 ## Reproduction and results
 
 The isolated build used a Git archive of `ee15c2f` with the already approved annotation changes from the working tree overlaid before building. Those changes affect the extension, stubs, record types, package tests and changelog. A plain checkout of this commit returns DataFrames. Use the modified baseline when comparing backends. The temporary checkout excluded the developer environment and reference repositories.

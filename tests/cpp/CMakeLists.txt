@@ -19,6 +19,8 @@ endfunction()
 
 if(DOCLANG_BUILD_CPP_TESTS)
   add_sdk_test(test_sdk)
+  add_sdk_test(test_sdk_validation)
+  set_property(TEST test_sdk_validation APPEND PROPERTY LABELS validation)
   add_sdk_test(test_sdk_editing)
   add_sdk_test(test_sdk_traversal)
 

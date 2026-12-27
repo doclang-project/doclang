@@ -22,3 +22,7 @@ edit.rejected	text	erase_root_then_next	{"xpath":"/doclang[1]"}	invalid_argument
 list.bounds	empty	delete_item	{"items":["a"],"index":2}	out_of_range	{"unchanged":true}
 table.grid	empty	insert_then_delete_row_and_column	{"rows":2,"columns":2,"index":1}	ok	{"rows":2,"columns":2}
 node.invalid	empty	from_xml	{"fragment":"<a/><b/>"}	invalid_argument	"fragment"
+validation.dtd	empty	validate_xml	{"xml":"<!DOCTYPE doclang><doclang/>","schematron_only":true}	ok	{"ok":false,"xsd_count":1}
+validation.context	empty	validate_in	{"kind":"append_child","xpath":"/doclang[1]","node":"field_item"}	ok	{"scope":"contextual","ok":false,"unchanged":true}
+validation.local	empty	validate_local	{"node":"field_item"}	ok	{"scope":"local","ok":true}
+validation.flags	empty	validate	{"xsd_only":true,"schematron_only":true}	invalid_argument	"conflicting"

@@ -281,6 +281,43 @@ extern "C"
   DCLG_API dclg_status dclg_table_set_cell(dclg_node* self, size_t row, size_t column,
                                            const dclg_node* content);
 
+/* Invalid content is a successful report. Views borrow immutable strings from the report. */
+#define DCLG_ALLOW_EMPTY_NAMESPACE 1
+#define DCLG_XSD_ONLY 2
+#define DCLG_SCHEMATRON_ONLY 4
+#define DCLG_APPEND_CHILD 1
+#define DCLG_PREPEND_CHILD 2
+#define DCLG_BEFORE 3
+#define DCLG_AFTER 4
+  typedef struct dclg_report dclg_report;
+  typedef struct dclg_report_view
+  {
+    dclg_span scope, first_error;
+    size_t xsd_count, schematron_count;
+    uint8_t ok;
+  } dclg_report_view;
+  typedef struct dclg_xsd_issue
+  {
+    int32_t line;
+    dclg_span message;
+  } dclg_xsd_issue;
+  typedef struct dclg_schematron_issue
+  {
+    dclg_span assertion, location, message;
+  } dclg_schematron_issue;
+  DCLG_API dclg_status dclg_validate_xml(dclg_span xml, uint32_t options, dclg_report** out);
+  DCLG_API dclg_status dclg_document_validate(const dclg_document* doc, uint32_t options,
+                                              dclg_report** out);
+  DCLG_API dclg_status dclg_node_validate_local(const dclg_node* node, dclg_report** out);
+  DCLG_API dclg_status dclg_node_validate_in(const dclg_node* node, const dclg_document* doc,
+                                             uint32_t kind, dclg_span xpath, dclg_report** out);
+  DCLG_API dclg_status dclg_report_get(const dclg_report* report, dclg_report_view* out);
+  DCLG_API dclg_status dclg_report_xsd(const dclg_report* report, size_t index,
+                                       dclg_xsd_issue* out);
+  DCLG_API dclg_status dclg_report_schematron(const dclg_report* report, size_t index,
+                                              dclg_schematron_issue* out);
+  DCLG_API void dclg_report_release(dclg_report* report);
+
 #ifdef __cplusplus
 }
 #endif

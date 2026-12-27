@@ -23,6 +23,7 @@ _dclg_document_read_xml
 _dclg_document_release
 _dclg_document_retain
 _dclg_document_valid
+_dclg_document_validate
 _dclg_document_version
 _dclg_document_xml
 _dclg_field_item_create
@@ -54,6 +55,8 @@ _dclg_node_remove_attribute
 _dclg_node_retain
 _dclg_node_set_attribute
 _dclg_node_to_xml
+_dclg_node_validate_in
+_dclg_node_validate_local
 _dclg_nodes_get
 _dclg_nodes_release
 _dclg_nodes_size
@@ -61,6 +64,10 @@ _dclg_picture_create
 _dclg_picture_set_caption
 _dclg_picture_set_src
 _dclg_picture_set_tabular
+_dclg_report_get
+_dclg_report_release
+_dclg_report_schematron
+_dclg_report_xsd
 _dclg_table_append_to_cell
 _dclg_table_clear_cell
 _dclg_table_column_count
@@ -73,6 +80,7 @@ _dclg_table_row_count
 _dclg_table_set_caption
 _dclg_table_set_cell
 _dclg_text_create
+_dclg_validate_xml
 _dclg_version_format
 _dclg_version_parse
 _dclg_vocabulary_lookup

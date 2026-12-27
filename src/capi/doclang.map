@@ -25,6 +25,7 @@
     dclg_document_release;
     dclg_document_retain;
     dclg_document_valid;
+    dclg_document_validate;
     dclg_document_version;
     dclg_document_xml;
     dclg_field_item_create;
@@ -56,6 +57,8 @@
     dclg_node_retain;
     dclg_node_set_attribute;
     dclg_node_to_xml;
+    dclg_node_validate_in;
+    dclg_node_validate_local;
     dclg_nodes_get;
     dclg_nodes_release;
     dclg_nodes_size;
@@ -63,6 +66,10 @@
     dclg_picture_set_caption;
     dclg_picture_set_src;
     dclg_picture_set_tabular;
+    dclg_report_get;
+    dclg_report_release;
+    dclg_report_schematron;
+    dclg_report_xsd;
     dclg_table_append_to_cell;
     dclg_table_clear_cell;
     dclg_table_column_count;
@@ -75,6 +82,7 @@
     dclg_table_set_caption;
     dclg_table_set_cell;
     dclg_text_create;
+    dclg_validate_xml;
     dclg_version_format;
     dclg_version_parse;
     dclg_vocabulary_lookup;
