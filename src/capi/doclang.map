@@ -1,0 +1,14 @@
+{
+  global:
+    dclg_abi_version;
+    dclg_buffer_data;
+    dclg_buffer_release;
+    dclg_buffer_size;
+    dclg_document_create;
+    dclg_document_read_xml;
+    dclg_document_release;
+    dclg_document_retain;
+    dclg_document_xml;
+    dclg_last_error;
+  local: *;
+};

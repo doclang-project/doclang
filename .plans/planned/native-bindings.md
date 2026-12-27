@@ -9,7 +9,8 @@
 | Step | State | Evidence |
 | --- | --- | --- |
 | 1. Baseline | Completed and pushed in `b720b5b` | All eight annotation readers and queries return lists of typed dictionaries. The 292-entry ledger and 14 shared cases capture the migration baseline. All seven C++ tests passed. Pytest recorded 946 passes, 17 skips and 12 [known failures](../../docs/api/native.md#failures-to-track-before-switching). |
-| 2. Language-independent operations | Implemented and verified against step 1 | The Python-disabled build passed all nine C++ tests. The rebuilt wheel reproduced the same 12 pytest failures with 946 passes and 17 skips. No new failure IDs. |
+| 2. Language-independent operations | Implemented and verified against step 1 in `afbce16` | The Python-disabled build passed all nine C++ tests. The rebuilt wheel reproduced the same 12 pytest failures with 946 passes and 17 skips. No new failure IDs. |
+| 3. Shared library | Implemented and tested on macOS | The C99 consumer and export check passed alongside all nine C++ tests. The Python wheel matched the baseline. Linux and Windows export checks run in CI. |
 
 Typer remains a base dependency until step 8. The SaxonC extra already exists.
 
@@ -113,10 +114,12 @@ Run `ctest --test-dir build/native-tests -R 'test_traversal|test_package_queries
 
 ### 3. Establish the shared library with a working document example
 
-- [ ] Keep `doclang_native` private for existing tests. Add an explicit SHARED target `doclang_c` with output name `doclang`, linking the engine privately despite `BUILD_SHARED_LIBS OFF`. Keep the generated XSD include private and make XSD edits trigger reconfiguration. Preserve dependency discovery and pinned fallbacks.
-- [ ] Implement visibility macros, hidden defaults, ELF version script, macOS export list and Windows explicit exports. Compare actual symbols to the C header on every supported platform.
-- [ ] Implement ABI/version checks, status diagnostics, buffer release and document create/read/XML/release. Write a C99 consumer in `tests/c/` compiled as C. Exercise UTF-8, malformed XML, null outputs, failure cleanup and multiple references.
-- [ ] **Exit** A Python-disabled build runs the C round trip and existing core/validation tests. The library exports only declared `dclg_*` symbols. C consumers need no private includes.
+- [x] Keep `doclang_native` private for existing tests. Add an explicit SHARED target `doclang_c` with output name `doclang`, linking the engine privately despite `BUILD_SHARED_LIBS OFF`. Keep the generated XSD include private and make XSD edits trigger reconfiguration. Preserve dependency discovery and pinned fallbacks.
+- [x] Implement visibility macros, hidden defaults, ELF version script, macOS export list and Windows explicit exports. Compare actual symbols to the C header on every supported platform.
+- [x] Implement ABI/version checks, status diagnostics, buffer release and document create/read/XML/release. Write a C99 consumer in `tests/c/` compiled as C. Exercise UTF-8, malformed XML, null outputs, failure cleanup and multiple references.
+- [x] **Exit** A Python-disabled build runs the C round trip and existing core/validation tests. The library exports only declared `dclg_*` symbols. C consumers need no private includes.
+
+The [C contract](../../docs/api/native.md#experimental-c-api) covers ABI 0, release checks, error lifetime and buffer ownership. The [C99 consumer](../../tests/c/test_document.c) links to `Doclang::c`. Its [symbol check](../../tests/c/exports.cmake) compares the public declarations with the built library. On macOS the Python-disabled Release build passed 11/11 tests with exactly ten public exports. The source archive produced a standalone native build and a wheel. The Python suite reproduced the step 1 failure set. Confirm Linux and Windows results in CI before freezing the ABI.
 
 ### 4. Build the C++ SDK and prove installed consumption
 
@@ -179,8 +182,9 @@ Run from the repository root. The first block uses the existing CI configuration
 ```sh
 uv sync --frozen --no-default-groups --group ci
 uv run --no-sync pre-commit run --all-files
-cmake -S . -B build/native-tests -G Ninja -DDOCLANG_BUILD_PYTHON=OFF -DDOCLANG_BUILD_CPP_TESTS=ON -DDOCLANG_BUILD_VALIDATION_TESTS=ON
+cmake -S . -B build/native-tests -G Ninja -DDOCLANG_BUILD_PYTHON=OFF -DDOCLANG_BUILD_C_TESTS=ON -DDOCLANG_BUILD_CPP_TESTS=ON -DDOCLANG_BUILD_VALIDATION_TESTS=ON
 cmake --build build/native-tests --parallel
+ctest --test-dir build/native-tests -L capi --no-tests=error --output-on-failure
 ctest --test-dir build/native-tests -L core --output-on-failure
 ctest --test-dir build/native-tests -L validation --output-on-failure
 ```

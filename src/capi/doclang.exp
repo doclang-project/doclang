@@ -1,0 +1,10 @@
+_dclg_abi_version
+_dclg_buffer_data
+_dclg_buffer_release
+_dclg_buffer_size
+_dclg_document_create
+_dclg_document_read_xml
+_dclg_document_release
+_dclg_document_retain
+_dclg_document_xml
+_dclg_last_error

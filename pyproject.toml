@@ -69,7 +69,7 @@ default-groups = ["dev"]
 [tool.scikit-build]
 wheel.packages = ["doclang"]
 sdist.inclusion-mode = "explicit"
-sdist.include = ["pyproject.toml", "README.md", "LICENSE", "CMakeLists.txt", "doclang/**", "src/doclang/**", "src/pybind/**", "tests/cpp/**", "tests/data/**"]
+sdist.include = ["pyproject.toml", "README.md", "LICENSE", "CMakeLists.txt", "doclang/**", "include/**", "src/capi/**", "tests/c/**", "src/doclang/**", "src/pybind/**", "tests/cpp/**", "tests/data/**"]
 sdist.exclude = ["**/__pycache__/**", "**/*.pyc", "**/.#*", "**/#*#"]
 
 [tool.ruff]

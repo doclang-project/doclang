@@ -2,6 +2,32 @@
 
 This is the compatibility reference for step 1 of the [binding migration](../../.plans/planned/native-bindings.md). It describes the current pybind11 extension. C function names, ABI ownership conventions and Rust signatures remain proposals until the first public library is built.
 
+## Experimental C API
+
+The public [C99 header](../../include/doclang.h) and its generated companion `doclang_version.h` are the build-tree contract. [The C consumer](../../tests/c/test_document.c) shows the error paths and the lifetime of a snapshot. Configure with `-DDOCLANG_BUILD_PYTHON=OFF -DDOCLANG_BUILD_C_TESTS=ON` and link `Doclang::c`. The target supplies both public include directories. The engine, XML dependencies and embedded schema are private.
+
+### Compatibility and ownership
+
+Call `dclg_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &doc)` using the constants from the consumer's headers. The library checks those three values before allocating. ABI 0 is experimental. Patch releases within the same major and minor share a loader name. `dclg_abi_version()` only identifies the ABI generation. The release numbers describe the package and are independent of the XML version in a document.
+
+- A successful create transfers one reference to an initially unloaded document. Retain once per additional owner. Release once per reference. A retained handle shares document changes. Serialize reads, writes, retain and release on a document across all aliases. Independent handles can be used by different threads.
+- Pass UTF-8 XML and its byte count to `dclg_document_read_xml`. The caller owns the input through the call. A null pointer with zero bytes denotes empty input, which fails parsing. A null pointer with a positive size is an argument error. Parsing uses the engine's XML loader. A successful load alone makes no claim about schema validity.
+- `dclg_document_xml` transfers an immutable buffer containing a copy of the current XML. A newly created document or one cleared by a failed parse returns a zero-length snapshot. Copy exactly `dclg_buffer_size` bytes from `dclg_buffer_data`. The view remains valid through subsequent reloads and document destruction until the caller invokes `dclg_buffer_release`. Use the library's release functions for both opaque types. Both accept null. A null buffer reports zero bytes and null data.
+- Output pointers must address writable slots. On failure each supplied output slot is cleared. Release a previous owned value before reusing its slot. A malformed reload clears the document. A successful reload restores it.
+
+### Status and diagnostics
+
+A status call returns a signed 32-bit integer. On failure, copy the string returned by `dclg_last_error()` before the next status call on that thread. Each status call resets that diagnostic. Version access, buffer access, and release preserve it. The thread-local message is independent of the document's persistent parse diagnostic. An oversized message is replaced by a fixed fallback. Exceptions are translated inside the shared library.
+
+| Status | Meaning |
+| --- | --- |
+| `DCLG_OK` | The operation succeeded. |
+| `DCLG_INVALID_ARGUMENT` | A document, required output slot or byte span was invalid. |
+| `DCLG_VERSION_MISMATCH` | ABI, major or minor differs from the loaded library. |
+| `DCLG_INVALID_XML` | Parsing failed or the required DocLang root was missing. |
+| `DCLG_OUT_OF_MEMORY` | The C++ implementation raised an allocation failure. |
+| `DCLG_INTERNAL_ERROR` | An unexpected exception or exhausted reference count prevented the operation. |
+
 ## Reproduction and results
 
 The isolated build used a Git archive of `ee15c2f` with the already approved annotation changes from the working tree overlaid before building. Those changes affect the extension, stubs, record types, package tests and changelog. A plain checkout of this commit returns DataFrames. Use the modified baseline when comparing backends. The temporary checkout excluded the developer environment and reference repositories.

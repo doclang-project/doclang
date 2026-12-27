@@ -1,7 +1,15 @@
 cmake_minimum_required(VERSION 3.21)
-project(doclang LANGUAGES C CXX)
+# Read the auto-released package version without requiring a Python interpreter.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/pyproject.toml" "${CMAKE_CURRENT_SOURCE_DIR}/doclang/doclang.xsd")
+file(STRINGS "pyproject.toml" version_line REGEX "^version = " LIMIT_COUNT 1)
+if(NOT version_line MATCHES "^version = \"([0-9]+[.][0-9]+[.][0-9]+)")
+  message(FATAL_ERROR "Cannot determine the DocLang release from pyproject.toml")
+endif()
+project(doclang VERSION "${CMAKE_MATCH_1}" LANGUAGES C CXX)
 
 option(DOCLANG_BUILD_PYTHON "Build the Python extension" ON)
+option(DOCLANG_BUILD_C_TESTS "Build C99 API tests" OFF)
 option(DOCLANG_BUILD_CPP_TESTS "Build native C++ tests" OFF)
 option(DOCLANG_BUILD_VALIDATION_TESTS "Build native validation tests" OFF)
 
@@ -60,6 +68,31 @@ target_include_directories(doclang_native INTERFACE
 target_link_libraries(doclang_native INTERFACE
   pugixml::pugixml ${DOCLANG_MINIZ_TARGET} LibXml2::LibXml2)
 
+# Keep the generated public version header separate from private schema data.
+configure_file(include/doclang_version.h.in include/doclang_version.h @ONLY)
+set(doclang_compat "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}")
+add_library(doclang_c SHARED src/capi/doclang.cpp)
+add_library(Doclang::c ALIAS doclang_c)
+target_link_libraries(doclang_c PRIVATE doclang_native)
+target_compile_definitions(doclang_c PRIVATE DCLG_BUILDING)
+target_include_directories(doclang_c PUBLIC
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>")
+set_target_properties(doclang_c PROPERTIES
+  OUTPUT_NAME doclang VERSION "${PROJECT_VERSION}" SOVERSION "${doclang_compat}"
+  C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+if(WIN32)
+  set_target_properties(doclang_c PROPERTIES RUNTIME_OUTPUT_NAME "doclang-${doclang_compat}")
+elseif(APPLE)
+  set(exports "${CMAKE_CURRENT_SOURCE_DIR}/src/capi/doclang.exp")
+  target_link_options(doclang_c PRIVATE "LINKER:-exported_symbols_list,${exports}")
+  set_property(TARGET doclang_c APPEND PROPERTY LINK_DEPENDS "${exports}")
+elseif(UNIX)
+  set(exports "${CMAKE_CURRENT_SOURCE_DIR}/src/capi/doclang.map")
+  target_link_options(doclang_c PRIVATE "LINKER:--version-script=${exports}")
+  set_property(TARGET doclang_c APPEND PROPERTY LINK_DEPENDS "${exports}")
+endif()
+
 if(DOCLANG_BUILD_PYTHON)
   set(PYBIND11_FINDPYTHON ON)
   find_package(pybind11 CONFIG REQUIRED)
@@ -68,9 +101,14 @@ if(DOCLANG_BUILD_PYTHON)
   install(TARGETS _native LIBRARY DESTINATION doclang RUNTIME DESTINATION doclang)
 endif()
 
-if(DOCLANG_BUILD_CPP_TESTS OR DOCLANG_BUILD_VALIDATION_TESTS)
+if(DOCLANG_BUILD_C_TESTS OR DOCLANG_BUILD_CPP_TESTS OR DOCLANG_BUILD_VALIDATION_TESTS)
   include(CTest)
   if(BUILD_TESTING)
-    add_subdirectory(tests/cpp)
+    if(DOCLANG_BUILD_C_TESTS)
+      add_subdirectory(tests/c)
+    endif()
+    if(DOCLANG_BUILD_CPP_TESTS OR DOCLANG_BUILD_VALIDATION_TESTS)
+      add_subdirectory(tests/cpp)
+    endif()
   endif()
 endif()
