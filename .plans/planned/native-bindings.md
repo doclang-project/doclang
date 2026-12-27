@@ -14,6 +14,7 @@
 | 4. C++ SDK and native installation | Implemented and tested on macOS | All 12 native tests passed. C99, C++20 and pkg-config consumers round-tripped the shared XML fixture after relocation. The wheel reproduced all 12 baseline failures. |
 | 5. Native feature groups | 5a–5e | See the per-group verification below. |
 | 6. Parallel Python builds | Implemented and compared on macOS | Both wheels match the documented failure set. CI checks signatures and installed-wheel parity. |
+| 7. Rust consumers | Implemented and tested on macOS | [Safe and raw APIs](../../rust/README.md), installed SDK, shared fixtures, ABI checks and binding regeneration. |
 
 Typer remains a base dependency until step 8. The SaxonC extra already exists.
 
@@ -166,11 +167,15 @@ The [SDK contract](../../docs/api/native.md#c20-sdk) describes the lifetime of a
 
 ### 7. Add Rust consumers
 
-- [ ] Create `rust/doclang-sys` with `links = "doclang"`. Require `DOCLANG_LIB_DIR` in `build.rs`, validate it, emit rerun, native search, dynamic link and downstream directory metadata. Document runtime loader paths for tests and installed binaries.
-- [ ] Pin bindgen and rustfmt in the regeneration job. Allowlist `dclg_.*` and `DCLG_.*`, commit `src/bindings.rs` and compare regenerated output in CI. Normal builds consume the checked-in file. Verify sizes, offsets and constants against C on supported architectures.
-- [ ] In `rust/doclang` centralize unsafe calls, check status before reading outputs, adopt owned handles with NonNull, implement Drop and retain-backed Clone where allowed. Bind borrowed views to owner lifetimes or copy. Distinguish Result, Option and exhausted iterators. Check ABI compatibility at initialization.
-- [ ] Port each step 5 group with shared cases. Include compile-fail lifetime and thread-marker tests, error path cleanup, invalid UTF-8 handling and binary source round trips.
-- [ ] **Exit** Run workspace tests, formatting and clippy against the same installed library as C and C++. Confirm the raw crate builds without local bindgen and the safe API requires no unsafe caller code.
+- [x] Create `rust/doclang-sys` with `links = "doclang"`. Require `DOCLANG_LIB_DIR` in `build.rs`, validate it, emit rerun, native search, dynamic link and downstream directory metadata. Document runtime loader paths for tests and installed binaries.
+- [x] Pin bindgen and rustfmt in the regeneration job. Allowlist `dclg_.*` and `DCLG_.*`, commit `src/bindings.rs` and compare regenerated output in CI. Normal builds consume the checked-in file. Verify sizes, offsets and constants against C on supported architectures.
+- [x] In `rust/doclang` centralize unsafe calls, check status before reading outputs, adopt owned handles with NonNull, implement Drop and retain-backed Clone where allowed. Bind borrowed views to owner lifetimes or copy. Distinguish Result, Option and exhausted iterators. Check ABI compatibility at initialization.
+- [x] Port each step 5 group with shared cases. Include compile-fail lifetime and thread-marker tests, error path cleanup, invalid UTF-8 handling and binary source round trips.
+- [x] **Exit** Run workspace tests, formatting and clippy against the same installed library as C and C++. Confirm the raw crate builds without local bindgen and the safe API requires no unsafe caller code.
+
+**7 verification** The [Rust workspace](../../rust/README.md) consumes the installed C library. The public wrappers reference all 140 declarations. Tests on macOS arm64 passed all 43 operation cases and 27 pairs of validation fixtures. Tests cover incompatible versions, cleared error outputs, aliased document edits, cursor lifetime, snapshot cleanup, byte ownership, malformed UTF-8, binary ZIP round trips and full-width record identifiers. Three failing-to-compile examples guard borrowed slices and thread restrictions. The documentation example also runs as a consumer.
+
+The host ABI probe matched 274 C and Rust constants and layout observations. Regeneration with bindgen-cli 0.72.1 and Rust 1.91.1 reproduced the committed declarations. An independent offline project built both path dependencies with an empty Cargo home and the relocated SDK. The CI matrix adds Linux and MSVC checks and a pinned Linux regeneration check. The C, C++ and pkg-config consumers also passed against that installation. Cargo tests passed in debug and release, formatting and Clippy passed, and the baseline Python wheel recorded 952 passes, 17 skips and the same 12 failing IDs as step 4. Step 8 follows.
 
 ### 8. Package and verify release artifacts
 
@@ -217,14 +222,14 @@ ctest --test-dir build/native-tests --output-on-failure
 cmake -DBUILD_DIR=build/native-tests "-DWORK_DIR=${TMPDIR:-/tmp}" -P tests/install/verify.cmake
 ```
 
-For the upcoming Rust workspace, use the actual installation library directory on multilib systems and add the DLL directory to PATH on Windows.
+For the [Rust workspace](../../rust/README.md), use the actual installation library directory on multilib systems and add the DLL directory to PATH on Windows.
 
 ```sh
 cmake --install build/native-tests --prefix "$PWD/build/sdk"
 export DOCLANG_LIB_DIR="$PWD/build/sdk/lib"
-cargo test --manifest-path rust/Cargo.toml --workspace
+cargo test --manifest-path rust/Cargo.toml --workspace --locked
 cargo fmt --manifest-path rust/Cargo.toml --all -- --check
-cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings
+cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets --locked -- -D warnings
 uv run --no-sync python -m pytest -q tests/test_native_*.py
 uv build --sdist
 ```

@@ -1,0 +1,306 @@
+use super::*;
+#[derive(Debug, PartialEq, Eq)]
+pub struct Overview {
+    pub valid: bool,
+    pub has_archive: bool,
+    pub has_annotations: bool,
+    pub properties: usize,
+    pub instances: usize,
+    pub entities: usize,
+    pub relations: usize,
+    pub has_references: bool,
+    pub has_summary: bool,
+    pub has_toc: bool,
+    pub has_concepts: bool,
+    pub source_path: String,
+}
+#[derive(Debug, PartialEq, Eq)]
+pub struct PackageIssue {
+    pub code: String,
+    pub path: String,
+    pub message: String,
+}
+impl Package {
+    pub fn overview(&self) -> Result<Overview> {
+        let info = output!(dclg_package_overview(self.ptr()));
+        let path = Buffer(unsafe { Owned::adopt(info.source_path, sys::dclg_buffer_release)? });
+        Ok(Overview {
+            source_path: path.as_str()?.to_owned(),
+            valid: info.valid != 0,
+            has_archive: info.has_archive != 0,
+            has_annotations: info.has_annotations != 0,
+            properties: info.properties,
+            instances: info.instances,
+            entities: info.entities,
+            relations: info.relations,
+            has_references: info.has_references != 0,
+            has_summary: info.has_summary != 0,
+            has_toc: info.has_toc != 0,
+            has_concepts: info.has_concepts != 0,
+        })
+    }
+    /// Returns every issue. An empty list means that the package passed validation.
+    pub fn validate_package(&self) -> Result<Vec<PackageIssue>> {
+        let report = owned!(
+            dclg_package_report_release,
+            dclg_package_validate(self.ptr())
+        );
+        let n = unsafe { sys::dclg_package_report_size(report.ptr()) };
+        (0..n)
+            .map(|i| {
+                let issue = output!(dclg_package_report_get(report.ptr(), i));
+                unsafe {
+                    Ok(PackageIssue {
+                        code: text(issue.code)?,
+                        path: text(issue.path)?,
+                        message: text(issue.message)?,
+                    })
+                }
+            })
+            .collect()
+    }
+    pub fn table_coordinates(&self, xpath: &str) -> Result<Option<(usize, usize)>> {
+        let pos = output!(dclg_package_table_coordinates(self.ptr(), span(xpath)));
+        Ok((pos.present != 0).then_some((pos.row, pos.column)))
+    }
+    pub fn hash(input: &str) -> Result<u64> {
+        initialize()?;
+        Ok(output!(dclg_hash(span(input))))
+    }
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct PropertyFilter<'a> {
+    pub type_: &'a str,
+    pub label: &'a str,
+    pub xpath: &'a str,
+    pub min_conf: f32,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct PropertyRecord {
+    pub type_: String,
+    pub xpath: String,
+    pub label: String,
+    pub confidence: f32,
+}
+impl Package {
+    pub fn properties(&self) -> Result<Vec<PropertyRecord>> {
+        self.select_properties(None)
+    }
+    pub fn query_properties(&self, filter: &PropertyFilter) -> Result<Vec<PropertyRecord>> {
+        let size = size_of::<sys::dclg_property_filter>();
+        let mut input = output!(dclg_property_filter_init(size));
+        input.type_ = span(filter.type_);
+        input.label = span(filter.label);
+        input.xpath = span(filter.xpath);
+        input.min_conf = filter.min_conf;
+        self.select_properties(Some(input))
+    }
+    fn select_properties(
+        &self,
+        filter: Option<sys::dclg_property_filter>,
+    ) -> Result<Vec<PropertyRecord>> {
+        let snapshot = owned!(
+            dclg_properties_release,
+            dclg_package_query_properties(self.ptr(), optional(&filter))
+        );
+        let n = unsafe { sys::dclg_properties_size(snapshot.ptr()) };
+        (0..n)
+            .map(|i| {
+                let row = output!(dclg_properties_get(snapshot.ptr(), i));
+                // Copy every field before releasing the query snapshot.
+                unsafe {
+                    Ok(PropertyRecord {
+                        type_: text(row.type_)?,
+                        xpath: text(row.xpath)?,
+                        label: text(row.label)?,
+                        confidence: row.confidence,
+                    })
+                }
+            })
+            .collect()
+    }
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct InstanceFilter<'a> {
+    pub type_: &'a str,
+    pub subtype: &'a str,
+    pub name: &'a str,
+    pub name_contains: &'a str,
+    pub xpath: &'a str,
+    pub min_conf: f32,
+    pub entity_hash: u64,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct InstanceRecord {
+    pub type_: String,
+    pub subtype: String,
+    pub xpath: String,
+    pub conf: f32,
+    pub ehash: u64,
+    pub ihash: u64,
+    pub char_i: u64,
+    pub char_j: u64,
+    pub name: String,
+    pub original: String,
+}
+impl Package {
+    pub fn instances(&self) -> Result<Vec<InstanceRecord>> {
+        self.select_instances(None)
+    }
+    pub fn query_instances(&self, filter: &InstanceFilter) -> Result<Vec<InstanceRecord>> {
+        let size = size_of::<sys::dclg_instance_filter>();
+        let mut input = output!(dclg_instance_filter_init(size));
+        input.type_ = span(filter.type_);
+        input.subtype = span(filter.subtype);
+        input.name = span(filter.name);
+        input.name_contains = span(filter.name_contains);
+        input.xpath = span(filter.xpath);
+        input.min_conf = filter.min_conf;
+        input.entity_hash = filter.entity_hash;
+        self.select_instances(Some(input))
+    }
+    fn select_instances(
+        &self,
+        filter: Option<sys::dclg_instance_filter>,
+    ) -> Result<Vec<InstanceRecord>> {
+        let snapshot = owned!(
+            dclg_instances_release,
+            dclg_package_query_instances(self.ptr(), optional(&filter))
+        );
+        let n = unsafe { sys::dclg_instances_size(snapshot.ptr()) };
+        (0..n)
+            .map(|i| {
+                let row = output!(dclg_instances_get(snapshot.ptr(), i));
+                // Copy every field before releasing the query snapshot.
+                unsafe {
+                    Ok(InstanceRecord {
+                        type_: text(row.type_)?,
+                        subtype: text(row.subtype)?,
+                        xpath: text(row.xpath)?,
+                        conf: row.conf,
+                        ehash: row.ehash,
+                        ihash: row.ihash,
+                        char_i: row.char_i,
+                        char_j: row.char_j,
+                        name: text(row.name)?,
+                        original: text(row.original)?,
+                    })
+                }
+            })
+            .collect()
+    }
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct EntityFilter<'a> {
+    pub type_: &'a str,
+    pub subtype: &'a str,
+    pub name: &'a str,
+    pub name_contains: &'a str,
+    pub min_count: usize,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct EntityRecord {
+    pub type_: String,
+    pub subtype: String,
+    pub name: String,
+    pub ehash: u64,
+    pub count: u32,
+}
+impl Package {
+    pub fn entities(&self) -> Result<Vec<EntityRecord>> {
+        self.select_entities(None)
+    }
+    pub fn query_entities(&self, filter: &EntityFilter) -> Result<Vec<EntityRecord>> {
+        let size = size_of::<sys::dclg_entity_filter>();
+        let mut input = output!(dclg_entity_filter_init(size));
+        input.type_ = span(filter.type_);
+        input.subtype = span(filter.subtype);
+        input.name = span(filter.name);
+        input.name_contains = span(filter.name_contains);
+        input.min_count = filter.min_count;
+        self.select_entities(Some(input))
+    }
+    fn select_entities(
+        &self,
+        filter: Option<sys::dclg_entity_filter>,
+    ) -> Result<Vec<EntityRecord>> {
+        let snapshot = owned!(
+            dclg_entities_release,
+            dclg_package_query_entities(self.ptr(), optional(&filter))
+        );
+        let n = unsafe { sys::dclg_entities_size(snapshot.ptr()) };
+        (0..n)
+            .map(|i| {
+                let row = output!(dclg_entities_get(snapshot.ptr(), i));
+                // Copy every field before releasing the query snapshot.
+                unsafe {
+                    Ok(EntityRecord {
+                        type_: text(row.type_)?,
+                        subtype: text(row.subtype)?,
+                        name: text(row.name)?,
+                        ehash: row.ehash,
+                        count: row.count,
+                    })
+                }
+            })
+            .collect()
+    }
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct RelationFilter<'a> {
+    pub name: &'a str,
+    pub name_contains: &'a str,
+    pub min_conf: f32,
+    pub hash_i: u64,
+    pub hash_j: u64,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct RelationRecord {
+    pub name: String,
+    pub conf: f32,
+    pub hash_i: u64,
+    pub hash_j: u64,
+}
+impl Package {
+    pub fn relations(&self) -> Result<Vec<RelationRecord>> {
+        self.select_relations(None)
+    }
+    pub fn query_relations(&self, filter: &RelationFilter) -> Result<Vec<RelationRecord>> {
+        let size = size_of::<sys::dclg_relation_filter>();
+        let mut input = output!(dclg_relation_filter_init(size));
+        input.name = span(filter.name);
+        input.name_contains = span(filter.name_contains);
+        input.min_conf = filter.min_conf;
+        input.hash_i = filter.hash_i;
+        input.hash_j = filter.hash_j;
+        self.select_relations(Some(input))
+    }
+    fn select_relations(
+        &self,
+        filter: Option<sys::dclg_relation_filter>,
+    ) -> Result<Vec<RelationRecord>> {
+        let snapshot = owned!(
+            dclg_relations_release,
+            dclg_package_query_relations(self.ptr(), optional(&filter))
+        );
+        let n = unsafe { sys::dclg_relations_size(snapshot.ptr()) };
+        (0..n)
+            .map(|i| {
+                let row = output!(dclg_relations_get(snapshot.ptr(), i));
+                // Copy every field before releasing the query snapshot.
+                unsafe {
+                    Ok(RelationRecord {
+                        name: text(row.name)?,
+                        conf: row.conf,
+                        hash_i: row.hash_i,
+                        hash_j: row.hash_j,
+                    })
+                }
+            })
+            .collect()
+    }
+}

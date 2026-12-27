@@ -1,6 +1,6 @@
 # Native API baseline
 
-This is the compatibility reference for step 1 of the [binding migration](../../.plans/planned/native-bindings.md). It describes the current pybind11 extension. C function names, ABI ownership conventions and Rust signatures remain proposals until the first public library is built.
+This is the compatibility reference for step 1 of the [binding migration](../../.plans/planned/native-bindings.md). The operation inventory describes the default pybind11 extension. The C API, C++ SDK and [Rust crates](../../rust/README.md) below cover the experimental native interfaces.
 
 ## Experimental C API
 
@@ -124,6 +124,12 @@ The [package engine](../../src/doclang/package_document.h) is shared by both ada
 - The four `dclg_package_query_*` calls return properties, instances, entities and relations in archive order. Derived entities follow the engine’s aggregation order. Pass a null filter for every row. For a filtered request, initialize the corresponding structure with e.g. `dclg_instance_filter_init(sizeof(filter), &filter)`. Short inputs fail with `DCLG_INVALID_ARGUMENT`. Larger inputs use the known prefix. The caller owns the filter and input spans for the duration of the call.
 - Filters combine all supplied conditions. Empty strings and zero hash selectors disable their respective conditions. Substring matching is case-sensitive. Confidence and count thresholds are inclusive. A successful empty query returns a snapshot with size zero. Use the typed size and get functions with zero-based indexes. Each row borrows its strings from the snapshot until its matching release call. The package can be changed or released independently. The SDK returns vectors of owning records. Empty strings stay empty and hashes and offsets retain all 64 bits.
 - `dclg_hash` includes every supplied byte, including embedded zeros. `dclg_package_table_coordinates` returns a presence flag and zero-based row and column. A missing target sets the document error. A resolved node outside the table clears the error. Both yield absent coordinates, represented by an empty optional in the SDK.
+
+## Rust consumers
+
+The [Rust workspace](../../rust/README.md) links the installed DocLang shared library. The [raw crate](../../rust/doclang-sys/src/lib.rs) uses the checked-in declarations generated from the installed header. The [safe crate](../../rust/doclang/src/lib.rs) checks compatibility before creating objects, copies thread-local errors immediately and releases native handles on drop. Applications can inspect both the stable status category and the original numeric code.
+
+Cloning a document, package or detached node retains a shared reference. Cursors retain the owner and reject subsequent edits. Snapshot records and validation issues own their text. Returned bytes borrow an independent buffer until it is dropped. See [the workspace guide](../../rust/README.md#build-and-run) for the build variable, loader paths and a safe round trip, and [the ABI probe](../../rust/check_abi.py) for the layout checks.
 
 ## Comparing the Python bindings
 

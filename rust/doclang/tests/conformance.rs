@@ -1,0 +1,412 @@
+//! Each row drives a fresh public-API operation. Unknown cases fail the run.
+use doclang::*;
+use serde_json::{json, Value};
+use std::path::Path;
+
+const ROOT: &str = "/doclang[1]";
+const BODY: &str = "<doclang><text>A</text></doclang>";
+
+fn fixture(path: &str) -> Vec<u8> {
+    std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(path),
+    )
+    .unwrap()
+}
+fn number(v: &Value, key: &str) -> usize {
+    v[key].as_u64().unwrap().try_into().unwrap()
+}
+fn string<'a>(v: &'a Value, key: &str) -> &'a str {
+    v[key].as_str().unwrap()
+}
+fn summary(value: &str) -> Result<Document> {
+    let doc = Document::empty()?;
+    doc.append_child(ROOT, &Node::text(value)?)?;
+    Ok(doc)
+}
+
+fn run(fixture_name: &str, op: &str, args: &Value, expected: &Value) -> Result<Value> {
+    let mut doc = if fixture_name == "text" {
+        Document::from_xml(BODY)?
+    } else {
+        Document::empty()?
+    };
+    let mut pkg = Package::new()?;
+    if fixture_name.ends_with(".dclx") {
+        let mut limits = ArchiveLimits::native_defaults()?;
+        if args.get("max_compression_ratio").is_some() {
+            limits.max_compression_ratio = number(args, "max_compression_ratio");
+        }
+        pkg.read_bytes(&fixture(fixture_name), Some(&limits))?;
+    }
+    let path = || string(args, "xpath");
+    let value = match op {
+        "version" => json!(doc.version()?.unwrap().format()?),
+        "at" => {
+            let result = doc.at(path(), "auto")?;
+            if result.is_empty() {
+                let error = doc.last_error()?;
+                assert!(error.contains(expected.as_str().unwrap()));
+                return Ok(expected.clone());
+            }
+            json!(result)
+        }
+        "read_xml" => {
+            let e = doc.read_xml(string(args, "xml")).unwrap_err();
+            assert_eq!(e.kind(), ErrorKind::InvalidXml);
+            assert!(doc
+                .last_error()?
+                .starts_with(string(expected, "diagnostic")));
+            json!({"valid":doc.valid()?,"xml":doc.xml()?,"diagnostic":expected["diagnostic"]})
+        }
+        "iter_nodes" => {
+            if let Some(xml) = args["xml"].as_str() {
+                doc.read_xml(xml)?
+            }
+            let nodes = doc.nodes(
+                args["xpath"].as_str(),
+                args["limit"].as_u64().unwrap_or(1000) as usize,
+                args["max_text_chars"].as_u64().unwrap_or(65536) as usize,
+            )?;
+            json!({"text":nodes[0].text,"truncated":nodes[0].truncated})
+        }
+        "append_then_modify_input" => {
+            let node = Node::text(string(args, "text"))?;
+            let dst = doc.append_child(ROOT, &node)?;
+            node.append_text(string(args, "suffix"))?;
+            json!({"path":dst,"text":doc.at(&dst,"text")?})
+        }
+        "drop_parent_then_next" => {
+            let mut cursor = doc.children()?;
+            drop(doc);
+            json!(cursor.next().unwrap()?.text)
+        }
+        "append_then_next" => {
+            let mut cursor = doc.children()?;
+            doc.append_child(ROOT, &Node::text(string(args, "text"))?)?;
+            cursor.next().unwrap()?;
+            panic!("expected stale cursor")
+        }
+        "advance_after_exhaustion" => {
+            let mut cursor = doc.children()?;
+            assert_eq!(cursor.next().unwrap()?.text, "A");
+            assert!(cursor.next().is_none());
+            assert!(cursor.next().is_none());
+            Value::Null
+        }
+        "erase_root_then_next" => {
+            let before = doc.xml()?;
+            let mut cursor = doc.children()?;
+            let err = doc.erase(path()).unwrap_err();
+            assert_eq!(err.kind(), ErrorKind::InvalidArgument);
+            json!({"unchanged":doc.xml()?==before,"next":cursor.next().unwrap()?.text})
+        }
+        "delete_item" => {
+            let list = Node::list("unordered")?;
+            for item in args["items"].as_array().unwrap() {
+                list.list_append_item_text(item.as_str().unwrap())?
+            }
+            let before = list.to_xml()?;
+            let err = list.list_delete_item(number(args, "index")).unwrap_err();
+            assert_eq!(err.kind(), ErrorKind::OutOfRange);
+            json!({"unchanged":before==list.to_xml()?})
+        }
+        "insert_then_delete_row_and_column" => {
+            let t = Node::table(number(args, "rows"), number(args, "columns"))?;
+            let i = number(args, "index");
+            t.table_insert_row(i)?;
+            t.table_insert_column(i)?;
+            t.table_delete_row(i)?;
+            t.table_delete_column(i)?;
+            json!({"rows":t.table_row_count()?,"columns":t.table_column_count()?})
+        }
+        "from_xml" => json!(Node::from_xml(string(args, "fragment"))?.to_xml()?),
+        "validate" => {
+            let opts = ValidationOptions {
+                xsd_only: args["xsd_only"] == true,
+                schematron_only: args["schematron_only"] == true,
+                ..Default::default()
+            };
+            if fixture_name.starts_with("tests/") {
+                doc.read_xml(std::str::from_utf8(&fixture(fixture_name)).unwrap())?
+            }
+            let report = doc.validate(opts)?;
+            if report.ok {
+                json!({"scope":report.scope,"ok":true,"first_error":report.first_error})
+            } else {
+                json!({"scope":report.scope,"ok":false,"first_xsd_line":report.xsd_errors[0].line})
+            }
+        }
+        "validate_xml" => {
+            let r = validate_xml(
+                string(args, "xml").as_bytes(),
+                ValidationOptions {
+                    schematron_only: args["schematron_only"] == true,
+                    ..Default::default()
+                },
+            )?;
+            json!({"ok":r.ok,"xsd_count":r.xsd_errors.len()})
+        }
+        "validate_local" => {
+            let r = Node::field_item()?.validate_local()?;
+            json!({"scope":r.scope,"ok":r.ok})
+        }
+        "validate_in" => {
+            let before = doc.xml()?;
+            let r = Node::field_item()?.validate_in(&doc, Insertion::AppendChild, path())?;
+            json!({"scope":r.scope,"ok":r.ok,"unchanged":doc.xml()?==before})
+        }
+        "version_compare" => {
+            let a = string(args, "left").parse::<Version>()?;
+            let b = string(args, "right").parse::<Version>()?;
+            json!(a.cmp(&b) as i8)
+        }
+        "version_parse" => json!(string(args, "text").parse::<Version>()?.format()?),
+        "xml_name" => {
+            let name = string(args, "attribute").trim_end_matches('_');
+            let id = Vocabulary::Attribute.lookup(name)?.unwrap();
+            json!(Vocabulary::Attribute.name(id)?)
+        }
+        "source_roundtrip" => {
+            let mut package = Package::from_document(&doc)?;
+            let data = string(args, "hex")
+                .as_bytes()
+                .chunks_exact(2)
+                .map(|v| u8::from_str_radix(std::str::from_utf8(v).unwrap(), 16).unwrap())
+                .collect::<Vec<_>>();
+            package.set_source(&data, string(args, "mime"))?;
+            pkg.read_bytes(
+                package.write_bytes(WriteOptions::default())?.as_bytes(),
+                None,
+            )?;
+            let source = pkg.source()?.unwrap();
+            let encoded = source
+                .data
+                .as_bytes()
+                .iter()
+                .map(|v| format!("{v:02x}"))
+                .collect::<Vec<_>>()
+                .join("");
+            json!({"hex":encoded,"mime":source.mimetype})
+        }
+        "hash" => json!(Package::hash(string(args, "text"))?),
+        "wrap_then_edit_original" => {
+            let copy = Package::from_document(&doc)?;
+            doc.append_child(ROOT, &Node::text(string(args, "text"))?)?;
+            json!(copy.document().children()?.count())
+        }
+        "read_bytes" => {
+            let data = pkg.part(string(expected, "part"))?.unwrap();
+            json!({"part":expected["part"],"size":data.as_bytes().len()})
+        }
+        "validate_package" => {
+            let errors = pkg.validate_package()?;
+            let issue = errors
+                .iter()
+                .find(|e| e.code == expected["issue"])
+                .unwrap_or_else(|| panic!("missing required issue: {errors:?}"));
+            json!({"ok": errors.is_empty(), "issue": issue.code})
+        }
+        "replace_copy" => {
+            let mut original = summary(string(args, "text"))?;
+            pkg.set_role(Role::Summary, &original)?;
+            original.read_xml(&summary(string(args, "replacement"))?.xml()?)?;
+            let copy = pkg.get_role(Role::Summary)?.unwrap();
+            pkg.clear_role(Role::Summary)?;
+            json!(copy.at("/doclang[1]/text[1]", "text")?)
+        }
+        "edit_then_write" => {
+            let mut p = Package::from_xml(BODY)?;
+            p.set_role(Role::Summary, &summary("Summary")?)?;
+            p.document().append_child(ROOT, &Node::text("edit")?)?;
+            p.write_bytes(WriteOptions {
+                allow_stale_annotations: args["allow_stale_annotations"] == true,
+                ..Default::default()
+            })?;
+            panic!("expected stale sidecar")
+        }
+        "table_coordinates" => json!(pkg.table_coordinates(path())?),
+        "query_properties" => {
+            let records = pkg.query_properties(&PropertyFilter {
+                type_: args["type"].as_str().unwrap_or_default(),
+                label: args["label"].as_str().unwrap_or_default(),
+                xpath: args["xpath"].as_str().unwrap_or_default(),
+                min_conf: args["min_conf"].as_f64().unwrap_or_default() as f32,
+            })?;
+            Value::Array(
+                records
+                    .into_iter()
+                    .map(|r| {
+                        json!({
+                        "type":r.type_,
+                        "xpath":r.xpath,
+                        "label":r.label,
+                        "confidence":f64::from(r.confidence),
+                        })
+                    })
+                    .collect(),
+            )
+        }
+        "query_instances" => {
+            let records = pkg.query_instances(&InstanceFilter {
+                type_: args["type"].as_str().unwrap_or_default(),
+                subtype: args["subtype"].as_str().unwrap_or_default(),
+                name: args["name"].as_str().unwrap_or_default(),
+                name_contains: args["name_contains"].as_str().unwrap_or_default(),
+                xpath: args["xpath"].as_str().unwrap_or_default(),
+                min_conf: args["min_conf"].as_f64().unwrap_or_default() as f32,
+                entity_hash: args["entity_hash"].as_u64().unwrap_or_default(),
+            })?;
+            Value::Array(
+                records
+                    .into_iter()
+                    .map(|r| {
+                        json!({
+                        "type":r.type_,
+                        "subtype":r.subtype,
+                        "xpath":r.xpath,
+                        "conf":f64::from(r.conf),
+                        "ehash":r.ehash,
+                        "ihash":r.ihash,
+                        "char_i":r.char_i,
+                        "char_j":r.char_j,
+                        "name":r.name,
+                        "original":r.original,
+                        })
+                    })
+                    .collect(),
+            )
+        }
+        "query_entities" => {
+            let records = pkg.query_entities(&EntityFilter {
+                type_: args["type"].as_str().unwrap_or_default(),
+                subtype: args["subtype"].as_str().unwrap_or_default(),
+                name: args["name"].as_str().unwrap_or_default(),
+                name_contains: args["name_contains"].as_str().unwrap_or_default(),
+                min_count: args["min_count"].as_u64().unwrap_or_default() as usize,
+            })?;
+            Value::Array(
+                records
+                    .into_iter()
+                    .map(|r| {
+                        json!({
+                        "type":r.type_,
+                        "subtype":r.subtype,
+                        "name":r.name,
+                        "ehash":r.ehash,
+                        "count":r.count,
+                        })
+                    })
+                    .collect(),
+            )
+        }
+        "query_relations" => {
+            let records = pkg.query_relations(&RelationFilter {
+                name: args["name"].as_str().unwrap_or_default(),
+                name_contains: args["name_contains"].as_str().unwrap_or_default(),
+                min_conf: args["min_conf"].as_f64().unwrap_or_default() as f32,
+                hash_i: args["hash_i"].as_u64().unwrap_or_default(),
+                hash_j: args["hash_j"].as_u64().unwrap_or_default(),
+            })?;
+            Value::Array(
+                records
+                    .into_iter()
+                    .map(|r| {
+                        json!({
+                        "name":r.name,
+                        "conf":f64::from(r.conf),
+                        "hash_i":r.hash_i,
+                        "hash_j":r.hash_j,
+                        })
+                    })
+                    .collect(),
+            )
+        }
+
+        _ => panic!("unsupported operation {op}"),
+    };
+    Ok(value)
+}
+
+fn diagnostic(error: &Error, expected: &Value) {
+    let needle = expected.as_str().unwrap();
+    assert!(
+        error
+            .message
+            .to_lowercase()
+            .contains(&needle.to_lowercase()),
+        "{error:?} missing {needle}"
+    );
+}
+
+#[test]
+fn shared_cases() {
+    let mut ids = std::collections::BTreeSet::new();
+    for row in include_str!("../../../tests/conformance/cases.tsv")
+        .lines()
+        .skip(1)
+    {
+        let [id, fixture, op, args, status, expected] =
+            row.split('\t').collect::<Vec<_>>().try_into().unwrap();
+        assert!(ids.insert(id), "duplicate fixture ID: {id}");
+        let args: Value = serde_json::from_str(args).unwrap();
+        let expected: Value = serde_json::from_str(expected).unwrap();
+        let actual = run(fixture, op, &args, &expected);
+        match status {
+            "ok" | "diagnostic" | "rejected" => assert_eq!(
+                actual.unwrap_or_else(|e| panic!("{id}: {e:?}")),
+                expected,
+                "{id}"
+            ),
+            "invalid_argument" | "out_of_range" if expected.is_object() => {
+                assert_eq!(actual.unwrap(), expected, "{id}")
+            }
+            _ => {
+                let expected_status = match status {
+                    "invalid_argument" => ErrorKind::InvalidArgument,
+                    "invalid_package" => ErrorKind::InvalidPackage,
+                    "stale" => ErrorKind::StaleCursor,
+                    "stale_package" => ErrorKind::StalePackage,
+                    _ => panic!("unhandled outcome {status} in {id}"),
+                };
+                let err = actual.expect_err(id);
+                assert_eq!(err.kind(), expected_status, "{id}: {err}");
+                diagnostic(&err, &expected);
+            }
+        }
+    }
+    assert_eq!(ids.len(), 43);
+}
+
+#[test]
+fn shared_rules() -> Result<()> {
+    let mut n = 0;
+    for row in include_str!("../../../tests/conformance/validation.tsv")
+        .lines()
+        .skip(1)
+    {
+        let [assertion, valid, invalid] = row.split('\t').collect::<Vec<_>>().try_into().unwrap();
+        for (body, expected) in [(valid, false), (invalid, true)] {
+            let xml = format!(r#"<doclang xmlns="https://www.doclang.ai/ns/v0">{body}</doclang>"#);
+            let report = validate_xml(
+                xml.as_bytes(),
+                ValidationOptions {
+                    schematron_only: true,
+                    ..Default::default()
+                },
+            )?;
+            assert_eq!(
+                report
+                    .schematron_errors
+                    .iter()
+                    .any(|i| i.assertion == assertion),
+                expected,
+                "{assertion}"
+            );
+        }
+        n += 1;
+    }
+    assert_eq!(n, 27);
+    Ok(())
+}

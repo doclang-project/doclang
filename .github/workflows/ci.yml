@@ -97,3 +97,37 @@ jobs:
       - name: Run native validation tests
         if: runner.os != 'Windows'
         run: ctest --test-dir build/native-tests -C Release -L validation --output-on-failure
+      - name: Install the C SDK for Rust
+        shell: bash
+        run: |
+          sdk="$RUNNER_TEMP/doclang-sdk"
+          cmake --install build/native-tests --config Release --prefix "$sdk"
+          echo "DOCLANG_INCLUDE_DIR=$sdk/include" >> "$GITHUB_ENV"
+          echo "DOCLANG_LIB_DIR=$sdk/lib" >> "$GITHUB_ENV"
+          case "$RUNNER_OS" in
+            Windows) echo "$sdk/bin" >> "$GITHUB_PATH" ;;
+            macOS) echo "DYLD_LIBRARY_PATH=$sdk/lib" >> "$GITHUB_ENV" ;;
+            Linux) echo "LD_LIBRARY_PATH=$sdk/lib" >> "$GITHUB_ENV" ;;
+          esac
+      - name: Install Rust tooling
+        run: rustup toolchain install 1.91.1 --profile minimal --component rustfmt,clippy
+      - name: Check Rust consumers with committed declarations
+        working-directory: rust
+        run: |
+          cargo +1.91.1 fmt --all -- --check
+          cargo +1.91.1 test --locked --workspace
+          cargo +1.91.1 clippy --locked --workspace --all-targets -- -D warnings
+      - name: Locate the C compiler for the Windows ABI probe
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Compare C constants and layouts against Rust
+        run: python rust/check_abi.py
+      - name: Regenerate the C declarations and reject drift
+        if: runner.os == 'Linux'
+        env:
+          RUSTUP_TOOLCHAIN: "1.91.1"
+        run: |
+          sudo apt-get install -y libclang-dev
+          cargo install bindgen-cli --locked --version 0.72.1
+          sh rust/doclang-sys/bindgen.sh
+          git diff --exit-code -- rust/doclang-sys/src/bindings.rs
