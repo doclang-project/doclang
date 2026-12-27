@@ -64,6 +64,25 @@ namespace doclang
     using Error::Error;
   };
 
+  class InvalidPackage : public Error
+  {
+  public:
+
+    using Error::Error;
+  };
+  class IoError : public Error
+  {
+  public:
+
+    using Error::Error;
+  };
+  class StalePackage : public Error
+  {
+  public:
+
+    using Error::Error;
+  };
+
   inline Error::Error(dclg_status status, const char* message)
       : std::runtime_error(message), code(status)
   {
@@ -92,6 +111,12 @@ namespace doclang
           throw OutOfRange(status, dclg_last_error());
         case DCLG_STALE_CURSOR:
           throw StaleCursor(status, dclg_last_error());
+        case DCLG_INVALID_PACKAGE:
+          throw InvalidPackage(status, dclg_last_error());
+        case DCLG_IO_ERROR:
+          throw IoError(status, dclg_last_error());
+        case DCLG_STALE_PACKAGE:
+          throw StalePackage(status, dclg_last_error());
         case DCLG_OUT_OF_MEMORY:
           throw std::bad_alloc();
         default:
@@ -567,7 +592,7 @@ namespace doclang
     Document(const Document& other);
     Document(Document&& other) noexcept;
     Document& operator=(Document other) noexcept;
-    ~Document() noexcept;
+    virtual ~Document() noexcept;
 
     /* C interoperability */
     static Document adopt(dclg_document* owned);
@@ -1085,6 +1110,285 @@ namespace doclang
                                                         const InsertionSite& site) const
   {
     return validate_in(doc, site).is_valid();
+  }
+
+  struct ArchiveLimits : dclg_archive_limits
+  {
+    ArchiveLimits();
+  };
+  inline ArchiveLimits::ArchiveLimits()
+  {
+    detail::check(dclg_archive_limits_init(sizeof(dclg_archive_limits), this));
+  }
+  struct WriteOptions
+  {
+    bool allow_stale_annotations = false;
+    bool allow_stale_sidecars = false;
+  };
+  enum class Role : std::uint32_t
+  {
+    summary = DCLG_SUMMARY,
+    table_of_contents = DCLG_TABLE_OF_CONTENTS,
+    concepts = DCLG_CONCEPTS,
+    references = DCLG_REFERENCES
+  };
+  struct PackageIssue
+  {
+    std::string code, path, message;
+  };
+  struct PackageReport
+  {
+    bool ok() const noexcept;
+    std::vector<PackageIssue> errors;
+  };
+  inline bool PackageReport::ok() const noexcept
+  {
+    return errors.empty();
+  }
+
+  class Package : public Document
+  {
+  public:
+
+    using Document::get;
+    Package();
+    explicit Package(std::string_view xml);
+    explicit Package(const Document& document);
+
+    /* loading and saving */
+    void read(std::string_view path, const ArchiveLimits& limits = {});
+    void read_bytes(std::string_view data, const ArchiveLimits& limits = {});
+    void write(std::string_view path, WriteOptions options = {});
+    std::string write_bytes(WriteOptions options = {});
+    bool annotations_stale() const;
+    bool sidecars_stale() const;
+    bool has_archive() const;
+    bool has_annotations() const;
+    std::string source_path() const;
+
+    /* original source */
+    bool has_source() const;
+    std::optional<std::pair<std::string, std::string>> get_source() const;
+    void set_source(std::string_view data, std::string_view mimetype);
+    void clear_source();
+
+    /* parts */
+    std::vector<std::string> archive_paths() const;
+    static std::vector<std::string> annotation_paths();
+    std::optional<std::string> get_part_bytes(std::string_view path) const;
+    std::optional<std::string> get_part_text(std::string_view path) const;
+    void set_part_bytes(std::string_view path, std::string_view data,
+                        std::string_view content_type);
+    void set_part_text(std::string_view path, std::string_view data, std::string_view content_type);
+    void remove_part(std::string_view path);
+
+    /* sidecars and package diagnostics */
+    void set(Role role, const Document& value);
+    std::optional<Document> get(Role role) const;
+    void clear(Role role);
+    PackageReport validate_package() const;
+
+  private:
+
+    static Document create_package();
+    std::uint32_t stale_flags() const;
+  };
+
+  namespace detail
+  {
+    inline uint32_t write_flags(WriteOptions opts)
+    {
+      return (opts.allow_stale_annotations ? DCLG_ALLOW_STALE_ANNOTATIONS : 0)
+             | (opts.allow_stale_sidecars ? DCLG_ALLOW_STALE_SIDECARS : 0);
+    }
+    inline std::vector<std::string> names(dclg_strings* raw)
+    {
+      Owner<dclg_strings, dclg_strings_release> owner(raw);
+      std::vector<std::string> values;
+      const auto n = dclg_strings_size(raw);
+      values.reserve(n);
+      for(size_t i = 0; i < n; ++i)
+        {
+          dclg_span value{};
+          check(dclg_strings_get(raw, i, &value));
+          values.push_back(copy(value));
+        }
+      return values;
+    }
+  }
+  inline Document Package::create_package()
+  {
+    dclg_package* raw = nullptr;
+    detail::check(
+        dclg_package_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &raw));
+    return Document::adopt(raw);
+  }
+  inline Package::Package() : Document(create_package())
+  {
+  }
+  inline Package::Package(std::string_view xml) : Package()
+  {
+    read_xml(xml);
+  }
+  inline Package::Package(const Document& doc) : Package(doc.xml())
+  {
+  }
+  inline void Package::read(std::string_view path, const ArchiveLimits& limits)
+  {
+    detail::check(dclg_package_read(get(), detail::span(path), &limits));
+  }
+  inline void Package::read_bytes(std::string_view data, const ArchiveLimits& limits)
+  {
+    detail::check(dclg_package_read_bytes(get(), detail::span(data), &limits));
+  }
+  inline void Package::write(std::string_view path, WriteOptions options)
+  {
+    detail::check(dclg_package_write(get(), detail::span(path), detail::write_flags(options)));
+  }
+  inline std::string Package::write_bytes(WriteOptions options)
+  {
+    dclg_buffer* raw = nullptr;
+    detail::check(dclg_package_write_bytes(get(), detail::write_flags(options), &raw));
+    return detail::string_result(raw);
+  }
+  inline uint32_t Package::stale_flags() const
+  {
+    uint32_t flags = 0;
+    detail::check(dclg_package_stale(get(), &flags));
+    return flags;
+  }
+  inline bool Package::annotations_stale() const
+  {
+    return stale_flags() & DCLG_ALLOW_STALE_ANNOTATIONS;
+  }
+  inline bool Package::sidecars_stale() const
+  {
+    return stale_flags() & DCLG_ALLOW_STALE_SIDECARS;
+  }
+  inline std::string Package::source_path() const
+  {
+    dclg_buffer* path = nullptr;
+    detail::check(dclg_package_source_path(get(), &path));
+    return detail::string_result(path);
+  }
+  inline bool Package::has_annotations() const
+  {
+    uint8_t value = 0;
+    detail::check(dclg_package_has_annotations(get(), &value));
+    return value != 0;
+  }
+  inline bool Package::has_source() const
+  {
+    uint8_t value = 0;
+    detail::check(dclg_package_has_source(get(), &value));
+    return value != 0;
+  }
+  inline bool Package::has_archive() const
+  {
+    uint8_t value = 0;
+    detail::check(dclg_package_has_archive(get(), &value));
+    return value != 0;
+  }
+
+  inline std::optional<std::pair<std::string, std::string>> Package::get_source() const
+  {
+    dclg_buffer* data = nullptr;
+    dclg_buffer* type = nullptr;
+    detail::check(dclg_package_get_source(get(), &data, &type));
+    if(!data)
+      {
+        return std::nullopt;
+      }
+    detail::Owner<dclg_buffer, dclg_buffer_release> mime(type);
+    auto value = detail::string_result(data);
+    return std::pair(std::move(value), detail::string_result(mime.release()));
+  }
+  inline void Package::set_source(std::string_view data, std::string_view mimetype)
+  {
+    detail::check(dclg_package_set_source(get(), detail::span(data), detail::span(mimetype)));
+  }
+  inline void Package::clear_source()
+  {
+    detail::check(dclg_package_clear_source(get()));
+  }
+  inline std::vector<std::string> Package::archive_paths() const
+  {
+    dclg_strings* raw = nullptr;
+    detail::check(dclg_package_archive_paths(get(), &raw));
+    return detail::names(raw);
+  }
+  inline std::vector<std::string> Package::annotation_paths()
+  {
+    dclg_strings* raw = nullptr;
+    detail::check(dclg_package_annotation_paths(&raw));
+    return detail::names(raw);
+  }
+  inline std::optional<std::string> Package::get_part_bytes(std::string_view path) const
+  {
+    dclg_buffer* raw = nullptr;
+    detail::check(dclg_package_part(get(), detail::span(path), &raw));
+    if(!raw)
+      {
+        return std::nullopt;
+      }
+    return detail::string_result(raw);
+  }
+  inline std::optional<std::string> Package::get_part_text(std::string_view path) const
+  {
+    dclg_buffer* raw = nullptr;
+    detail::check(dclg_package_part_text(get(), detail::span(path), &raw));
+    if(!raw)
+      {
+        return std::nullopt;
+      }
+    return detail::string_result(raw);
+  }
+
+  inline void Package::set_part_bytes(std::string_view path, std::string_view data,
+                                      std::string_view content_type)
+  {
+    detail::check(dclg_package_set_part(get(), detail::span(path), detail::span(data),
+                                        detail::span(content_type)));
+  }
+  inline void Package::set_part_text(std::string_view path, std::string_view data,
+                                     std::string_view content_type)
+  {
+    set_part_bytes(path, data, content_type);
+  }
+  inline void Package::remove_part(std::string_view path)
+  {
+    detail::check(dclg_package_remove_part(get(), detail::span(path)));
+  }
+  inline void Package::set(Role role, const Document& value)
+  {
+    detail::check(dclg_package_set_role(get(), static_cast<uint32_t>(role), value.get()));
+  }
+  inline std::optional<Document> Package::get(Role role) const
+  {
+    dclg_document* raw = nullptr;
+    detail::check(dclg_package_get_role(get(), static_cast<uint32_t>(role), &raw));
+    return Document::adopt_optional(raw);
+  }
+  inline void Package::clear(Role role)
+  {
+    detail::check(dclg_package_clear_role(get(), static_cast<uint32_t>(role)));
+  }
+  inline PackageReport Package::validate_package() const
+  {
+    dclg_package_report* raw = nullptr;
+    detail::check(dclg_package_validate(get(), &raw));
+    detail::Owner<dclg_package_report, dclg_package_report_release> owner(raw);
+    PackageReport report;
+    const auto count = dclg_package_report_size(raw);
+    report.errors.reserve(count);
+    for(size_t i = 0; i < count; ++i)
+      {
+        dclg_package_issue issue{};
+        detail::check(dclg_package_report_get(raw, i, &issue));
+        report.errors.push_back(
+            { detail::copy(issue.code), detail::copy(issue.path), detail::copy(issue.message) });
+      }
+    return report;
   }
 
 }

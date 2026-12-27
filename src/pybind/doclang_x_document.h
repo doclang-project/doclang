@@ -14,23 +14,14 @@
 #include <pybind11/stl.h>
 
 #include <doclang/package_queries.h>
-#include <doclang/dclx_document.h>
-#include <doclang/io/reader.h>
-#include <doclang/io/writer.h>
-#include <doclang/opc.h>
+#include <doclang/package_document.h>
 #include <pybind/doclang_document.h>
 
 namespace doclang::binding
 {
   namespace py = pybind11;
 
-  enum class DocLangXDocumentRole
-  {
-    SUMMARY,
-    TABLE_OF_CONTENTS,
-    CONCEPTS,
-    REFERENCES
-  };
+  using DocLangXDocumentRole = native::package_role;
 
   class DocLangXDocument : public DoclangDocument
   {
@@ -107,24 +98,12 @@ namespace doclang::binding
   private:
 
     /* construction and companion documents */
-    explicit DocLangXDocument(std::shared_ptr<native::dclx_document> value);
-    static std::optional<DoclangDocument>
-    sidecar_wrapper(const native::dclx_document::sidecar_type& sidecar);
-
-    /* write checks and state */
-    bool can_write(bool allow_stale_annotations, bool allow_stale_sidecars);
-    void reset_generations();
-    static bool protected_part(const std::string& path);
+    explicit DocLangXDocument(std::shared_ptr<native::package_document> value);
 
   private:
 
     /* state */
-    std::shared_ptr<native::dclx_document> doc;
-    std::size_t annotation_generation = 0;
-    std::size_t summary_generation = 0;
-    std::size_t toc_generation = 0;
-    std::size_t concepts_generation = 0;
-    std::size_t references_generation = 0;
+    std::shared_ptr<native::package_document> doc;
   };
 
   namespace detail
@@ -148,7 +127,7 @@ namespace doclang::binding
   }
 
   inline DocLangXDocument::DocLangXDocument()
-      : DocLangXDocument(std::make_shared<native::dclx_document>())
+      : DocLangXDocument(std::make_shared<native::package_document>())
   {
   }
 
@@ -218,126 +197,42 @@ namespace doclang::binding
     return native::dclx_document::hash(text);
   }
 
-  inline void DocLangXDocument::reset_generations()
-  {
-    annotation_generation = doc->generation();
-    summary_generation = doc->generation();
-    toc_generation = doc->generation();
-    concepts_generation = doc->generation();
-    references_generation = doc->generation();
-  }
-
   inline bool DocLangXDocument::read(const std::string& path, const native::archive::limits& bounds)
   {
-    const bool result = native::reader::read(path, *doc, bounds);
-    if(result)
-      {
-        reset_generations();
-      }
-    return result;
+    return doc->read_file(path, bounds);
   }
 
   inline bool DocLangXDocument::read_bytes(py::bytes data, const native::archive::limits& bounds)
   {
     const std::string buffer = data;
-    const auto* ptr = reinterpret_cast<const std::byte*>(buffer.data());
-    const bool result = native::reader::read_dclx_buffer(
-        std::span<const std::byte>(ptr, buffer.size()), *doc, bounds);
-    if(result)
-      {
-        reset_generations();
-      }
-    return result;
+    return doc->read_bytes(std::as_bytes(std::span(buffer)), bounds);
   }
 
   inline bool DocLangXDocument::read_xml(const std::string& xml)
   {
-    // Replace XML and annotations while retaining the original source.
-    const auto source = get_source();
-    doc->clear();
-    const bool result = doc->read(xml);
-    if(source)
-      {
-        const auto error = doc->get_last_error();
-        set_source(source->first, source->second);
-        doc->set_last_error(error);
-      }
-    if(result)
-      {
-        reset_generations();
-      }
-    return result;
+    return doc->read_xml(xml);
   }
 
   inline bool DocLangXDocument::annotations_stale() const
   {
-    return (not doc->get_properties().empty() or not doc->get_instances().empty()
-            or not doc->get_entities().empty() or not doc->get_relations().empty())
-           and doc->generation() != annotation_generation;
+    return doc->annotations_stale();
   }
 
   inline bool DocLangXDocument::sidecars_stale() const
   {
-    return (doc->has_summary() and summary_generation != doc->generation())
-           or (doc->has_toc() and toc_generation != doc->generation())
-           or (doc->has_concepts() and concepts_generation != doc->generation())
-           or (doc->has_references() and references_generation != doc->generation());
-  }
-
-  inline bool DocLangXDocument::can_write(bool allow_stale_annotations, bool allow_stale_sidecars)
-  {
-    if(annotations_stale() and not allow_stale_annotations)
-      {
-        doc->set_last_error("DocLang edits may have shifted annotation XPath references; "
-                            "pass allow_stale_annotations=True after reviewing them");
-        return false;
-      }
-    if(sidecars_stale() and not allow_stale_sidecars)
-      {
-        doc->set_last_error("DocLang edits may have invalidated sidecars; "
-                            "repair them or pass allow_stale_sidecars=True after review");
-        return false;
-      }
-    if(doc->has_toc())
-      {
-        std::string error;
-        if(not native::validate_toc_targets(*doc, *doc->get_toc().value(), error))
-          {
-            doc->set_last_error(error);
-            return false;
-          }
-      }
-    return true;
+    return doc->sidecars_stale();
   }
 
   inline bool DocLangXDocument::write(const std::string& path, bool allow_stale_annotations,
                                       bool allow_stale_sidecars)
   {
-    if(not can_write(allow_stale_annotations, allow_stale_sidecars))
-      {
-        return false;
-      }
-    const bool result = native::writer::write_dclx(path, *doc);
-    if(result)
-      {
-        reset_generations();
-      }
-    return result;
+    return doc->write_file(path, allow_stale_annotations, allow_stale_sidecars);
   }
 
   inline py::bytes DocLangXDocument::write_bytes(bool allow_stale_annotations,
                                                  bool allow_stale_sidecars)
   {
-    if(not can_write(allow_stale_annotations, allow_stale_sidecars))
-      {
-        throw py::value_error(doc->get_last_error());
-      }
-    std::vector<std::byte> buffer;
-    if(not native::writer::write_dclx_buffer(*doc, buffer))
-      {
-        throw py::value_error(doc->get_last_error());
-      }
-    reset_generations();
+    const auto buffer = doc->write_bytes(allow_stale_annotations, allow_stale_sidecars);
     return py::bytes(reinterpret_cast<const char*>(buffer.data()), buffer.size());
   }
 
@@ -358,28 +253,13 @@ namespace doclang::binding
 
   inline std::vector<std::string> DocLangXDocument::archive_paths() const
   {
-    return doc->has_archive() ? doc->artifacts().paths() : std::vector<std::string>{};
-  }
-
-  inline bool DocLangXDocument::protected_part(const std::string& path)
-  {
-    return path == "document.xml" or path == "[Content_Types].xml" or path == "_rels/.rels"
-           or path.rfind("annotations/", 0) == 0 or path == native::SOURCE_MIMETYPE
-           or path == native::SOURCE_DOCUMENT;
+    return doc->archive_paths();
   }
 
   inline std::optional<py::bytes> DocLangXDocument::get_part_bytes(const std::string& path) const
   {
-    if(not native::archive::valid_path(path))
-      {
-        throw py::value_error("invalid dclx part path");
-      }
-    if(not doc->has_archive())
-      {
-        return std::nullopt;
-      }
-    const auto part = doc->artifacts().bytes(path);
-    if(not part)
+    const auto part = doc->get_part_bytes(path);
+    if(!part)
       {
         return std::nullopt;
       }
@@ -399,22 +279,8 @@ namespace doclang::binding
   inline void DocLangXDocument::set_part_bytes(const std::string& path, py::bytes data,
                                                const std::string& content_type)
   {
-    if(not native::archive::valid_path(path) or protected_part(path))
-      {
-        throw py::value_error("reserved or invalid dclx part path");
-      }
-    if(not doc->has_archive())
-      {
-        doc->set_archive(native::archive{});
-      }
     const std::string value = data;
-    std::string error;
-    if(not native::set_part_content_type(doc->artifacts(), path, content_type, error))
-      {
-        throw py::value_error(error);
-      }
-    const auto* ptr = reinterpret_cast<const std::byte*>(value.data());
-    doc->artifacts().set_bytes(path, std::span<const std::byte>(ptr, value.size()));
+    doc->set_part_bytes(path, std::as_bytes(std::span(value)), content_type);
   }
 
   inline void DocLangXDocument::set_part_text(const std::string& path, const std::string& data,
@@ -425,15 +291,7 @@ namespace doclang::binding
 
   inline void DocLangXDocument::remove_part(const std::string& path)
   {
-    if(not native::archive::valid_path(path) or protected_part(path))
-      {
-        throw py::value_error("reserved or invalid dclx part path");
-      }
-    if(doc->has_archive())
-      {
-        doc->artifacts().erase(path);
-        native::remove_part_content_type(doc->artifacts(), path);
-      }
+    doc->remove_part(path);
   }
 
   inline py::dict DocLangXDocument::validate_package() const
@@ -456,86 +314,27 @@ namespace doclang::binding
 
   inline std::vector<std::string> DocLangXDocument::annotation_paths() const
   {
-    return { native::PROPERTIES_CSV, native::INSTANCES_CSV,   native::ENTITIES_CSV,
-             native::RELATIONS_CSV,  native::REFERENCES_DCLG, native::SUMMARY_DCLG,
-             native::TOC_DCLG,       native::CONCEPTS_DCLG };
+    return doc->annotation_paths();
   }
 
   inline bool DocLangXDocument::set(DocLangXDocumentRole role, const DoclangDocument& value)
   {
-    bool result = false;
-    switch(role)
-      {
-      case DocLangXDocumentRole::SUMMARY:
-        result = native::set_summary_dclg(*doc, value.xml());
-        if(result)
-          {
-            summary_generation = doc->generation();
-          }
-        break;
-      case DocLangXDocumentRole::TABLE_OF_CONTENTS:
-        result = native::set_toc_dclg(*doc, value.xml());
-        if(result)
-          {
-            toc_generation = doc->generation();
-          }
-        break;
-      case DocLangXDocumentRole::CONCEPTS:
-        result = native::set_concepts_dclg(*doc, value.xml());
-        if(result)
-          {
-            concepts_generation = doc->generation();
-          }
-        break;
-      case DocLangXDocumentRole::REFERENCES:
-        result = native::set_references_dclg(*doc, value.xml());
-        if(result)
-          {
-            references_generation = doc->generation();
-          }
-        break;
-      default:
-        throw py::value_error("invalid DCLX document role");
-      }
-    return result;
+    return doc->set(role, value.native_document());
   }
 
   inline std::optional<DoclangDocument> DocLangXDocument::get(DocLangXDocumentRole role) const
   {
-    switch(role)
+    auto copy = doc->snapshot(role);
+    if(!copy)
       {
-      case DocLangXDocumentRole::SUMMARY:
-        return sidecar_wrapper(doc->get_summary());
-      case DocLangXDocumentRole::TABLE_OF_CONTENTS:
-        return sidecar_wrapper(doc->get_toc());
-      case DocLangXDocumentRole::CONCEPTS:
-        return sidecar_wrapper(doc->get_concepts());
-      case DocLangXDocumentRole::REFERENCES:
-        return sidecar_wrapper(doc->get_references());
-      default:
-        throw py::value_error("invalid DCLX document role");
+        return std::nullopt;
       }
+    return DoclangDocument(std::move(copy));
   }
 
   inline void DocLangXDocument::clear(DocLangXDocumentRole role)
   {
-    switch(role)
-      {
-      case DocLangXDocumentRole::SUMMARY:
-        doc->clear_summary();
-        break;
-      case DocLangXDocumentRole::TABLE_OF_CONTENTS:
-        doc->clear_toc();
-        break;
-      case DocLangXDocumentRole::CONCEPTS:
-        doc->clear_concepts();
-        break;
-      case DocLangXDocumentRole::REFERENCES:
-        doc->clear_references();
-        break;
-      default:
-        throw py::value_error("invalid DCLX document role");
-      }
+    doc->clear_role(role);
   }
 
   inline py::dict DocLangXDocument::overview() const
@@ -627,25 +426,11 @@ namespace doclang::binding
     return native::table_coordinates(doc->root(), xpath);
   }
 
-  inline DocLangXDocument::DocLangXDocument(std::shared_ptr<native::dclx_document> value)
+  inline DocLangXDocument::DocLangXDocument(std::shared_ptr<native::package_document> value)
       : DoclangDocument(value), doc(std::move(value))
   {
   }
 
-  inline std::optional<DoclangDocument>
-  DocLangXDocument::sidecar_wrapper(const native::dclx_document::sidecar_type& sidecar)
-  {
-    if(not sidecar)
-      {
-        return std::nullopt;
-      }
-    auto copy = std::make_shared<native::dclg_document>();
-    if(not copy->read(sidecar.value()->raw()))
-      {
-        throw py::value_error(copy->get_last_error());
-      }
-    return DoclangDocument(std::move(copy));
-  }
 }
 
 #endif

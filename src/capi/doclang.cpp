@@ -49,7 +49,7 @@ extern "C"
         {
           return fail(DCLG_INVALID_ARGUMENT, "invalid document or XML span");
         }
-      if(not document->value->read(std::string_view(xml ? xml : "", size)))
+      if(not read_xml(*document, std::string_view(xml ? xml : "", size)))
         {
           return fail(DCLG_INVALID_XML, document->value->get_last_error());
         }

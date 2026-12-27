@@ -11,16 +11,24 @@
 #include <optional>
 #include <stdexcept>
 #include <utility>
+#include <filesystem>
 #include <limits>
 #include <new>
 #include <string>
 #include <string_view>
+
+namespace doclang::native
+{
+  class package_document;
+}
 
 struct dclg_document
 {
   std::shared_ptr<doclang::native::dclg_document> value
       = std::make_shared<doclang::native::dclg_document>();
   std::size_t references = 1;
+  // A package shares its base document with editing and traversal operations.
+  std::shared_ptr<doclang::native::package_document> package;
 };
 
 struct dclg_buffer
@@ -30,6 +38,8 @@ struct dclg_buffer
 
 namespace doclang::capi
 {
+  bool read_xml(dclg_document& owner, std::string_view xml);
+  native::package_document& package_of(const dclg_document* handle);
   // Even reporting an allocation failure must work without heap storage.
   inline thread_local char diagnostic[1024] = {};
 
@@ -62,6 +72,10 @@ namespace doclang::capi
     catch(const std::out_of_range& error)
       {
         return fail(DCLG_OUT_OF_RANGE, error.what());
+      }
+    catch(const std::filesystem::filesystem_error& error)
+      {
+        return fail(DCLG_IO_ERROR, error.what());
       }
     catch(const std::runtime_error& error)
       {

@@ -11,6 +11,7 @@ function(add_c_test group)
 endfunction()
 
 add_c_test(document)
+add_c_test(package)
 add_c_test(validation)
 add_c_test(editing)
 add_c_test(traversal)

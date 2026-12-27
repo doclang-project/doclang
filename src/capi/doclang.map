@@ -1,6 +1,7 @@
 {
   global:
     dclg_abi_version;
+    dclg_archive_limits_init;
     dclg_buffer_data;
     dclg_buffer_release;
     dclg_buffer_size;
@@ -62,6 +63,32 @@
     dclg_nodes_get;
     dclg_nodes_release;
     dclg_nodes_size;
+    dclg_package_annotation_paths;
+    dclg_package_archive_paths;
+    dclg_package_clear_role;
+    dclg_package_clear_source;
+    dclg_package_create;
+    dclg_package_get_role;
+    dclg_package_get_source;
+    dclg_package_has_annotations;
+    dclg_package_has_archive;
+    dclg_package_has_source;
+    dclg_package_part;
+    dclg_package_part_text;
+    dclg_package_read;
+    dclg_package_read_bytes;
+    dclg_package_remove_part;
+    dclg_package_report_get;
+    dclg_package_report_release;
+    dclg_package_report_size;
+    dclg_package_set_part;
+    dclg_package_set_role;
+    dclg_package_set_source;
+    dclg_package_source_path;
+    dclg_package_stale;
+    dclg_package_validate;
+    dclg_package_write;
+    dclg_package_write_bytes;
     dclg_picture_create;
     dclg_picture_set_caption;
     dclg_picture_set_src;
@@ -70,6 +97,9 @@
     dclg_report_release;
     dclg_report_schematron;
     dclg_report_xsd;
+    dclg_strings_get;
+    dclg_strings_release;
+    dclg_strings_size;
     dclg_table_append_to_cell;
     dclg_table_clear_cell;
     dclg_table_column_count;

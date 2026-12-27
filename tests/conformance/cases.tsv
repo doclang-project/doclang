@@ -26,3 +26,11 @@ validation.dtd	empty	validate_xml	{"xml":"<!DOCTYPE doclang><doclang/>","schemat
 validation.context	empty	validate_in	{"kind":"append_child","xpath":"/doclang[1]","node":"field_item"}	ok	{"scope":"contextual","ok":false,"unchanged":true}
 validation.local	empty	validate_local	{"node":"field_item"}	ok	{"scope":"local","ok":true}
 validation.flags	empty	validate	{"xsd_only":true,"schematron_only":true}	invalid_argument	"conflicting"
+archive.traversal	tests/conformance/unsafe.dclx	read_bytes	{}	invalid_package	"path"
+archive.nul	tests/conformance/embedded-zero.dclx	read_bytes	{}	invalid_package	"path"
+archive.duplicate	tests/conformance/duplicate.dclx	read_bytes	{}	invalid_package	"duplicate"
+archive.ratio	tests/conformance/compressed.dclx	read_bytes	{"max_compression_ratio":357}	invalid_package	"limit"
+archive.accept	tests/conformance/compressed.dclx	read_bytes	{"max_compression_ratio":358}	ok	{"part":"assets/large.txt","size":10000}
+archive.metadata	tests/conformance/metadata.dclx	validate_package	{}	ok	{"ok":false,"issue":"missing_source_part"}
+archive.detached	package	replace_copy	{"role":"summary","text":"Summary","replacement":"Later"}	ok	"Summary"
+archive.stale_sidecar	package	edit_then_write	{"role":"summary","allow_stale_annotations":true}	stale_package	"sidecar"

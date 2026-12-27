@@ -168,6 +168,14 @@ namespace doclang::native
             break;
           }
 
+        // miniz appends a NUL, but ZIP filenames themselves are length-delimited.
+        const auto filename_length = mz_zip_reader_get_filename(&zip, i, nullptr, 0);
+        if(filename_length != std::strlen(stat.m_filename) + 1)
+          {
+            set_error("truncated or embedded NUL in package path");
+            success = false;
+            break;
+          }
         if(std::strlen(stat.m_filename) >= sizeof(stat.m_filename) - 1)
           {
             set_error("dclx part path exceeds supported length");
@@ -196,9 +204,11 @@ namespace doclang::native
           }
         const std::size_t expanded = static_cast<std::size_t>(stat.m_uncomp_size);
         const std::size_t compressed = static_cast<std::size_t>(stat.m_comp_size);
+        // Compare expanded > compressed * ratio without multiplication overflow or rounding down.
         if(expanded > bounds.max_entry_bytes or expanded > bounds.max_total_bytes - total_bytes
            or (expanded > 0
-               and (compressed == 0 or expanded / compressed > bounds.max_compression_ratio)))
+               and (compressed == 0
+                    or (expanded - 1) / compressed >= bounds.max_compression_ratio)))
           {
             set_error("dclx part exceeds size or compression limit: " + path);
             success = false;

@@ -32,6 +32,9 @@ extern "C"
 #define DCLG_INTERNAL_ERROR 5
 #define DCLG_OUT_OF_RANGE 6
 #define DCLG_STALE_CURSOR 7
+#define DCLG_INVALID_PACKAGE 8
+#define DCLG_IO_ERROR 9
+#define DCLG_STALE_PACKAGE 10
 
   typedef struct dclg_document dclg_document;
   typedef struct dclg_buffer dclg_buffer;
@@ -317,6 +320,71 @@ extern "C"
   DCLG_API dclg_status dclg_report_schematron(const dclg_report* report, size_t index,
                                               dclg_schematron_issue* out);
   DCLG_API void dclg_report_release(dclg_report* report);
+
+  /* Packages own a document reference. Use the document retain, release and edit calls. */
+  typedef dclg_document dclg_package;
+  typedef struct dclg_archive_limits
+  {
+    size_t struct_size;
+    size_t max_archive_bytes, max_entries, max_entry_bytes, max_total_bytes, max_compression_ratio;
+  } dclg_archive_limits;
+#define DCLG_ALLOW_STALE_ANNOTATIONS 1
+#define DCLG_ALLOW_STALE_SIDECARS 2
+#define DCLG_SUMMARY 1
+#define DCLG_TABLE_OF_CONTENTS 2
+#define DCLG_CONCEPTS 3
+#define DCLG_REFERENCES 4
+
+  DCLG_API dclg_status dclg_package_create(uint32_t abi, uint32_t major, uint32_t minor,
+                                           dclg_package** out);
+  DCLG_API dclg_status dclg_archive_limits_init(size_t size, dclg_archive_limits* out);
+  DCLG_API dclg_status dclg_package_read(dclg_package* pkg, dclg_span path,
+                                         const dclg_archive_limits* limits);
+  DCLG_API dclg_status dclg_package_read_bytes(dclg_package* pkg, dclg_span zip,
+                                               const dclg_archive_limits* limits);
+  DCLG_API dclg_status dclg_package_write(dclg_package* pkg, dclg_span path, uint32_t flags);
+  DCLG_API dclg_status dclg_package_write_bytes(dclg_package* pkg, uint32_t flags,
+                                                dclg_buffer** out);
+  DCLG_API dclg_status dclg_package_stale(const dclg_package* pkg, uint32_t* out);
+  DCLG_API dclg_status dclg_package_source_path(const dclg_package* pkg, dclg_buffer** out);
+  DCLG_API dclg_status dclg_package_has_archive(const dclg_package* pkg, uint8_t* out);
+  DCLG_API dclg_status dclg_package_has_annotations(const dclg_package* pkg, uint8_t* out);
+  DCLG_API dclg_status dclg_package_has_source(const dclg_package* pkg, uint8_t* out);
+  DCLG_API dclg_status dclg_package_get_source(const dclg_package* pkg, dclg_buffer** data,
+                                               dclg_buffer** mimetype);
+  DCLG_API dclg_status dclg_package_set_source(dclg_package* pkg, dclg_span data,
+                                               dclg_span mimetype);
+  DCLG_API dclg_status dclg_package_clear_source(dclg_package* pkg);
+  DCLG_API dclg_status dclg_package_part(const dclg_package* pkg, dclg_span path,
+                                         dclg_buffer** out);
+  DCLG_API dclg_status dclg_package_part_text(const dclg_package* pkg, dclg_span path,
+                                              dclg_buffer** out);
+  DCLG_API dclg_status dclg_package_set_part(dclg_package* pkg, dclg_span path, dclg_span data,
+                                             dclg_span content_type);
+  DCLG_API dclg_status dclg_package_remove_part(dclg_package* pkg, dclg_span path);
+  DCLG_API dclg_status dclg_package_set_role(dclg_package* pkg, uint32_t role,
+                                             const dclg_document* value);
+  DCLG_API dclg_status dclg_package_get_role(const dclg_package* pkg, uint32_t role,
+                                             dclg_document** out);
+  DCLG_API dclg_status dclg_package_clear_role(dclg_package* pkg, uint32_t role);
+
+  typedef struct dclg_strings dclg_strings;
+  DCLG_API dclg_status dclg_package_archive_paths(const dclg_package* pkg, dclg_strings** out);
+  DCLG_API dclg_status dclg_package_annotation_paths(dclg_strings** out);
+  DCLG_API size_t dclg_strings_size(const dclg_strings* strings);
+  DCLG_API dclg_status dclg_strings_get(const dclg_strings* strings, size_t index, dclg_span* out);
+  DCLG_API void dclg_strings_release(dclg_strings* strings);
+
+  typedef struct dclg_package_report dclg_package_report;
+  typedef struct dclg_package_issue
+  {
+    dclg_span code, path, message;
+  } dclg_package_issue;
+  DCLG_API dclg_status dclg_package_validate(const dclg_package* pkg, dclg_package_report** out);
+  DCLG_API size_t dclg_package_report_size(const dclg_package_report* report);
+  DCLG_API dclg_status dclg_package_report_get(const dclg_package_report* report, size_t index,
+                                               dclg_package_issue* out);
+  DCLG_API void dclg_package_report_release(dclg_package_report* report);
 
 #ifdef __cplusplus
 }
