@@ -158,6 +158,27 @@ The comparison accepts matching known baseline failures by test ID and first dia
 
 Nanobind uses Python enum members. Compare members by equality and use `int(member)` for the stable Python ordinal. Pybind11 can return distinct objects for equal values. Hashes of enum objects and the wording of overload diagnostics can differ between binders. Keyword restrictions, SDK numeric IDs and the public package hash function have independent contracts. The Python adapter keeps false returns and document diagnostics on load failures. Setting both validation switches retains the baseline parse and DTD checks. The private XML helper raises `ValueError` on malformed input and uses the SDK's DTD rejection policy.
 
+## Installed wheel checks
+
+Run `uv build --sdist` and `python utils/check_sdist.py dist/*.tar.gz` in a clean checkout. Build each wheel from the unpacked archive in a separate temporary directory. The [CI workflow](../../.github/workflows/ci.yml) uses auditwheel on Linux, delocate on macOS and delvewheel on Windows. Run the following once per repaired wheel, using the target Python interpreter and the corresponding build selector.
+
+```sh
+python utils/check_wheel.py --backend nanobind --wheel "$wheel" --report wheel-results.json
+```
+
+The [wheel test](../../utils/check_wheel.py) requires uv, CMake and either nm or dumpbin. It creates four isolated environments and tests the installed library, annotation queries, UTF-8 edits, validation and archive round trips. The export check compares the installed runtime with the public C declarations. The SDK headers and build configuration ship separately. CI stores the dependency inspection and test output in each wheel's JSON report.
+
+Local results on macOS arm64 with CPython 3.13, using two repaired wheels built from the same source archive:
+
+| Install | pybind11 | nanobind | CLI | Schematron |
+| --- | --- | --- | --- | --- |
+| `doclang` | Passed | Passed | Install guidance | Missing-backend diagnostic |
+| `doclang[cli]` | Passed | Passed | Help and XSD | Missing-backend diagnostic |
+| `doclang[schematron-saxon]` | Passed | Passed | Install guidance | Passed |
+| `doclang[cli,schematron-saxon]` | Passed | Passed | Help, XSD and full validation | Passed |
+
+Both wheels contained a single ABI-versioned runtime beside the extension. The nanobind extension loaded it through `@loader_path`. The baseline extension embeds the engine. Both builds used system LibXml2 and statically linked pugixml and miniz. Each full Python run passed 956 tests, skipped 17 and reproduced the [12 baseline failures](#failures-to-track-before-switching).
+
 ## Reproduction and results
 
 The isolated build used a Git archive of `ee15c2f` with the already approved annotation changes from the working tree overlaid before building. Those changes affect the extension, stubs, record types, package tests and changelog. A plain checkout of this commit returns DataFrames. Use the modified baseline when comparing backends. The temporary checkout excluded the developer environment and reference repositories.

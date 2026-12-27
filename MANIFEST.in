@@ -1,14 +1,15 @@
-# Runtime package and build metadata only; repo assets stay in git.
+# Keep the legacy manifest aligned with the explicit scikit-build-core sdist.
+include pyproject.toml README.md LICENSE CHANGELOG.md THIRD_PARTY_NOTICES.md MANIFEST.in CMakeLists.txt
 graft doclang
-include pyproject.toml README.md LICENSE CHANGELOG.md
-
-prune examples
-prune exports
-prune reference
-prune resources
-prune utils
-prune tests
-
-exclude uv.lock spec.md .pre-commit-config.yaml .gitignore
-
-global-exclude *.py[cod] __pycache__ */__pycache__/*
+graft include
+graft cmake
+graft src/capi
+graft src/doclang
+graft src/pybind
+graft src/python
+graft tests/c
+graft tests/cpp
+graft tests/install
+graft tests/data
+graft tests/conformance
+global-exclude *.py[cod] __pycache__ */__pycache__/* .#* *~ .DS_Store

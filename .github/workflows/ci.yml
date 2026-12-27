@@ -58,6 +58,114 @@ jobs:
           "$python" -I utils/check_native_stubs.py
           "$python" -I utils/compare_native_wheels.py --compare "$RUNNER_TEMP"
 
+  source-archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - name: Audit the distribution and build the standalone SDK with sanitizers
+        env:
+          ASAN_OPTIONS: halt_on_error=1:detect_leaks=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: |
+          sudo apt-get update && sudo apt-get install -y libxml2-dev ninja-build pkg-config
+          uv build --sdist
+          uv run --no-project --python 3.13 python utils/check_sdist.py dist/*.tar.gz
+          mkdir "$RUNNER_TEMP/source"
+          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/source" --strip-components=1
+          cd "$RUNNER_TEMP"
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake -S source -B sanitize -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            -DDOCLANG_BUILD_PYTHON=OFF -DDOCLANG_BUILD_C_TESTS=ON \
+            -DDOCLANG_BUILD_CPP_TESTS=ON -DDOCLANG_BUILD_VALIDATION_TESTS=ON \
+            "-DCMAKE_C_FLAGS=$flags" "-DCMAKE_CXX_FLAGS=$flags" \
+            "-DCMAKE_SHARED_LINKER_FLAGS=$flags" "-DCMAKE_EXE_LINKER_FLAGS=$flags"
+          cmake --build sanitize --parallel 2
+          ctest --test-dir sanitize --no-tests=error --output-on-failure
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-archive
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  installed-wheels:
+    needs: source-archive
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        backend: [pybind11, nanobind]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: source-archive
+          path: ${{ runner.temp }}/source
+      - name: Install Linux build and repair tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxml2-dev ninja-build patchelf
+          uv tool install --python 3.13 auditwheel
+      - name: Install macOS repair tools
+        if: runner.os == 'macOS'
+        run: uv tool install --python 3.13 delocate
+      - name: Install Windows dependencies and repair tools
+        if: runner.os == 'Windows'
+        run: |
+          vcpkg install 'libxml2[core]:x64-windows'
+          uv tool install --python 3.13 delvewheel
+          echo "CMAKE_TOOLCHAIN_FILE=$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" >> "$GITHUB_ENV"
+      - name: Build from the unpacked sdist away from the checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir package
+          tar -xzf source/*.tar.gz -C package --strip-components=1
+          uv build --python "${{ matrix.python }}" --wheel --out-dir raw -Ccmake.define.DOCLANG_PYTHON_BINDING=${{ matrix.backend }} package
+      - name: Inspect and repair dynamic dependencies
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir repaired
+          case "$RUNNER_OS" in
+            Linux)
+              auditwheel show raw/*.whl
+              glibc=$(getconf GNU_LIBC_VERSION | cut -d' ' -f2 | tr . _)
+              auditwheel repair --plat "manylinux_${glibc}_$(uname -m)" -w repaired raw/*.whl
+              auditwheel show repaired/*.whl ;;
+            macOS)
+              delocate-listdeps --all raw/*.whl
+              delocate-wheel -v -w repaired raw/*.whl
+              delocate-listdeps --all repaired/*.whl ;;
+            Windows)
+              deps="$VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin"
+              delvewheel show --add-path "$deps" raw/*.whl
+              delvewheel repair --ignore-existing --add-path "$deps" -w repaired raw/*.whl
+              delvewheel show repaired/*.whl ;;
+          esac
+      - name: Locate dumpbin for the installed export check
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Check all four dependency sets outside the build and source trees
+        run: |
+          uv run --no-project --python "${{ matrix.python }}" python utils/check_wheel.py --backend ${{ matrix.backend }} --wheel "$RUNNER_TEMP"/repaired/*.whl --report wheel-results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wheel-results-${{ matrix.os }}-${{ matrix.python }}-${{ matrix.backend }}
+          path: wheel-results.json
+          if-no-files-found: error
+
   native-tests:
     strategy:
       matrix:

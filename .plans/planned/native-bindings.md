@@ -15,8 +15,9 @@
 | 5. Native feature groups | 5a–5e | See the per-group verification below. |
 | 6. Parallel Python builds | Implemented and compared on macOS | Both wheels match the documented failure set. CI checks signatures and installed-wheel parity. |
 | 7. Rust consumers | Implemented and tested on macOS | [Safe and raw APIs](../../rust/README.md), installed SDK, shared fixtures, ABI checks and binding regeneration. |
+| 8. Release artifacts | Implemented and tested on macOS arm64, CI matrix pending | [Wheel results](../../docs/api/native.md#installed-wheel-checks) for both backends and all four dependency sets. |
 
-Typer remains a base dependency until step 8. The SaxonC extra already exists.
+The base installation requires lxml. Install `doclang[cli]` for Typer, `doclang[schematron-saxon]` for SaxonC or `doclang[cli,schematron-saxon]` for both.
 
 ## 1. Reference implementation and current gaps
 
@@ -181,17 +182,19 @@ The host ABI probe matched 274 C and Rust constants and layout observations. Reg
 
 #### Optional Python dependencies
 
-- [ ] Move `typer>=0.15.1` from base requirements to `cli`. Keep `lxml` for XML processing and migration. Keep `saxonche>=12.9.0` in the existing `schematron-saxon` extra. Keep annotation results usable without pandas. Refresh the lockfile and include the CLI extra in development and CI environments that run `tests/test_cli.py`.
-- [ ] Keep the `doclang` console script pointing to a lightweight launcher that imports `doclang.cli` on demand. Catch only a missing `typer` and exit with a concise installation command for `pip install 'doclang[cli]'`. Preserve other import errors. Retain the existing missing-backend diagnostics for SaxonC. Document the CLI installation change in the README and release notes.
-- [ ] Build one wheel and install it into four fresh environments outside the checkout. Base and Saxon-only installs must show CLI installation guidance when Typer is absent. CLI-only and combined installs must pass `doclang --help` and an XSD-only validation. Run a Saxon-dependent check with and without the extra and verify the specific missing-backend error. All four must import the library and run native annotation queries. Inspect installed dependencies independently of the CI group, which brings in extra packages for tests.
-- [ ] **Exit** Publish the four install results and verify base wheel metadata lists Typer and SaxonC only behind extras. Check the migration command `pip install 'doclang[cli,schematron-saxon]'` for users needing both.
+- [x] Move `typer>=0.15.1` from base requirements to `cli`. Keep `lxml` for XML processing and migration. Keep `saxonche>=12.9.0` in the existing `schematron-saxon` extra. Keep annotation results usable without pandas. Refresh the lockfile and include the CLI extra in development and CI environments that run `tests/test_cli.py`.
+- [x] Keep the `doclang` console script pointing to a lightweight launcher that imports `doclang.cli` on demand. Catch only a missing `typer` and exit with a concise installation command for `pip install 'doclang[cli]'`. Preserve other import errors. Retain the existing missing-backend diagnostics for SaxonC. Document the CLI installation change in the README and release notes.
+- [x] Build one wheel and install it into four fresh environments outside the checkout. Base and Saxon-only installs must show CLI installation guidance when Typer is absent. CLI-only and combined installs must pass `doclang --help` and an XSD-only validation. Run a Saxon-dependent check with and without the extra and verify the specific missing-backend error. All four must import the library and run native annotation queries. Inspect installed dependencies independently of the CI group, which brings in extra packages for tests.
+- [x] **Exit** Publish the four install results and verify base wheel metadata lists Typer and SaxonC only behind extras. Check the migration command `pip install 'doclang[cli,schematron-saxon]'` for users needing both.
 
 #### Native distribution
 
-- [ ] Update scikit-build sdist includes for `include/`, `src/capi/`, `src/python/`, CMake templates, export controls, schema inputs and required licenses. Audit `MANIFEST.in` against the actual sdist. Rebuild a wheel from that sdist outside the source tree.
-- [ ] In wheel mode install the shared library beside `_native` under `doclang/`. Use loader-relative paths on macOS and Linux and test DLL discovery on Windows. Check transitive LibXml2, miniz and pugixml dependencies, repair tools, bundled notices and symbol visibility. Keep native SDK installation separate from wheel contents.
-- [ ] Extend `.github/workflows/ci.yml` with native install consumers, Rust, binding drift, ASan/UBSan and wheel smoke jobs. Retain both CTest labels. Test Python 3.10 and the newest supported version, then all published wheel combinations. Run installed imports from an unrelated directory with build paths removed.
+- [x] Update scikit-build sdist includes for `include/`, `src/capi/`, `src/python/`, CMake templates, export controls, schema inputs and required licenses. Audit `MANIFEST.in` against the actual sdist. Rebuild a wheel from that sdist outside the source tree.
+- [x] In wheel mode install the shared library beside `_native` under `doclang/`. Use loader-relative paths on macOS and Linux and configure the Windows CI job to test DLL discovery. Check transitive LibXml2, miniz and pugixml dependencies, repair tools, bundled notices and symbol visibility. Keep native SDK installation separate from wheel contents.
+- [x] Extend `.github/workflows/ci.yml` with native install consumers, Rust, binding drift, ASan/UBSan and wheel smoke jobs. Retain both CTest labels. Configure both builds on Python 3.10–3.14 for Linux, macOS and Windows. Run installed imports from an unrelated directory with build paths removed.
 - [ ] **Exit** An installed wheel can parse, edit, validate, write and reopen an archive on each release platform. No dependency on the checkout, reference tree or a separately installed DocLang library. Verify a clean native build without Python or Cargo.
+
+**Step 8 verification** The manifest audit matched 322 archive files. The Python-disabled build from the unpacked archive passed all 22 tests in Release and again under ASan and UBSan. All three relocated consumers passed. Both repaired CPython 3.13 wheels passed the four [isolated installation checks](../../utils/check_wheel.py) on macOS arm64. Each wheel recorded 956 passes, 17 skips and the same 12 failing IDs as step 4. CI publishes the per-wheel reports. Review Linux, Windows and the remaining Python versions before marking the platform exit complete. The default remains pybind11 through this step.
 
 ### 9. Switch and retire the old path
 

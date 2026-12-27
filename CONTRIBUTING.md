@@ -15,7 +15,7 @@ Clone the repository and install dependencies (including the `dev` group used fo
 uv sync
 ```
 
-CI installs only the `ci` group (`uv sync --frozen --no-default-groups --group ci`). For full local development, use `uv sync` without those flags so `dev` dependencies are available.
+The `ci` group includes Typer for CLI tests and is inherited by `dev`. CI runs `uv sync --frozen --no-default-groups --group ci`. For full local development, use `uv sync` without those flags so `dev` dependencies are available.
 
 ## Repository layout
 

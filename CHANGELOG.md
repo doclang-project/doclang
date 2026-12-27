@@ -1,5 +1,7 @@
 ## Unreleased
 
+* **CLI installation change** — Typer is now optional. Install `pip install 'doclang[cli]'` for the console commands or `pip install 'doclang[cli,schematron-saxon]'` for the CLI with SaxonC. Existing Python-only applications can continue using `pip install doclang`.
+
 * **Breaking Python API change** — `DocLangXDocument.properties()`, `instances()`, `entities()`,
   `relations()` and their `query_*` methods now return lists of dictionaries. Use
   `doc.entities()[0]["name"]` in place of `doc.entities().loc[0, "name"]`.

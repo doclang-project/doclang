@@ -9,7 +9,7 @@ description = "DocLang reference toolkit"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "DocLang Project" }]
 keywords = ["doclang", "xml", "validation", "xsd", "schematron", "documents", "llm"]
 classifiers = [
@@ -26,10 +26,10 @@ classifiers = [
 ]
 dependencies = [
     "lxml>=4.8.0",
-    "typer>=0.15.1",
 ]
 
 [project.optional-dependencies]
+cli = ["typer>=0.15.1"]
 schematron-saxon = ["saxonche>=12.9.0"]
 
 [project.urls]
@@ -40,10 +40,11 @@ Changelog = "https://github.com/doclang-project/doclang/blob/main/CHANGELOG.md"
 Issues = "https://github.com/doclang-project/doclang/issues"
 
 [project.scripts]
-doclang = "doclang.cli:app"
+doclang = "doclang._launcher:main"
 
 [dependency-groups]
 ci = [
+    "typer>=0.15.1",  # tests/test_cli.py imports the Typer testing interface
     "pre-commit~=3.7",
     "mypy~=1.6",
     "ruff>=0.14.11",
@@ -69,8 +70,8 @@ default-groups = ["dev"]
 [tool.scikit-build]
 wheel.packages = ["doclang"]
 sdist.inclusion-mode = "explicit"
-sdist.include = ["pyproject.toml", "README.md", "LICENSE", "CMakeLists.txt", "doclang/**", "include/**", "cmake/**", "tests/install/**", "src/capi/**", "tests/c/**", "src/doclang/**", "src/pybind/**", "src/python/**", "tests/cpp/**", "tests/conformance/**", "tests/data/**"]
-sdist.exclude = ["**/__pycache__/**", "**/*.pyc", "**/.#*", "**/#*#"]
+sdist.include = ["pyproject.toml", "README.md", "CHANGELOG.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "MANIFEST.in", "CMakeLists.txt", "doclang/**", "include/**", "cmake/**", "tests/install/**", "src/capi/**", "tests/c/**", "src/doclang/**", "src/pybind/**", "src/python/**", "tests/cpp/**", "tests/conformance/**", "tests/data/**"]
+sdist.exclude = ["**/__pycache__/**", "**/*.pyc", "**/.#*", "**/#*#", "**/*~", "**/.DS_Store"]
 
 [tool.ruff]
 target-version = "py310"

@@ -355,10 +355,12 @@ version = "0.12.0"
 source = { editable = "." }
 dependencies = [
     { name = "lxml" },
-    { name = "typer" },
 ]
 
 [package.optional-dependencies]
+cli = [
+    { name = "typer" },
+]
 schematron-saxon = [
     { name = "saxonche" },
 ]
@@ -372,6 +374,7 @@ ci = [
     { name = "python-docx" },
     { name = "ruff" },
     { name = "saxonche" },
+    { name = "typer" },
 ]
 dev = [
     { name = "docling-slim", extra = ["format-xlsx"] },
@@ -384,6 +387,7 @@ dev = [
     { name = "pyyaml" },
     { name = "ruff" },
     { name = "saxonche" },
+    { name = "typer" },
 ]
 docling = [
     { name = "docling" },
@@ -393,9 +397,9 @@ docling = [
 requires-dist = [
     { name = "lxml", specifier = ">=4.8.0" },
     { name = "saxonche", marker = "extra == 'schematron-saxon'", specifier = ">=12.9.0" },
-    { name = "typer", specifier = ">=0.15.1" },
+    { name = "typer", marker = "extra == 'cli'", specifier = ">=0.15.1" },
 ]
-provides-extras = ["schematron-saxon"]
+provides-extras = ["cli", "schematron-saxon"]
 
 [package.metadata.requires-dev]
 ci = [
@@ -406,6 +410,7 @@ ci = [
     { name = "python-docx", specifier = ">=1.2.0" },
     { name = "ruff", specifier = ">=0.14.11" },
     { name = "saxonche", specifier = ">=12.9.0" },
+    { name = "typer", specifier = ">=0.15.1" },
 ]
 dev = [
     { name = "docling-slim", extras = ["format-xlsx"], specifier = ">=2.144.0" },
@@ -418,6 +423,7 @@ dev = [
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "ruff", specifier = ">=0.14.11" },
     { name = "saxonche", specifier = ">=12.9.0" },
+    { name = "typer", specifier = ">=0.15.1" },
 ]
 docling = [{ name = "docling", specifier = ">=2.89.0" }]
 

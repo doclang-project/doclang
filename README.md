@@ -37,8 +37,10 @@ The commands below illustrate basic scenarios. For advanced installation and usa
 ### Installation
 
 ```bash
-pip install "doclang[schematron-saxon]"
+pip install 'doclang[cli,schematron-saxon]'
 ```
+
+Starting with the next release, install `doclang[cli]` to use the `doclang` command. The command above includes both the CLI and SaxonC for Schematron validation. For the Python library alone, run `pip install doclang`.
 
 ### Validation
 

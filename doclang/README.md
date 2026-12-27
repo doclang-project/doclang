@@ -9,7 +9,7 @@ This toolkit and associated schemas are meant to enable validation of DocLang do
 Recommended — full validation (XSD + Schematron):
 
 ```bash
-pip install "doclang[schematron-saxon]"
+pip install 'doclang[cli,schematron-saxon]'
 ```
 
 Minimal install without Schematron (packaging, XSD-only validation, or platforms where
@@ -22,6 +22,14 @@ pip install doclang
 On a minimal install, pass `xsd_only=True` for XSD-only validation, or supply a custom
 `schematron=` backend. Default `validate()` expects a Schematron backend and raises
 `SchematronBackendNotFound` when none is available.
+
+Typer is optional. To add the CLI to an existing installation, run:
+
+```bash
+pip install 'doclang[cli]'
+```
+
+For full validation from Python alone, install `doclang[schematron-saxon]`. The CLI alone supports `doclang validate --xsd-only`.
 
 ## CLI
 
