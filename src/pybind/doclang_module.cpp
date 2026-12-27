@@ -254,7 +254,7 @@ PYBIND11_MODULE(_native, module)
             return iterator;
           },
           py::return_value_policy::reference_internal)
-      .def("__next__", &DoclangDocument::Iterator::next);
+      .def("__next__", &doclang::binding::next_item);
 
   py::class_<DoclangDocument>(module, "DoclangDocument")
       .def(py::init<>())

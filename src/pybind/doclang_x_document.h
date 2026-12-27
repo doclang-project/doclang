@@ -3,7 +3,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -14,7 +13,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
-#include <doclang/annotations.h>
+#include <doclang/package_queries.h>
 #include <doclang/dclx_document.h>
 #include <doclang/io/reader.h>
 #include <doclang/io/writer.h>
@@ -439,281 +438,18 @@ namespace doclang::binding
 
   inline py::dict DocLangXDocument::validate_package() const
   {
+    const auto report = native::validate_package(*doc, annotations_stale(), sidecars_stale());
     py::list errors;
-    auto add_error
-        = [&](const std::string& code, const std::string& path, const std::string& message) {
-            py::dict issue;
-            issue["code"] = code;
-            issue["path"] = path;
-            issue["message"] = message;
-            errors.append(issue);
-          };
-    if(not valid())
+    for(const auto& error : report.errors)
       {
-        add_error("invalid_document", "document.xml", "invalid DocLang XML");
-      }
-    else
-      {
-        native::validation_options options;
-        options.allow_empty_namespace = true;
-        const auto report = doc->validate(options);
-        if(not report.ok())
-          {
-            add_error("invalid_document", "document.xml", report.first_error());
-          }
-      }
-    if(doc->has_toc())
-      {
-        std::string error;
-        if(not native::validate_toc_targets(*doc, *doc->get_toc().value(), error))
-          {
-            add_error("invalid_toc_target", native::TOC_DCLG, error);
-          }
-      }
-    if(annotations_stale())
-      {
-        add_error("stale_annotations", "annotations/", "annotation XPaths may be stale");
-      }
-    if(sidecars_stale())
-      {
-        add_error("stale_sidecars", "annotations/", "sidecars may be stale");
-      }
-    if(doc->has_archive())
-      {
-        const auto& zip = doc->artifacts();
-        std::string source_error;
-        if(not native::validate_source_parts(zip, source_error))
-          {
-            add_error("invalid_source", "source/", source_error);
-          }
-        pugi::xml_document types;
-        const auto type_text = zip.text("[Content_Types].xml");
-        if(not type_text or not types.load_string(std::string(*type_text).c_str())
-           or not types.child("Types"))
-          {
-            add_error("invalid_content_types", "[Content_Types].xml",
-                      "missing or invalid content types");
-          }
-        else
-          {
-            if(std::string_view(types.child("Types").attribute("xmlns").value())
-               != native::OPC_TYPES_NS)
-              {
-                add_error("invalid_content_types_namespace", "[Content_Types].xml",
-                          "unexpected content types namespace");
-              }
-            bool main_type = false;
-            bool rels_type = false;
-            for(auto entry : types.child("Types").children("Override"))
-              {
-                if(std::string_view(entry.attribute("PartName").value()) == "/document.xml"
-                   and std::string_view(entry.attribute("ContentType").value())
-                           == "application/vnd.doclang.document+xml")
-                  {
-                    main_type = true;
-                  }
-              }
-            for(auto entry : types.child("Types").children("Default"))
-              {
-                if(std::string_view(entry.attribute("Extension").value()) == "rels"
-                   and std::string_view(entry.attribute("ContentType").value())
-                           == "application/vnd.openxmlformats-package.relationships+xml")
-                  {
-                    rels_type = true;
-                  }
-              }
-            if(not main_type)
-              {
-                add_error("invalid_document_type", "[Content_Types].xml",
-                          "main document type missing");
-              }
-            if(not rels_type)
-              {
-                add_error("invalid_relationship_type", "[Content_Types].xml",
-                          "relationship type missing");
-              }
-          }
-        if(doc->has_source() and source_error.empty())
-          {
-            const auto mimetype = native::source_mimetype(zip);
-            for(const auto& part :
-                { std::make_pair(native::SOURCE_MIMETYPE, std::string("text/plain")),
-                  std::make_pair(native::SOURCE_DOCUMENT, mimetype) })
-              {
-                bool matches = false;
-                for(auto entry : types.child("Types").children("Override"))
-                  {
-                    if(std::string(entry.attribute("PartName").value())
-                           == "/" + std::string(part.first)
-                       and entry.attribute("ContentType").value() == part.second)
-                      {
-                        matches = true;
-                      }
-                  }
-                if(not matches)
-                  {
-                    add_error("invalid_source_type", std::string(part.first),
-                              "source part requires a matching content type override");
-                  }
-              }
-          }
-        pugi::xml_document rels;
-        const auto rel_text = zip.text("_rels/.rels");
-        if(not rel_text or not rels.load_string(std::string(*rel_text).c_str())
-           or not rels.child("Relationships"))
-          {
-            add_error("invalid_relationships", "_rels/.rels", "missing or invalid relationships");
-          }
-        else
-          {
-            if(std::string_view(rels.child("Relationships").attribute("xmlns").value())
-               != native::OPC_RELS_NS)
-              {
-                add_error("invalid_relationships_namespace", "_rels/.rels",
-                          "unexpected relationships namespace");
-              }
-            std::size_t document_relations = 0;
-            for(auto relation : rels.child("Relationships").children("Relationship"))
-              {
-                if(std::string_view(relation.attribute("Type").value()) == native::DOCLANG_REL_TYPE)
-                  {
-                    document_relations += 1;
-                    if(std::string_view(relation.attribute("Target").value()) != "document.xml")
-                      {
-                        add_error("bad_document_target", "_rels/.rels",
-                                  "document target is not document.xml");
-                      }
-                  }
-              }
-            if(document_relations != 1)
-              {
-                add_error("document_relation_count", "_rels/.rels",
-                          "exactly one main document relationship is required");
-              }
-          }
-        for(const auto& path : zip.paths())
-          {
-            if(not native::archive::valid_path(path))
-              {
-                add_error("invalid_part_path", path, "invalid package part path");
-              }
-            if(path == "[Content_Types].xml" or path == "_rels/.rels")
-              {
-                continue;
-              }
-            bool declared = false;
-            for(auto entry : types.child("Types").children("Override"))
-              {
-                if(std::string_view(entry.attribute("PartName").value()) == "/" + path
-                   and not std::string_view(entry.attribute("ContentType").value()).empty())
-                  {
-                    declared = true;
-                  }
-              }
-            const auto dot = path.find_last_of('.');
-            if(dot != std::string::npos)
-              {
-                for(auto entry : types.child("Types").children("Default"))
-                  {
-                    if(std::string_view(entry.attribute("Extension").value())
-                           == path.substr(dot + 1)
-                       and not std::string_view(entry.attribute("ContentType").value()).empty())
-                      {
-                        declared = true;
-                      }
-                  }
-              }
-            if(not declared)
-              {
-                add_error("undeclared_part", path, "part has no content type override");
-              }
-          }
-        if(valid())
-          {
-            std::size_t page_count = 1;
-            std::size_t track_count = 0;
-            std::function<void(pugi::xml_node)> count_structure = [&](pugi::xml_node node) {
-              if(std::string_view(node.name()) == "page_break")
-                {
-                  page_count += 1;
-                }
-              if(std::string_view(node.name()) == "track")
-                {
-                  track_count += 1;
-                }
-              for(auto child : node.children())
-                {
-                  if(child.type() == pugi::node_element)
-                    {
-                      count_structure(child);
-                    }
-                }
-            };
-            count_structure(doc->root());
-            for(const auto& path : zip.paths())
-              {
-                std::size_t maximum = 0;
-                std::string category;
-                if(path.rfind("pages/", 0) == 0)
-                  {
-                    maximum = page_count;
-                    category = "page";
-                  }
-                else if(path.rfind("audio/", 0) == 0 or path.rfind("video/", 0) == 0)
-                  {
-                    maximum = track_count;
-                    category = "track";
-                  }
-                else
-                  {
-                    continue;
-                  }
-                const auto slash = path.find('/');
-                const auto dot = path.find('.', slash + 1);
-                bool valid_number = dot != std::string::npos and dot > slash + 1
-                                    and path.find('/', slash + 1) == std::string::npos;
-                std::size_t number = 0;
-                if(valid_number)
-                  {
-                    for(std::size_t i = slash + 1; i < dot; ++i)
-                      {
-                        if(path[i] < '0' or path[i] > '9' or number > maximum)
-                          {
-                            valid_number = false;
-                            break;
-                          }
-                        number = number * 10 + static_cast<std::size_t>(path[i] - '0');
-                      }
-                  }
-                if(not valid_number or number == 0 or number > maximum)
-                  {
-                    add_error("invalid_media_index", path,
-                              category + " index exceeds document structure");
-                  }
-              }
-            std::function<void(pugi::xml_node)> check_sources = [&](pugi::xml_node node) {
-              if(std::string_view(node.name()) == "src")
-                {
-                  const std::string uri = node.attribute("uri").value();
-                  if(uri.find(':') == std::string::npos and uri.rfind("//", 0) != 0
-                     and not zip.has(uri))
-                    {
-                      add_error("missing_source_part", uri, "relative src URI has no package part");
-                    }
-                }
-              for(auto child : node.children())
-                {
-                  if(child.type() == pugi::node_element)
-                    {
-                      check_sources(child);
-                    }
-                }
-            };
-            check_sources(doc->root());
-          }
+        py::dict issue;
+        issue["code"] = error.code;
+        issue["path"] = error.path;
+        issue["message"] = error.message;
+        errors.append(issue);
       }
     py::dict result;
-    result["ok"] = py::len(errors) == 0;
+    result["ok"] = report.ok();
     result["errors"] = errors;
     return result;
   }
@@ -804,19 +540,20 @@ namespace doclang::binding
 
   inline py::dict DocLangXDocument::overview() const
   {
+    const auto summary = native::overview(*doc);
     py::dict result;
-    result["valid"] = valid();
-    result["source_path"] = source_path();
-    result["has_archive"] = has_archive();
-    result["has_annotations"] = has_annotations();
-    result["properties"] = doc->get_properties().size();
-    result["instances"] = doc->get_instances().size();
-    result["entities"] = doc->get_entities().size();
-    result["relations"] = doc->get_relations().size();
-    result["has_references"] = doc->has_references();
-    result["has_summary"] = doc->has_summary();
-    result["has_toc"] = doc->has_toc();
-    result["has_concepts"] = doc->has_concepts();
+    result["valid"] = summary.valid;
+    result["source_path"] = summary.source_path;
+    result["has_archive"] = summary.has_archive;
+    result["has_annotations"] = summary.has_annotations;
+    result["properties"] = summary.properties;
+    result["instances"] = summary.instances;
+    result["entities"] = summary.entities;
+    result["relations"] = summary.relations;
+    result["has_references"] = summary.has_references;
+    result["has_summary"] = summary.has_summary;
+    result["has_toc"] = summary.has_toc;
+    result["has_concepts"] = summary.has_concepts;
     return result;
   }
 
@@ -844,18 +581,7 @@ namespace doclang::binding
                                                      const std::string& label,
                                                      const std::string& xpath, float min_conf) const
   {
-    std::vector<native::base_property> matches;
-    for(const auto& record : doc->get_properties())
-      {
-        if((not type.empty() and record.get_type() != type)
-           or (not label.empty() and record.get_label() != label)
-           or (not xpath.empty() and record.get_xpath() != xpath) or record.get_conf() < min_conf)
-          {
-            continue;
-          }
-        matches.push_back(record);
-      }
-    return detail::rows_from_records(matches);
+    return detail::rows_from_records(native::query_properties(*doc, type, label, xpath, min_conf));
   }
 
   inline py::list DocLangXDocument::query_entities(const std::string& type,
@@ -864,21 +590,8 @@ namespace doclang::binding
                                                    const std::string& name_contains,
                                                    std::size_t min_count) const
   {
-    std::vector<native::base_entity> matches;
-    for(const auto& record : doc->get_entities())
-      {
-        if((not type.empty() and record.get_type() != type)
-           or (not subtype.empty() and record.get_subtype() != subtype)
-           or (not name.empty() and record.get_name() != name)
-           or (not name_contains.empty()
-               and record.get_name().find(name_contains) == std::string::npos)
-           or record.get_count() < min_count)
-          {
-            continue;
-          }
-        matches.push_back(record);
-      }
-    return detail::rows_from_records(matches);
+    return detail::rows_from_records(
+        native::query_entities(*doc, type, subtype, name, name_contains, min_count));
   }
 
   inline py::list DocLangXDocument::query_instances(const std::string& type,
@@ -888,22 +601,8 @@ namespace doclang::binding
                                                     const std::string& xpath, float min_conf,
                                                     std::uint64_t entity_hash) const
   {
-    std::vector<native::base_instance> matches;
-    for(const auto& record : doc->get_instances())
-      {
-        if((not type.empty() and record.get_type() != type)
-           or (not subtype.empty() and record.get_subtype() != subtype)
-           or (not name.empty() and record.get_name() != name)
-           or (not name_contains.empty()
-               and record.get_name().find(name_contains) == std::string::npos)
-           or (not xpath.empty() and record.get_xpath() != xpath) or record.get_conf() < min_conf
-           or (entity_hash != 0 and record.get_ehash() != entity_hash))
-          {
-            continue;
-          }
-        matches.push_back(record);
-      }
-    return detail::rows_from_records(matches);
+    return detail::rows_from_records(native::query_instances(
+        *doc, type, subtype, name, name_contains, xpath, min_conf, entity_hash));
   }
 
   inline py::list DocLangXDocument::query_relations(const std::string& name,
@@ -911,20 +610,8 @@ namespace doclang::binding
                                                     float min_conf, std::uint64_t hash_i,
                                                     std::uint64_t hash_j) const
   {
-    std::vector<native::base_relation> matches;
-    for(const auto& record : doc->get_relations())
-      {
-        if((not name.empty() and record.get_name() != name)
-           or (not name_contains.empty()
-               and record.get_name().find(name_contains) == std::string::npos)
-           or record.get_conf() < min_conf or (hash_i != 0 and record.get_hash_i() != hash_i)
-           or (hash_j != 0 and record.get_hash_j() != hash_j))
-          {
-            continue;
-          }
-        matches.push_back(record);
-      }
-    return detail::rows_from_records(matches);
+    return detail::rows_from_records(
+        native::query_relations(*doc, name, name_contains, min_conf, hash_i, hash_j));
   }
 
   inline std::optional<std::pair<std::size_t, std::size_t>>

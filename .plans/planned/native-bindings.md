@@ -4,6 +4,15 @@
 
 **Goal** Ship one native implementation that applications can use from C, C++, Python and Rust. Preserve the existing Python surface and document semantics. Keep the DocLang file format, schema evolution and Python-only functionality outside this migration. Treat the names and signatures below as design proposals until the contract review in step 1.
 
+## Implementation status
+
+| Step | State | Evidence |
+| --- | --- | --- |
+| 1. Baseline | Completed and pushed in `b720b5b` | All eight annotation readers and queries return lists of typed dictionaries. The 292-entry ledger and 14 shared cases capture the migration baseline. All seven C++ tests passed. Pytest recorded 946 passes, 17 skips and 12 [known failures](../../docs/api/native.md#failures-to-track-before-switching). |
+| 2. Language-independent operations | Implemented and verified against step 1 | The Python-disabled build passed all nine C++ tests. The rebuilt wheel reproduced the same 12 pytest failures with 946 passes and 17 skips. No new failure IDs. |
+
+Typer remains a base dependency until step 8. The SaxonC extra already exists.
+
 ## 1. Reference implementation and current gaps
 
 | Concern | docling-pdf evidence | DocLang today and proposed change |
@@ -92,9 +101,15 @@ Baseline evidence and outstanding failures are in [the native contract](../../do
 
 ### 2. Extract language-independent operations
 
-- [ ] Move iterator state, XPath/page selection, list expansion and bounded record construction into private C++ types under `src/doclang/`. Keep generation tracking and shared ownership. Return typed values with explicit missing fields. Convert to Python containers only in the existing adapter.
-- [ ] Extract package record selection and report construction where still coupled to Python. Reuse existing readers, writers, archive limits, validation and record headers. Map native fields directly to Python strings, floats and integers. Follow `.agents/skills/cpp-layout/SKILL.md` for headers under `src/`.
-- [ ] **Exit** Existing Python and core tests pass using the extracted code. Add focused native tests for previously Python-only behavior. The engine compiles without Python headers.
+- [x] Move iterator state, XPath/page selection, list expansion and bounded record construction into private C++ types under `src/doclang/`. Keep generation tracking and shared ownership. Return typed values with explicit missing fields. Convert to Python containers only in the existing adapter.
+- [x] Extract package record selection and report construction where still coupled to Python. Reuse existing readers, writers, archive limits, validation and record headers. Map native fields directly to Python strings, floats and integers. Follow `.agents/skills/cpp-layout/SKILL.md` for headers under `src/`.
+- [x] **Exit** All native tests pass and the Python suite matches the step 1 failure IDs. Add focused native tests for previously Python-only behavior. The engine compiles without Python headers.
+
+[Traversal](../../src/doclang/traversal.h) owns the document cursor and returns owned item and node records. Parent release, generation checks during list expansion, page scoping, XPath resolution, rounded and precise boxes, and traversal limits are covered by [test_traversal](../../tests/cpp/test_traversal.cpp).
+
+[Package queries](../../src/doclang/package_queries.h) returns typed diagnostics, overview counts and filtered annotation records. The adapter supplies the current stale flags and converts results to Python containers. [test_package_queries](../../tests/cpp/test_package_queries.cpp) checks diagnostic ordering, thresholds, 64-bit identifiers and empty results.
+
+Run `ctest --test-dir build/native-tests -R 'test_traversal|test_package_queries' --output-on-failure` for the two focused targets. Run the full suite before each sign-off. Compare exact pytest failure IDs with the [baseline](../../docs/api/native.md) and investigate any change before pushing. The schema and vocabulary failures remain open.
 
 ### 3. Establish the shared library with a working document example
 

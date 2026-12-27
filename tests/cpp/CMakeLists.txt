@@ -7,7 +7,7 @@ function(doclang_add_native_test name label)
 endfunction()
 
 if(DOCLANG_BUILD_CPP_TESTS)
-  foreach(name IN ITEMS test_document test_node test_elements test_records test_archive test_x_document)
+  foreach(name IN ITEMS test_document test_node test_elements test_records test_archive test_x_document test_traversal test_package_queries)
     doclang_add_native_test(${name} core)
   endforeach()
 endif()
