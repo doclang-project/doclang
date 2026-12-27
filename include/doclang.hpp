@@ -3,7 +3,12 @@
 
 #include <doclang.h>
 
+#include <algorithm>
+#include <array>
+#include <compare>
+#include <cstdint>
 #include <memory>
+#include <vector>
 #include <new>
 #include <optional>
 #include <stdexcept>
@@ -46,6 +51,19 @@ namespace doclang
     using Error::Error;
   };
 
+  class OutOfRange : public Error
+  {
+  public:
+
+    using Error::Error;
+  };
+  class StaleCursor : public Error
+  {
+  public:
+
+    using Error::Error;
+  };
+
   inline Error::Error(dclg_status status, const char* message)
       : std::runtime_error(message), code(status)
   {
@@ -70,6 +88,10 @@ namespace doclang
           throw VersionMismatch(status, dclg_last_error());
         case DCLG_INVALID_XML:
           throw InvalidXml(status, dclg_last_error());
+        case DCLG_OUT_OF_RANGE:
+          throw OutOfRange(status, dclg_last_error());
+        case DCLG_STALE_CURSOR:
+          throw StaleCursor(status, dclg_last_error());
         case DCLG_OUT_OF_MEMORY:
           throw std::bad_alloc();
         default:
@@ -78,6 +100,266 @@ namespace doclang
     }
   }
 
+  namespace detail
+  {
+    inline dclg_span span(std::string_view s)
+    {
+      return { s.data(), s.size() };
+    }
+    inline std::string copy(dclg_span s)
+    {
+      return std::string(s.data ? s.data : "", s.size);
+    }
+    inline std::string string_result(dclg_buffer* raw)
+    {
+      const std::unique_ptr<dclg_buffer, decltype(&dclg_buffer_release)> snapshot(
+          raw, dclg_buffer_release);
+      return std::string(dclg_buffer_data(snapshot.get()), dclg_buffer_size(snapshot.get()));
+    }
+    template <class T, auto Release> struct Releaser
+    {
+      void operator()(T* ptr) const noexcept
+      {
+        Release(ptr);
+      }
+    };
+    template <class T, auto Release> using Owner = std::unique_ptr<T, Releaser<T, Release>>;
+  }
+  enum class ElementTag : std::uint32_t
+  {
+    audio = DCLG_ELEMENT_AUDIO,
+    bdiv = DCLG_ELEMENT_BDIV,
+    bold = DCLG_ELEMENT_BOLD,
+    caption = DCLG_ELEMENT_CAPTION,
+    chapter = DCLG_ELEMENT_CHAPTER,
+    checkbox = DCLG_ELEMENT_CHECKBOX,
+    ched = DCLG_ELEMENT_CHED,
+    code = DCLG_ELEMENT_CODE,
+    content = DCLG_ELEMENT_CONTENT,
+    corn = DCLG_ELEMENT_CORN,
+    cover = DCLG_ELEMENT_COVER,
+    custom = DCLG_ELEMENT_CUSTOM,
+    default_resolution = DCLG_ELEMENT_DEFAULT_RESOLUTION,
+    description = DCLG_ELEMENT_DESCRIPTION,
+    doclang = DCLG_ELEMENT_DOCLANG,
+    ecel = DCLG_ELEMENT_ECEL,
+    fcel = DCLG_ELEMENT_FCEL,
+    field_heading = DCLG_ELEMENT_FIELD_HEADING,
+    field_item = DCLG_ELEMENT_FIELD_ITEM,
+    field_region = DCLG_ELEMENT_FIELD_REGION,
+    footnote = DCLG_ELEMENT_FOOTNOTE,
+    formula = DCLG_ELEMENT_FORMULA,
+    frame = DCLG_ELEMENT_FRAME,
+    group = DCLG_ELEMENT_GROUP,
+    handwriting = DCLG_ELEMENT_HANDWRITING,
+    head = DCLG_ELEMENT_HEAD,
+    heading = DCLG_ELEMENT_HEADING,
+    hint = DCLG_ELEMENT_HINT,
+    href = DCLG_ELEMENT_HREF,
+    hours = DCLG_ELEMENT_HOURS,
+    index = DCLG_ELEMENT_INDEX,
+    italic = DCLG_ELEMENT_ITALIC,
+    key = DCLG_ELEMENT_KEY,
+    label = DCLG_ELEMENT_LABEL,
+    layer = DCLG_ELEMENT_LAYER,
+    lcel = DCLG_ELEMENT_LCEL,
+    ldiv = DCLG_ELEMENT_LDIV,
+    list = DCLG_ELEMENT_LIST,
+    location = DCLG_ELEMENT_LOCATION,
+    marker = DCLG_ELEMENT_MARKER,
+    meta = DCLG_ELEMENT_META,
+    minutes = DCLG_ELEMENT_MINUTES,
+    msecs = DCLG_ELEMENT_MSECS,
+    nl = DCLG_ELEMENT_NL,
+    page_break = DCLG_ELEMENT_PAGE_BREAK,
+    page_footer = DCLG_ELEMENT_PAGE_FOOTER,
+    page_header = DCLG_ELEMENT_PAGE_HEADER,
+    picture = DCLG_ELEMENT_PICTURE,
+    rhed = DCLG_ELEMENT_RHED,
+    rtl = DCLG_ELEMENT_RTL,
+    seconds = DCLG_ELEMENT_SECONDS,
+    src = DCLG_ELEMENT_SRC,
+    srow = DCLG_ELEMENT_SROW,
+    strikethrough = DCLG_ELEMENT_STRIKETHROUGH,
+    subscript = DCLG_ELEMENT_SUBSCRIPT,
+    summary = DCLG_ELEMENT_SUMMARY,
+    superscript = DCLG_ELEMENT_SUPERSCRIPT,
+    table = DCLG_ELEMENT_TABLE,
+    tabular = DCLG_ELEMENT_TABULAR,
+    text = DCLG_ELEMENT_TEXT,
+    thread = DCLG_ELEMENT_THREAD,
+    track = DCLG_ELEMENT_TRACK,
+    ucel = DCLG_ELEMENT_UCEL,
+    underline = DCLG_ELEMENT_UNDERLINE,
+    value = DCLG_ELEMENT_VALUE,
+    voice = DCLG_ELEMENT_VOICE,
+    xcel = DCLG_ELEMENT_XCEL,
+    xref = DCLG_ELEMENT_XREF,
+  };
+  inline std::optional<ElementTag> element_tag_from_string(std::string_view input)
+  {
+    uint32_t code = 0;
+    detail::check(dclg_vocabulary_lookup(DCLG_ELEMENT, detail::span(input), &code));
+    if(!code)
+      {
+        return std::nullopt;
+      }
+    return static_cast<ElementTag>(code);
+  }
+  inline std::string_view xml_name(ElementTag value)
+  {
+    const char* raw = nullptr;
+    detail::check(dclg_vocabulary_name(DCLG_ELEMENT, static_cast<uint32_t>(value), &raw));
+    return raw;
+  }
+  enum class AttributeName : std::uint32_t
+  {
+    class_ = DCLG_ATTRIBUTE_CLASS,
+    height = DCLG_ATTRIBUTE_HEIGHT,
+    level = DCLG_ATTRIBUTE_LEVEL,
+    resolution = DCLG_ATTRIBUTE_RESOLUTION,
+    thread_id = DCLG_ATTRIBUTE_THREAD_ID,
+    uri = DCLG_ATTRIBUTE_URI,
+    value = DCLG_ATTRIBUTE_VALUE,
+    version = DCLG_ATTRIBUTE_VERSION,
+    width = DCLG_ATTRIBUTE_WIDTH,
+    xmlns = DCLG_ATTRIBUTE_XMLNS,
+  };
+  inline std::optional<AttributeName> attribute_name_from_string(std::string_view input)
+  {
+    uint32_t code = 0;
+    detail::check(dclg_vocabulary_lookup(DCLG_ATTRIBUTE, detail::span(input), &code));
+    if(!code)
+      {
+        return std::nullopt;
+      }
+    return static_cast<AttributeName>(code);
+  }
+  inline std::string_view xml_name(AttributeName value)
+  {
+    const char* raw = nullptr;
+    detail::check(dclg_vocabulary_name(DCLG_ATTRIBUTE, static_cast<uint32_t>(value), &raw));
+    return raw;
+  }
+  enum class OtslToken : std::uint32_t
+  {
+    fc = DCLG_OTSL_FC,
+    ec = DCLG_OTSL_EC,
+    ch = DCLG_OTSL_CH,
+    rh = DCLG_OTSL_RH,
+    co = DCLG_OTSL_CO,
+    sr = DCLG_OTSL_SR,
+    lc = DCLG_OTSL_LC,
+    uc = DCLG_OTSL_UC,
+    xc = DCLG_OTSL_XC,
+    nl = DCLG_OTSL_NL,
+  };
+  inline std::optional<OtslToken> otsl_token_from_string(std::string_view input)
+  {
+    uint32_t code = 0;
+    detail::check(dclg_vocabulary_lookup(DCLG_OTSL, detail::span(input), &code));
+    if(!code)
+      {
+        return std::nullopt;
+      }
+    return static_cast<OtslToken>(code);
+  }
+  inline std::string_view xml_name(OtslToken value)
+  {
+    const char* raw = nullptr;
+    detail::check(dclg_vocabulary_name(DCLG_OTSL, static_cast<uint32_t>(value), &raw));
+    return raw;
+  }
+
+  struct Version
+  {
+    std::uint32_t major, minor;
+    static Version parse(std::string_view text);
+    std::string to_string() const;
+    auto operator<=>(const Version&) const = default;
+  };
+  inline Version Version::parse(std::string_view text)
+  {
+    dclg_version v{};
+    detail::check(dclg_version_parse(detail::span(text), &v));
+    return { v.major, v.minor };
+  }
+  inline std::string Version::to_string() const
+  {
+    dclg_buffer* raw = nullptr;
+    detail::check(dclg_version_format({ major, minor }, &raw));
+    return detail::string_result(raw);
+  }
+
+  using BoundingBox = std::array<float, 4>;
+  struct Item
+  {
+    std::string name, xml, text;
+    std::optional<std::string> xpath;
+    std::optional<int> page;
+    std::optional<std::array<int, 4>> bbox;
+  };
+  struct NodeRecord
+  {
+    std::string xpath, parent_xpath, name, text;
+    bool truncated;
+    int page;
+    std::optional<BoundingBox> bbox;
+  };
+  class Cursor
+  {
+  public:
+
+    explicit Cursor(dclg_cursor* owned);
+    std::optional<Item> next();
+
+  private:
+
+    detail::Owner<dclg_cursor, dclg_cursor_release> handle;
+  };
+  inline Cursor::Cursor(dclg_cursor* owned) : handle(owned)
+  {
+    if(!owned)
+      {
+        throw InvalidArgument(DCLG_INVALID_ARGUMENT, "cannot adopt a null cursor");
+      }
+  }
+  inline std::optional<Item> Cursor::next()
+  {
+    dclg_item* raw = nullptr;
+    detail::check(dclg_cursor_next(handle.get(), &raw));
+    if(!raw)
+      {
+        return std::nullopt;
+      }
+    detail::Owner<dclg_item, dclg_item_release> owner(raw);
+    dclg_item_view v{};
+    detail::check(dclg_item_get(raw, &v));
+    Item item;
+    item.name = detail::copy(v.name);
+    item.xml = detail::copy(v.xml);
+    item.text = detail::copy(v.text);
+    if(v.has_xpath)
+      {
+        item.xpath = detail::copy(v.xpath);
+      }
+    if(v.has_page)
+      {
+        item.page = v.page;
+      }
+    if(v.has_bbox)
+      {
+        item.bbox = std::to_array(v.bbox);
+      }
+    return item;
+  }
+  namespace detail
+  {
+    inline BoundingBox box(dclg_box b)
+    {
+      return { b.x0, b.y0, b.x1, b.y1 };
+    }
+  }
   // Copies retain the same mutable document. Serialize calls across all aliases.
   class Document
   {
@@ -98,6 +380,20 @@ namespace doclang
     /* XML */
     void read_xml(std::string_view xml);
     std::string xml() const;
+    static Document empty();
+    bool valid() const;
+    std::optional<Version> version() const;
+    std::string last_error() const;
+    std::string at(std::string_view xpath, std::string_view mode = "auto") const;
+    std::optional<BoundingBox> bounding_box(std::string_view xpath) const;
+    std::optional<std::size_t> page_number(std::string_view xpath) const;
+    /* traversal */
+    Cursor children() const;
+    Cursor iterate_items(std::optional<std::string_view> xpath = std::nullopt) const;
+    Cursor iterate_items_on_page(int page) const;
+    std::vector<NodeRecord> iter_nodes(std::optional<std::string_view> xpath = std::nullopt,
+                                       std::size_t limit = 1000,
+                                       std::size_t max_text_chars = 65536) const;
 
   private:
 
@@ -179,10 +475,108 @@ namespace doclang
   {
     dclg_buffer* raw = nullptr;
     detail::check(dclg_document_xml(handle, &raw));
-    const std::unique_ptr<dclg_buffer, decltype(&dclg_buffer_release)> snapshot(
-        raw, dclg_buffer_release);
-    return std::string(dclg_buffer_data(snapshot.get()), dclg_buffer_size(snapshot.get()));
+    return detail::string_result(raw);
   }
+
+  inline Document Document::empty()
+  {
+    dclg_document* raw = nullptr;
+    detail::check(dclg_document_empty(&raw));
+    return adopt(raw);
+  }
+  inline bool Document::valid() const
+  {
+    uint8_t value = 0;
+    detail::check(dclg_document_valid(handle, &value));
+    return value != 0;
+  }
+  inline std::optional<Version> Document::version() const
+  {
+    dclg_version v{};
+    uint8_t present = 0;
+    detail::check(dclg_document_version(handle, &v, &present));
+    if(!present)
+      {
+        return std::nullopt;
+      }
+    return Version{ v.major, v.minor };
+  }
+  inline std::string Document::last_error() const
+  {
+    dclg_buffer* raw = nullptr;
+    detail::check(dclg_document_last_error(handle, &raw));
+    return detail::string_result(raw);
+  }
+  inline std::string Document::at(std::string_view xpath, std::string_view mode) const
+  {
+    dclg_buffer* raw = nullptr;
+    detail::check(dclg_document_at(handle, detail::span(xpath), detail::span(mode), &raw));
+    return detail::string_result(raw);
+  }
+  inline std::optional<BoundingBox> Document::bounding_box(std::string_view xpath) const
+  {
+    dclg_box b{};
+    uint8_t present = 0;
+    detail::check(dclg_document_bounding_box(handle, detail::span(xpath), &b, &present));
+    if(!present)
+      {
+        return std::nullopt;
+      }
+    return detail::box(b);
+  }
+  inline std::optional<std::size_t> Document::page_number(std::string_view xpath) const
+  {
+    std::size_t number = 0;
+    uint8_t present = 0;
+    detail::check(dclg_document_page_number(handle, detail::span(xpath), &number, &present));
+    if(!present)
+      {
+        return std::nullopt;
+      }
+    return number;
+  }
+  inline Cursor Document::children() const
+  {
+    dclg_cursor* raw = nullptr;
+    detail::check(dclg_document_children(handle, &raw));
+    return Cursor(raw);
+  }
+  inline Cursor Document::iterate_items(std::optional<std::string_view> xpath) const
+  {
+    dclg_cursor* raw = nullptr;
+    const auto path = detail::span(xpath.value_or(""));
+    detail::check(dclg_document_items(handle, xpath ? &path : nullptr, &raw));
+    return Cursor(raw);
+  }
+  inline Cursor Document::iterate_items_on_page(int page) const
+  {
+    dclg_cursor* raw = nullptr;
+    detail::check(dclg_document_items_on_page(handle, page, &raw));
+    return Cursor(raw);
+  }
+  inline std::vector<NodeRecord> Document::iter_nodes(std::optional<std::string_view> xpath,
+                                                      std::size_t limit,
+                                                      std::size_t max_text_chars) const
+  {
+    dclg_nodes* raw = nullptr;
+    const auto path = detail::span(xpath.value_or(""));
+    detail::check(
+        dclg_document_nodes(handle, xpath ? &path : nullptr, limit, max_text_chars, &raw));
+    detail::Owner<dclg_nodes, dclg_nodes_release> owner(raw);
+    const auto count = dclg_nodes_size(raw);
+    std::vector<NodeRecord> rows;
+    rows.reserve(count);
+    for(size_t i = 0; i < count; ++i)
+      {
+        dclg_node_view v{};
+        detail::check(dclg_nodes_get(raw, i, &v));
+        rows.push_back({ detail::copy(v.xpath), detail::copy(v.parent_xpath), detail::copy(v.name),
+                         detail::copy(v.text), v.truncated != 0, v.page,
+                         v.has_bbox ? std::optional(detail::box(v.bbox)) : std::nullopt });
+      }
+    return rows;
+  }
+
 }
 
 #endif

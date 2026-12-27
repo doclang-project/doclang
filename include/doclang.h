@@ -30,6 +30,8 @@ extern "C"
 #define DCLG_INVALID_XML 3
 #define DCLG_OUT_OF_MEMORY 4
 #define DCLG_INTERNAL_ERROR 5
+#define DCLG_OUT_OF_RANGE 6
+#define DCLG_STALE_CURSOR 7
 
   typedef struct dclg_document dclg_document;
   typedef struct dclg_buffer dclg_buffer;
@@ -56,6 +58,168 @@ extern "C"
   DCLG_API const char* dclg_buffer_data(const dclg_buffer* buffer);
   DCLG_API size_t dclg_buffer_size(const dclg_buffer* buffer);
   DCLG_API void dclg_buffer_release(dclg_buffer* buffer);
+
+  /* Lengths are byte counts. Borrow inputs through the call and views through their owner. */
+  typedef struct dclg_span
+  {
+    const char* data;
+    size_t size;
+  } dclg_span;
+  typedef struct dclg_version
+  {
+    uint32_t major, minor;
+  } dclg_version;
+  DCLG_API dclg_status dclg_version_parse(dclg_span text, dclg_version* out);
+  DCLG_API dclg_status dclg_version_format(dclg_version value, dclg_buffer** out);
+
+/* Vocabulary IDs are scoped by family. Zero means unknown on lookup. */
+#define DCLG_ELEMENT 1
+#define DCLG_ATTRIBUTE 2
+#define DCLG_OTSL 3
+  DCLG_API dclg_status dclg_vocabulary_lookup(uint32_t family, dclg_span spelling, uint32_t* out);
+  DCLG_API dclg_status dclg_vocabulary_name(uint32_t family, uint32_t id, const char** out);
+
+  typedef uint32_t dclg_element_tag;
+#define DCLG_ELEMENT_AUDIO 1
+#define DCLG_ELEMENT_BDIV 2
+#define DCLG_ELEMENT_BOLD 3
+#define DCLG_ELEMENT_CAPTION 4
+#define DCLG_ELEMENT_CHAPTER 5
+#define DCLG_ELEMENT_CHECKBOX 6
+#define DCLG_ELEMENT_CHED 7
+#define DCLG_ELEMENT_CODE 8
+#define DCLG_ELEMENT_CONTENT 9
+#define DCLG_ELEMENT_CORN 10
+#define DCLG_ELEMENT_COVER 11
+#define DCLG_ELEMENT_CUSTOM 12
+#define DCLG_ELEMENT_DEFAULT_RESOLUTION 13
+#define DCLG_ELEMENT_DESCRIPTION 14
+#define DCLG_ELEMENT_DOCLANG 15
+#define DCLG_ELEMENT_ECEL 16
+#define DCLG_ELEMENT_FCEL 17
+#define DCLG_ELEMENT_FIELD_HEADING 18
+#define DCLG_ELEMENT_FIELD_ITEM 19
+#define DCLG_ELEMENT_FIELD_REGION 20
+#define DCLG_ELEMENT_FOOTNOTE 21
+#define DCLG_ELEMENT_FORMULA 22
+#define DCLG_ELEMENT_FRAME 23
+#define DCLG_ELEMENT_GROUP 24
+#define DCLG_ELEMENT_HANDWRITING 25
+#define DCLG_ELEMENT_HEAD 26
+#define DCLG_ELEMENT_HEADING 27
+#define DCLG_ELEMENT_HINT 28
+#define DCLG_ELEMENT_HREF 29
+#define DCLG_ELEMENT_HOURS 30
+#define DCLG_ELEMENT_INDEX 31
+#define DCLG_ELEMENT_ITALIC 32
+#define DCLG_ELEMENT_KEY 33
+#define DCLG_ELEMENT_LABEL 34
+#define DCLG_ELEMENT_LAYER 35
+#define DCLG_ELEMENT_LCEL 36
+#define DCLG_ELEMENT_LDIV 37
+#define DCLG_ELEMENT_LIST 38
+#define DCLG_ELEMENT_LOCATION 39
+#define DCLG_ELEMENT_MARKER 40
+#define DCLG_ELEMENT_META 41
+#define DCLG_ELEMENT_MINUTES 42
+#define DCLG_ELEMENT_MSECS 43
+#define DCLG_ELEMENT_NL 44
+#define DCLG_ELEMENT_PAGE_BREAK 45
+#define DCLG_ELEMENT_PAGE_FOOTER 46
+#define DCLG_ELEMENT_PAGE_HEADER 47
+#define DCLG_ELEMENT_PICTURE 48
+#define DCLG_ELEMENT_RHED 49
+#define DCLG_ELEMENT_RTL 50
+#define DCLG_ELEMENT_SECONDS 51
+#define DCLG_ELEMENT_SRC 52
+#define DCLG_ELEMENT_SROW 53
+#define DCLG_ELEMENT_STRIKETHROUGH 54
+#define DCLG_ELEMENT_SUBSCRIPT 55
+#define DCLG_ELEMENT_SUMMARY 56
+#define DCLG_ELEMENT_SUPERSCRIPT 57
+#define DCLG_ELEMENT_TABLE 58
+#define DCLG_ELEMENT_TABULAR 59
+#define DCLG_ELEMENT_TEXT 60
+#define DCLG_ELEMENT_THREAD 61
+#define DCLG_ELEMENT_TRACK 62
+#define DCLG_ELEMENT_UCEL 63
+#define DCLG_ELEMENT_UNDERLINE 64
+#define DCLG_ELEMENT_VALUE 65
+#define DCLG_ELEMENT_VOICE 66
+#define DCLG_ELEMENT_XCEL 67
+#define DCLG_ELEMENT_XREF 68
+  typedef uint32_t dclg_attribute_name;
+#define DCLG_ATTRIBUTE_CLASS 1
+#define DCLG_ATTRIBUTE_HEIGHT 2
+#define DCLG_ATTRIBUTE_LEVEL 3
+#define DCLG_ATTRIBUTE_RESOLUTION 4
+#define DCLG_ATTRIBUTE_THREAD_ID 5
+#define DCLG_ATTRIBUTE_URI 6
+#define DCLG_ATTRIBUTE_VALUE 7
+#define DCLG_ATTRIBUTE_VERSION 8
+#define DCLG_ATTRIBUTE_WIDTH 9
+#define DCLG_ATTRIBUTE_XMLNS 10
+  typedef uint32_t dclg_otsl_token;
+#define DCLG_OTSL_FC 1
+#define DCLG_OTSL_EC 2
+#define DCLG_OTSL_CH 3
+#define DCLG_OTSL_RH 4
+#define DCLG_OTSL_CO 5
+#define DCLG_OTSL_SR 6
+#define DCLG_OTSL_LC 7
+#define DCLG_OTSL_UC 8
+#define DCLG_OTSL_XC 9
+#define DCLG_OTSL_NL 10
+
+  DCLG_API dclg_status dclg_document_empty(dclg_document** out);
+  DCLG_API dclg_status dclg_document_valid(const dclg_document* doc, uint8_t* out);
+  DCLG_API dclg_status dclg_document_version(const dclg_document* doc, dclg_version* out,
+                                             uint8_t* present);
+  DCLG_API dclg_status dclg_document_last_error(const dclg_document* doc, dclg_buffer** out);
+  DCLG_API dclg_status dclg_document_at(dclg_document* doc, dclg_span xpath, dclg_span mode,
+                                        dclg_buffer** out);
+  typedef struct dclg_box
+  {
+    float x0, y0, x1, y1;
+  } dclg_box;
+  DCLG_API dclg_status dclg_document_bounding_box(dclg_document* doc, dclg_span xpath,
+                                                  dclg_box* out, uint8_t* present);
+  DCLG_API dclg_status dclg_document_page_number(dclg_document* doc, dclg_span xpath, size_t* out,
+                                                 uint8_t* present);
+
+  typedef struct dclg_cursor dclg_cursor;
+  typedef struct dclg_item dclg_item;
+  typedef struct dclg_nodes dclg_nodes;
+  typedef struct dclg_item_view
+  {
+    dclg_span name, xml, text, xpath;
+    int32_t page;
+    int32_t bbox[4];
+    uint8_t has_xpath, has_page, has_bbox;
+  } dclg_item_view;
+  typedef struct dclg_node_view
+  {
+    dclg_span xpath, parent_xpath, name, text;
+    int32_t page;
+    dclg_box bbox;
+    uint8_t truncated, has_bbox;
+  } dclg_node_view;
+  /* A null XPath starts at the root. A null item on success means exhaustion. */
+  DCLG_API dclg_status dclg_document_children(const dclg_document* doc, dclg_cursor** out);
+  DCLG_API dclg_status dclg_document_items(const dclg_document* doc, const dclg_span* xpath,
+                                           dclg_cursor** out);
+  DCLG_API dclg_status dclg_document_items_on_page(const dclg_document* doc, int32_t page,
+                                                   dclg_cursor** out);
+  DCLG_API dclg_status dclg_cursor_next(dclg_cursor* cursor, dclg_item** out);
+  DCLG_API void dclg_cursor_release(dclg_cursor* cursor);
+  DCLG_API dclg_status dclg_item_get(const dclg_item* item, dclg_item_view* out);
+  DCLG_API void dclg_item_release(dclg_item* item);
+
+  DCLG_API dclg_status dclg_document_nodes(dclg_document* doc, const dclg_span* xpath, size_t limit,
+                                           size_t max_text_chars, dclg_nodes** out);
+  DCLG_API size_t dclg_nodes_size(const dclg_nodes* nodes);
+  DCLG_API dclg_status dclg_nodes_get(const dclg_nodes* nodes, size_t index, dclg_node_view* out);
+  DCLG_API void dclg_nodes_release(dclg_nodes* nodes);
 
 #ifdef __cplusplus
 }

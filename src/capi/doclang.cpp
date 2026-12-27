@@ -1,57 +1,6 @@
-#include <doclang.h>
+#include "internal.h"
 
-#include <doclang/dclg_document.h>
-
-#include <cstring>
-#include <limits>
-#include <new>
-#include <string>
-#include <string_view>
-
-struct dclg_document
-{
-  doclang::native::dclg_document value;
-  std::size_t references = 1;
-};
-
-struct dclg_buffer
-{
-  std::string bytes;
-};
-
-namespace
-{
-  // Even reporting an allocation failure must work without heap storage.
-  thread_local char diagnostic[1024] = {};
-
-  dclg_status fail(dclg_status status, std::string_view message) noexcept
-  {
-    if(message.size() >= sizeof(diagnostic))
-      {
-        message = "DocLang diagnostic exceeds the message limit";
-      }
-    std::memcpy(diagnostic, message.data(), message.size());
-    diagnostic[message.size()] = '\0';
-    return status;
-  }
-
-  template <typename Operation> dclg_status guarded(Operation operation) noexcept
-  {
-    diagnostic[0] = '\0';
-    try
-      {
-        return operation();
-      }
-    catch(const std::bad_alloc&)
-      {
-        return fail(DCLG_OUT_OF_MEMORY, "DocLang allocation failed");
-      }
-    catch(...)
-      {
-        return fail(DCLG_INTERNAL_ERROR, "unexpected DocLang error");
-      }
-  }
-}
+using namespace doclang::capi;
 
 extern "C"
 {
@@ -114,9 +63,9 @@ extern "C"
         {
           return fail(DCLG_INVALID_ARGUMENT, "invalid document or XML span");
         }
-      if(not document->value.read(std::string_view(xml ? xml : "", size)))
+      if(not document->value->read(std::string_view(xml ? xml : "", size)))
         {
-          return fail(DCLG_INVALID_XML, document->value.get_last_error());
+          return fail(DCLG_INVALID_XML, document->value->get_last_error());
         }
       return DCLG_OK;
     });
@@ -124,19 +73,7 @@ extern "C"
 
   dclg_status dclg_document_xml(const dclg_document* document, dclg_buffer** out)
   {
-    return guarded([&]() -> dclg_status {
-      if(not out)
-        {
-          return fail(DCLG_INVALID_ARGUMENT, "buffer output is required");
-        }
-      *out = nullptr;
-      if(not document)
-        {
-          return fail(DCLG_INVALID_ARGUMENT, "document is required");
-        }
-      *out = new dclg_buffer{ document->value.raw() };
-      return DCLG_OK;
-    });
+    return buffer_result(out, [&] { return required(document).value->raw(); });
   }
 
   const char* dclg_buffer_data(const dclg_buffer* buffer)

@@ -77,6 +77,16 @@ With C++ tests enabled, run `ctest --test-dir build/native -C Release -L sdk --o
 cmake -DBUILD_DIR=build/native "-DWORK_DIR=${TMPDIR:-/tmp}" -P tests/install/verify.cmake
 ```
 
+## Versions, vocabulary and traversal
+
+Use `DCLG_ELEMENT`, `DCLG_ATTRIBUTE` and `DCLG_OTSL` for name lookup. The header assigns fixed positive IDs per family. Unknown spelling succeeds with ID zero. A bad family or an unknown numeric ID is an argument error. The returned XML spelling is a static, read-only string. Both short and XML spellings are accepted for OTSL. The SDK uses scoped enums and optional inverse lookups. Version pairs use unsigned 32-bit components and numeric ordering.
+
+Pass spans by value as a pointer and byte count. A null pointer with a nonzero count is invalid. Text inputs reject embedded zero. Lookup returns a snapshot of the selected content in auto, text or doclang mode. A miss returns an empty string. Copy the persistent document error to distinguish a miss from empty text. Check the presence flag before reading a version, page or box. The default constructor is unloaded and `Document::empty()` constructs a versioned root.
+
+Children preserve the list element. Item cursors expand list entries, optionally below an XPath or on a one-based page. A cursor retains the engine. A successful next transfers one item reference or null at exhaustion. Releasing the cursor or advancing it leaves previously returned items intact. Check for `DCLG_STALE_CURSOR` after changing the document. The SDK maps it to `StaleCursor`. Bounded nodes return an independent snapshot of 1–100000 requested records with a text budget of 1–1048576 Unicode code points per node. The default limits are 1000 and 65536. Record boxes retain floating-point coordinates. Item boxes are rounded. Spans in a view remain valid until its item or record set is released. Release cursors, items and node sets with their respective release calls. An out-of-range record index gives `DCLG_OUT_OF_RANGE`.
+
+The [C probe](../../tests/c/test_traversal.c) and [SDK probe](../../tests/cpp/test_sdk_traversal.cpp) exercise the public handles. The vocabulary check uses the current engine inventory. The schema coverage discrepancy remains tracked in the baseline.
+
 ## Reproduction and results
 
 The isolated build used a Git archive of `ee15c2f` with the already approved annotation changes from the working tree overlaid before building. Those changes affect the extension, stubs, record types, package tests and changelog. A plain checkout of this commit returns DataFrames. Use the modified baseline when comparing backends. The temporary checkout excluded the developer environment and reference repositories.

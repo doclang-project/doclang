@@ -447,11 +447,20 @@ namespace doclang::native
         {
           value = node_text_content(doc, node);
         }
-      const bool truncated = value.size() > max_text_chars;
-      if(truncated)
+      // Count UTF-8 code points so a bounded record always ends on a character boundary.
+      std::size_t end = 0;
+      std::size_t characters = 0;
+      while(end < value.size() and characters < max_text_chars)
         {
-          value.resize(max_text_chars);
+          ++end;
+          while(end < value.size() and (static_cast<unsigned char>(value[end]) & 0xc0) == 0x80)
+            {
+              ++end;
+            }
+          ++characters;
         }
+      const bool truncated = end < value.size();
+      value.resize(end);
       item.text = std::move(value);
       item.truncated = truncated;
       item.page = detail::doclang_page_for_node(root, node);

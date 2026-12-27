@@ -13,3 +13,8 @@ archive.source	package	source_roundtrip	{"hex":"410042","mime":"application/pdf"
 archive.empty	package	query_entities	{"name":"missing"}	ok	[]
 archive.hash	package	hash	{"text":"FeSe"}	ok	389609625538333940
 archive.copy	text	wrap_then_edit_original	{"text":"B"}	ok	1
+version.numeric	empty	version_compare	{"left":"0.10","right":"0.9"}	ok	1
+version.overflow	empty	version_parse	{"text":"4294967296.0"}	invalid_argument	"version"
+vocabulary.escaped	empty	xml_name	{"attribute":"class_"}	ok	"class"
+doc.unicode	text	iter_nodes	{"xml":"<doclang><text>β🙂B</text></doclang>","xpath":"/doclang[1]/text[1]","max_text_chars":2}	ok	{"text":"β🙂","truncated":true}
+cursor.end	text	advance_after_exhaustion	{}	ok	null
