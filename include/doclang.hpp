@@ -1146,6 +1146,94 @@ namespace doclang
     return errors.empty();
   }
 
+  struct PackageOverview
+  {
+    std::string source_path;
+    bool valid{};
+    bool has_archive{};
+    bool has_annotations{};
+    std::size_t properties{};
+    std::size_t instances{};
+    std::size_t entities{};
+    std::size_t relations{};
+    bool has_references{};
+    bool has_summary{};
+    bool has_toc{};
+    bool has_concepts{};
+  };
+  struct PropertyRecord
+  {
+    std::string type{};
+    std::string xpath{};
+    std::string label{};
+    float confidence{};
+    bool operator==(const PropertyRecord& other) const = default;
+  };
+  struct PropertyFilter
+  {
+    std::string type{};
+    std::string label{};
+    std::string xpath{};
+    float min_conf{};
+  };
+  struct InstanceRecord
+  {
+    std::string type{};
+    std::string subtype{};
+    std::string xpath{};
+    float conf{};
+    std::uint64_t ehash{};
+    std::uint64_t ihash{};
+    std::uint64_t char_i{};
+    std::uint64_t char_j{};
+    std::string name{};
+    std::string original{};
+    bool operator==(const InstanceRecord& other) const = default;
+  };
+  struct InstanceFilter
+  {
+    std::string type{};
+    std::string subtype{};
+    std::string name{};
+    std::string name_contains{};
+    std::string xpath{};
+    float min_conf{};
+    std::uint64_t entity_hash{};
+  };
+  struct EntityRecord
+  {
+    std::string type{};
+    std::string subtype{};
+    std::string name{};
+    std::uint64_t ehash{};
+    std::uint32_t count{};
+    bool operator==(const EntityRecord& other) const = default;
+  };
+  struct EntityFilter
+  {
+    std::string type{};
+    std::string subtype{};
+    std::string name{};
+    std::string name_contains{};
+    std::size_t min_count{};
+  };
+  struct RelationRecord
+  {
+    std::string name{};
+    float conf{};
+    std::uint64_t hash_i{};
+    std::uint64_t hash_j{};
+    bool operator==(const RelationRecord& other) const = default;
+  };
+  struct RelationFilter
+  {
+    std::string name{};
+    std::string name_contains{};
+    float min_conf{};
+    std::uint64_t hash_i{};
+    std::uint64_t hash_j{};
+  };
+
   class Package : public Document
   {
   public:
@@ -1187,6 +1275,20 @@ namespace doclang
     std::optional<Document> get(Role role) const;
     void clear(Role role);
     PackageReport validate_package() const;
+
+    /* annotation tables */
+    static std::uint64_t hash(std::string_view value);
+    PackageOverview overview() const;
+    std::optional<std::pair<std::size_t, std::size_t>>
+    table_coordinates(std::string_view xpath) const;
+    std::vector<PropertyRecord> properties() const;
+    std::vector<PropertyRecord> query_properties(const PropertyFilter& filter = {}) const;
+    std::vector<InstanceRecord> instances() const;
+    std::vector<InstanceRecord> query_instances(const InstanceFilter& filter = {}) const;
+    std::vector<EntityRecord> entities() const;
+    std::vector<EntityRecord> query_entities(const EntityFilter& filter = {}) const;
+    std::vector<RelationRecord> relations() const;
+    std::vector<RelationRecord> query_relations(const RelationFilter& filter = {}) const;
 
   private:
 
@@ -1389,6 +1491,178 @@ namespace doclang
             { detail::copy(issue.code), detail::copy(issue.path), detail::copy(issue.message) });
       }
     return report;
+  }
+
+  inline std::uint64_t Package::hash(std::string_view value)
+  {
+    std::uint64_t out = 0;
+    detail::check(dclg_hash(detail::span(value), &out));
+    return out;
+  }
+  inline PackageOverview Package::overview() const
+  {
+    dclg_overview data{};
+    detail::check(dclg_package_overview(get(), &data));
+    return { detail::string_result(data.source_path),
+             data.valid != 0,
+             data.has_archive != 0,
+             data.has_annotations != 0,
+             data.properties,
+             data.instances,
+             data.entities,
+             data.relations,
+             data.has_references != 0,
+             data.has_summary != 0,
+             data.has_toc != 0,
+             data.has_concepts != 0 };
+  }
+  inline std::optional<std::pair<std::size_t, std::size_t>>
+  Package::table_coordinates(std::string_view xpath) const
+  {
+    dclg_table_position pos{};
+    detail::check(dclg_package_table_coordinates(get(), detail::span(xpath), &pos));
+    if(!pos.present)
+      {
+        return std::nullopt;
+      }
+    return std::pair{ pos.row, pos.column };
+  }
+  namespace detail
+  {
+    inline std::vector<PropertyRecord> copy_records(dclg_properties* raw)
+    {
+      Owner<dclg_properties, dclg_properties_release> owner(raw);
+      const auto n = dclg_properties_size(raw);
+      std::vector<PropertyRecord> rows;
+      rows.reserve(n);
+      for(std::size_t i = 0; i < n; ++i)
+        {
+          dclg_property_view v{};
+          check(dclg_properties_get(raw, i, &v));
+          rows.push_back({ copy(v.type), copy(v.xpath), copy(v.label), v.confidence });
+        }
+      return rows;
+    }
+  }
+  inline std::vector<PropertyRecord> Package::properties() const
+  {
+    dclg_properties* raw = nullptr;
+    detail::check(dclg_package_query_properties(get(), nullptr, &raw));
+    return detail::copy_records(raw);
+  }
+  inline std::vector<PropertyRecord> Package::query_properties(const PropertyFilter& filter) const
+  {
+    const dclg_property_filter input{ sizeof(dclg_property_filter), detail::span(filter.type),
+                                      detail::span(filter.label), detail::span(filter.xpath),
+                                      filter.min_conf };
+    dclg_properties* raw = nullptr;
+    detail::check(dclg_package_query_properties(get(), &input, &raw));
+    return detail::copy_records(raw);
+  }
+  namespace detail
+  {
+    inline std::vector<InstanceRecord> copy_records(dclg_instances* raw)
+    {
+      Owner<dclg_instances, dclg_instances_release> owner(raw);
+      const auto n = dclg_instances_size(raw);
+      std::vector<InstanceRecord> rows;
+      rows.reserve(n);
+      for(std::size_t i = 0; i < n; ++i)
+        {
+          dclg_instance_view v{};
+          check(dclg_instances_get(raw, i, &v));
+          rows.push_back({ copy(v.type), copy(v.subtype), copy(v.xpath), v.conf, v.ehash, v.ihash,
+                           v.char_i, v.char_j, copy(v.name), copy(v.original) });
+        }
+      return rows;
+    }
+  }
+  inline std::vector<InstanceRecord> Package::instances() const
+  {
+    dclg_instances* raw = nullptr;
+    detail::check(dclg_package_query_instances(get(), nullptr, &raw));
+    return detail::copy_records(raw);
+  }
+  inline std::vector<InstanceRecord> Package::query_instances(const InstanceFilter& filter) const
+  {
+    const dclg_instance_filter input{ sizeof(dclg_instance_filter),
+                                      detail::span(filter.type),
+                                      detail::span(filter.subtype),
+                                      detail::span(filter.name),
+                                      detail::span(filter.name_contains),
+                                      detail::span(filter.xpath),
+                                      filter.min_conf,
+                                      filter.entity_hash };
+    dclg_instances* raw = nullptr;
+    detail::check(dclg_package_query_instances(get(), &input, &raw));
+    return detail::copy_records(raw);
+  }
+  namespace detail
+  {
+    inline std::vector<EntityRecord> copy_records(dclg_entities* raw)
+    {
+      Owner<dclg_entities, dclg_entities_release> owner(raw);
+      const auto n = dclg_entities_size(raw);
+      std::vector<EntityRecord> rows;
+      rows.reserve(n);
+      for(std::size_t i = 0; i < n; ++i)
+        {
+          dclg_entity_view v{};
+          check(dclg_entities_get(raw, i, &v));
+          rows.push_back({ copy(v.type), copy(v.subtype), copy(v.name), v.ehash, v.count });
+        }
+      return rows;
+    }
+  }
+  inline std::vector<EntityRecord> Package::entities() const
+  {
+    dclg_entities* raw = nullptr;
+    detail::check(dclg_package_query_entities(get(), nullptr, &raw));
+    return detail::copy_records(raw);
+  }
+  inline std::vector<EntityRecord> Package::query_entities(const EntityFilter& filter) const
+  {
+    const dclg_entity_filter input{ sizeof(dclg_entity_filter),         detail::span(filter.type),
+                                    detail::span(filter.subtype),       detail::span(filter.name),
+                                    detail::span(filter.name_contains), filter.min_count };
+    dclg_entities* raw = nullptr;
+    detail::check(dclg_package_query_entities(get(), &input, &raw));
+    return detail::copy_records(raw);
+  }
+  namespace detail
+  {
+    inline std::vector<RelationRecord> copy_records(dclg_relations* raw)
+    {
+      Owner<dclg_relations, dclg_relations_release> owner(raw);
+      const auto n = dclg_relations_size(raw);
+      std::vector<RelationRecord> rows;
+      rows.reserve(n);
+      for(std::size_t i = 0; i < n; ++i)
+        {
+          dclg_relation_view v{};
+          check(dclg_relations_get(raw, i, &v));
+          rows.push_back({ copy(v.name), v.conf, v.hash_i, v.hash_j });
+        }
+      return rows;
+    }
+  }
+  inline std::vector<RelationRecord> Package::relations() const
+  {
+    dclg_relations* raw = nullptr;
+    detail::check(dclg_package_query_relations(get(), nullptr, &raw));
+    return detail::copy_records(raw);
+  }
+  inline std::vector<RelationRecord> Package::query_relations(const RelationFilter& filter) const
+  {
+    const dclg_relation_filter input{ sizeof(dclg_relation_filter),
+                                      detail::span(filter.name),
+                                      detail::span(filter.name_contains),
+                                      filter.min_conf,
+                                      filter.hash_i,
+                                      filter.hash_j };
+    dclg_relations* raw = nullptr;
+    detail::check(dclg_package_query_relations(get(), &input, &raw));
+    return detail::copy_records(raw);
   }
 
 }

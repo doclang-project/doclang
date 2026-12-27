@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
+#include <doclang/content.h>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -324,11 +326,29 @@ namespace doclang::native
     bool has_concepts;
   };
 
+  inline std::optional<std::pair<std::size_t, std::size_t>>
+  table_coordinates(dclg_document& doc, std::string_view xpath)
+  {
+    const auto lookup = resolve_doclang_path(doc.root(), xpath);
+    if(not lookup.found)
+      {
+        doc.set_last_error(lookup.error);
+        return std::nullopt;
+      }
+    doc.set_last_error("");
+    return table_coordinates(lookup.node);
+  }
+  inline std::string package_source_path(const dclx_document& doc)
+  {
+    const auto path = doc.get_source_path().u8string();
+    return std::string(path.begin(), path.end());
+  }
+
   inline package_overview overview(const dclx_document& doc)
   {
     return {
       .valid = doc.valid(),
-      .source_path = doc.get_source_path().string(),
+      .source_path = package_source_path(doc),
       .has_archive = doc.has_archive(),
       .has_annotations = doc.has_annotations(),
       .properties = doc.get_properties().size(),

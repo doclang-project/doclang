@@ -386,6 +386,149 @@ extern "C"
                                                dclg_package_issue* out);
   DCLG_API void dclg_package_report_release(dclg_package_report* report);
 
+  /* The byte counts cover the supplied UTF-8, including embedded zeros. */
+  DCLG_API dclg_status dclg_hash(dclg_span text, uint64_t* out);
+  typedef struct dclg_table_position
+  {
+    size_t row, column;
+    uint8_t present;
+  } dclg_table_position;
+  DCLG_API dclg_status dclg_package_table_coordinates(dclg_package* doc, dclg_span xpath,
+                                                      dclg_table_position* out);
+
+  typedef struct dclg_overview
+  {
+    /* Release the owned path with dclg_buffer_release. */
+    dclg_buffer* source_path;
+    uint8_t valid;
+    uint8_t has_archive;
+    uint8_t has_annotations;
+    size_t properties;
+    size_t instances;
+    size_t entities;
+    size_t relations;
+    uint8_t has_references;
+    uint8_t has_summary;
+    uint8_t has_toc;
+    uint8_t has_concepts;
+  } dclg_overview;
+  DCLG_API dclg_status dclg_package_overview(const dclg_package* doc, dclg_overview* out);
+
+  /* Null filter selects all rows. Use dclg_*_filter_init(sizeof(filter), &filter) for filtered
+     queries. Row spans borrow from an independent snapshot, even if the package is edited or
+     released. */
+  typedef struct dclg_properties dclg_properties;
+  typedef struct dclg_property_filter
+  {
+    size_t struct_size;
+    dclg_span type;
+    dclg_span label;
+    dclg_span xpath;
+    float min_conf;
+  } dclg_property_filter;
+  DCLG_API dclg_status dclg_property_filter_init(size_t size, dclg_property_filter* out);
+  typedef struct dclg_property_view
+  {
+    dclg_span type;
+    dclg_span xpath;
+    dclg_span label;
+    float confidence;
+  } dclg_property_view;
+  DCLG_API dclg_status dclg_package_query_properties(const dclg_package* package,
+                                                     const dclg_property_filter* filter,
+                                                     dclg_properties** out);
+  DCLG_API size_t dclg_properties_size(const dclg_properties* result);
+  DCLG_API dclg_status dclg_properties_get(const dclg_properties* records, size_t index,
+                                           dclg_property_view* out);
+  DCLG_API void dclg_properties_release(dclg_properties* records);
+
+  typedef struct dclg_instances dclg_instances;
+  typedef struct dclg_instance_filter
+  {
+    size_t struct_size;
+    dclg_span type;
+    dclg_span subtype;
+    dclg_span name;
+    dclg_span name_contains;
+    dclg_span xpath;
+    float min_conf;
+    uint64_t entity_hash;
+  } dclg_instance_filter;
+  DCLG_API dclg_status dclg_instance_filter_init(size_t size, dclg_instance_filter* out);
+  typedef struct dclg_instance_view
+  {
+    dclg_span type;
+    dclg_span subtype;
+    dclg_span xpath;
+    float conf;
+    uint64_t ehash;
+    uint64_t ihash;
+    uint64_t char_i;
+    uint64_t char_j;
+    dclg_span name;
+    dclg_span original;
+  } dclg_instance_view;
+  DCLG_API dclg_status dclg_package_query_instances(const dclg_package* package,
+                                                    const dclg_instance_filter* filter,
+                                                    dclg_instances** out);
+  DCLG_API size_t dclg_instances_size(const dclg_instances* result);
+  DCLG_API dclg_status dclg_instances_get(const dclg_instances* records, size_t index,
+                                          dclg_instance_view* out);
+  DCLG_API void dclg_instances_release(dclg_instances* records);
+
+  typedef struct dclg_entities dclg_entities;
+  typedef struct dclg_entity_filter
+  {
+    size_t struct_size;
+    dclg_span type;
+    dclg_span subtype;
+    dclg_span name;
+    dclg_span name_contains;
+    size_t min_count;
+  } dclg_entity_filter;
+  DCLG_API dclg_status dclg_entity_filter_init(size_t size, dclg_entity_filter* out);
+  typedef struct dclg_entity_view
+  {
+    dclg_span type;
+    dclg_span subtype;
+    dclg_span name;
+    uint64_t ehash;
+    uint32_t count;
+  } dclg_entity_view;
+  DCLG_API dclg_status dclg_package_query_entities(const dclg_package* package,
+                                                   const dclg_entity_filter* filter,
+                                                   dclg_entities** out);
+  DCLG_API size_t dclg_entities_size(const dclg_entities* result);
+  DCLG_API dclg_status dclg_entities_get(const dclg_entities* records, size_t index,
+                                         dclg_entity_view* out);
+  DCLG_API void dclg_entities_release(dclg_entities* records);
+
+  typedef struct dclg_relations dclg_relations;
+  typedef struct dclg_relation_filter
+  {
+    size_t struct_size;
+    dclg_span name;
+    dclg_span name_contains;
+    float min_conf;
+    uint64_t hash_i;
+    uint64_t hash_j;
+  } dclg_relation_filter;
+  DCLG_API dclg_status dclg_relation_filter_init(size_t size, dclg_relation_filter* out);
+  typedef struct dclg_relation_view
+  {
+    dclg_span name;
+    float conf;
+    uint64_t hash_i;
+    uint64_t hash_j;
+  } dclg_relation_view;
+  DCLG_API dclg_status dclg_package_query_relations(const dclg_package* package,
+                                                    const dclg_relation_filter* filter,
+                                                    dclg_relations** out);
+  DCLG_API size_t dclg_relations_size(const dclg_relations* result);
+  DCLG_API dclg_status dclg_relations_get(const dclg_relations* records, size_t index,
+                                          dclg_relation_view* out);
+  DCLG_API void dclg_relations_release(dclg_relations* records);
+
 #ifdef __cplusplus
 }
 #endif

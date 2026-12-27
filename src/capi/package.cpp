@@ -241,10 +241,7 @@ extern "C"
   }
   dclg_status dclg_package_source_path(const dclg_package* pkg, dclg_buffer** out)
   {
-    return buffer_result(out, [&] {
-      const auto path = package_of(pkg).get_source_path().u8string();
-      return binary_copy(std::as_bytes(std::span(path)));
-    });
+    return buffer_result(out, [&] { return native::package_source_path(package_of(pkg)); });
   }
   dclg_status dclg_package_has_archive(const dclg_package* pkg, uint8_t* out)
   {

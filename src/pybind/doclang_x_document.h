@@ -248,7 +248,7 @@ namespace doclang::binding
 
   inline std::string DocLangXDocument::source_path() const
   {
-    return doc->get_source_path().string();
+    return native::package_source_path(*doc);
   }
 
   inline std::vector<std::string> DocLangXDocument::archive_paths() const
@@ -416,14 +416,7 @@ namespace doclang::binding
   inline std::optional<std::pair<std::size_t, std::size_t>>
   DocLangXDocument::table_coordinates(const std::string& xpath) const
   {
-    const auto lookup = native::resolve_doclang_path(doc->root(), xpath);
-    if(not lookup.found)
-      {
-        doc->set_last_error(lookup.error);
-        return std::nullopt;
-      }
-    doc->set_last_error("");
-    return native::table_coordinates(doc->root(), xpath);
+    return native::table_coordinates(*doc, xpath);
   }
 
   inline DocLangXDocument::DocLangXDocument(std::shared_ptr<native::package_document> value)

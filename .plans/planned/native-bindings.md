@@ -12,7 +12,7 @@
 | 2. Language-independent operations | Implemented and verified against step 1 in `afbce16` | The Python-disabled build passed all nine C++ tests. The rebuilt wheel reproduced the same 12 pytest failures with 946 passes and 17 skips. No new failure IDs. |
 | 3. Shared library | Implemented and tested on macOS in `ed731c9` | The C99 consumer and export check passed alongside all nine C++ tests. The Python wheel matched the baseline. Linux and Windows export checks run in CI. |
 | 4. C++ SDK and native installation | Implemented and tested on macOS | All 12 native tests passed. C99, C++20 and pkg-config consumers round-tripped the shared XML fixture after relocation. The wheel reproduced all 12 baseline failures. |
-| 5. Native feature groups | 5a–5d | See the per-group verification below. |
+| 5. Native feature groups | 5a–5e | See the per-group verification below. |
 
 Typer remains a base dependency until step 8. The SaxonC extra already exists.
 
@@ -137,8 +137,9 @@ The [SDK contract](../../docs/api/native.md#c20-sdk) describes the lifetime of a
 - [x] **5b** Add generic nodes and document edits, then typed constructors, list and table operations. Verify that successful mutations invalidate cursors and characterize failed mutations against the baseline.
 - [x] **5c** Add validation reports, insertion sites and raw XML validation. Exercise schema and Schematron cases from the existing corpus. Track any differences with the Python validator explicitly.
 - [x] **5d** Add archive/source/part I/O, role documents, limits and package validation. Test malformed paths, compressed-size and expansion limits, stale annotations/sidecars, round trips and binary payloads with embedded zeros.
-- [ ] **5e** Add record and query APIs. Keep the filter implementation shared. Test zero rows, null fields, large identifiers, Unicode and filter combinations.
-- [ ] **Exit per group** Update C declarations, implementation, export lists, SDK, spec and shared cases together. Run C and SDK consumers under sanitizers. Require complete coverage in both downstream wrappers before cutover.
+- [x] **5e** Add record and query APIs. Keep the filter implementation shared. Test zero rows, null fields, large identifiers, Unicode and filter combinations.
+- [x] **Exit per group** Update C declarations, implementation, export lists, SDK, spec and shared cases together. Run C and SDK consumers under sanitizers.
+- [ ] **Cutover gate** Require complete coverage in both downstream wrappers before cutover.
 
 **5a verification** Both public traversal suites passed with AddressSanitizer and UndefinedBehaviorSanitizer. All 14 native tests passed. The SDK round-tripped every declared spelling and exercised invalidation, parent disposal, limits and Unicode truncation.
 
@@ -147,6 +148,8 @@ The [SDK contract](../../docs/api/native.md#c20-sdk) describes the lifetime of a
 **5c verification** 18 native tests passed. Both public validation suites passed under ASan and UBSan. The SDK and engine share 27 passing/failing Schematron pairs. Raw and loaded reports agree across both fixture directories, with explicit checks for the two baseline validation fixtures.
 
 **5d verification** All 20 native tests passed. AddressSanitizer and UndefinedBehaviorSanitizer passed both public package suites. A fresh wheel passed 946 Python tests, skipped 17 and reproduced the 12 original failures by ID. Shared checks cover binary source, copied companions, ZIP metadata repair, protected paths and all five read limits.
+
+**5e verification** All 22 native tests and three relocated consumers passed. The public C and C++ query tests passed under ASan and UBSan. The annotation fixture covers Unicode, empty subtypes, empty results, combined filters, UINT64_MAX, retained results, cell positions and both stale-write overrides. A rebuilt wheel passed 946 tests, skipped 17 and reproduced the same 12 failures by ID as step 4. Step 6 is next.
 
 ### 6. Introduce nanobind alongside the baseline build
 

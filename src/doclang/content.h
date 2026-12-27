@@ -298,16 +298,8 @@ namespace doclang::native
     return token.has_value() and token != otsl_token::nl and to_string_view(token.value()) == name;
   }
 
-  inline std::optional<std::pair<std::size_t, std::size_t>>
-  table_coordinates(pugi::xml_node root, std::string_view xpath)
+  inline std::optional<std::pair<std::size_t, std::size_t>> table_coordinates(pugi::xml_node target)
   {
-    const auto lookup = resolve_doclang_path(root, xpath);
-    if(!lookup.found)
-      {
-        return std::nullopt;
-      }
-
-    pugi::xml_node target = lookup.node;
     pugi::xml_node table = target;
     while(table and std::string_view(table.name()) != "table")
       {
@@ -357,6 +349,17 @@ namespace doclang::native
           }
       }
     return std::nullopt;
+  }
+
+  inline std::optional<std::pair<std::size_t, std::size_t>>
+  table_coordinates(pugi::xml_node root, std::string_view xpath)
+  {
+    const auto lookup = resolve_doclang_path(root, xpath);
+    if(!lookup.found)
+      {
+        return std::nullopt;
+      }
+    return table_coordinates(lookup.node);
   }
 
 }

@@ -118,6 +118,13 @@ Create a package with `dclg_package_create` using the same three version constan
 
 The [package engine](../../src/doclang/package_document.h) is shared by both adapters. The conformance ZIPs exercise parent traversal, repeated document names, embedded zeros in entry names, 10000 expanded bytes in 28 compressed bytes and broken package metadata. The compression limit compares the exact ratio, including the fractional part.
 
+## Annotation snapshots and table coordinates
+
+- Call `dclg_package_overview` for package state, record counts and sidecar flags. Release the returned source path with `dclg_buffer_release`. The SDK copies the path into `PackageOverview`.
+- The four `dclg_package_query_*` calls return properties, instances, entities and relations in archive order. Derived entities follow the engine’s aggregation order. Pass a null filter for every row. For a filtered request, initialize the corresponding structure with e.g. `dclg_instance_filter_init(sizeof(filter), &filter)`. Short inputs fail with `DCLG_INVALID_ARGUMENT`. Larger inputs use the known prefix. The caller owns the filter and input spans for the duration of the call.
+- Filters combine all supplied conditions. Empty strings and zero hash selectors disable their respective conditions. Substring matching is case-sensitive. Confidence and count thresholds are inclusive. A successful empty query returns a snapshot with size zero. Use the typed size and get functions with zero-based indexes. Each row borrows its strings from the snapshot until its matching release call. The package can be changed or released independently. The SDK returns vectors of owning records. Empty strings stay empty and hashes and offsets retain all 64 bits.
+- `dclg_hash` includes every supplied byte, including embedded zeros. `dclg_package_table_coordinates` returns a presence flag and zero-based row and column. A missing target sets the document error. A resolved node outside the table clears the error. Both yield absent coordinates, represented by an empty optional in the SDK.
+
 ## Reproduction and results
 
 The isolated build used a Git archive of `ee15c2f` with the already approved annotation changes from the working tree overlaid before building. Those changes affect the extension, stubs, record types, package tests and changelog. A plain checkout of this commit returns DataFrames. Use the modified baseline when comparing backends. The temporary checkout excluded the developer environment and reference repositories.

@@ -11,6 +11,8 @@ function(add_c_test group)
 endfunction()
 
 add_c_test(document)
+add_c_test(queries)
+target_compile_definitions(test_c_queries PRIVATE DOCLANG_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_c_test(package)
 add_c_test(validation)
 add_c_test(editing)

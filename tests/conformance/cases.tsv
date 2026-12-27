@@ -34,3 +34,11 @@ archive.accept	tests/conformance/compressed.dclx	read_bytes	{"max_compression_ra
 archive.metadata	tests/conformance/metadata.dclx	validate_package	{}	ok	{"ok":false,"issue":"missing_source_part"}
 archive.detached	package	replace_copy	{"role":"summary","text":"Summary","replacement":"Later"}	ok	"Summary"
 archive.stale_sidecar	package	edit_then_write	{"role":"summary","allow_stale_annotations":true}	stale_package	"sidecar"
+annotations.unicode	tests/conformance/annotations.dclx	query_properties	{"label": "材料", "min_conf": 0.6}	ok	[{"type": "topic", "xpath": "/doclang[1]/text[1]", "label": "材料", "confidence": 0.6000000238418579}]
+annotations.derived	tests/conformance/annotations.dclx	query_entities	{"name_contains": "Fe", "min_count": 1}	ok	[{"type": "term", "subtype": "", "name": "FeSe", "ehash": 389609625538333940, "count": 1}]
+annotations.instance	tests/conformance/annotations.dclx	query_instances	{"entity_hash": 389609625538333940}	ok	[{"type": "term", "subtype": "", "xpath": "/doclang[1]/text[1]", "conf": 1.0, "ehash": 389609625538333940, "ihash": 18446744073709551615, "char_i": 0, "char_j": 4, "name": "FeSe", "original": "FeSe"}]
+annotations.empty	tests/conformance/annotations.dclx	query_instances	{"name": "missing"}	ok	[]
+annotations.relation	tests/conformance/annotations.dclx	query_relations	{"hash_j": 18446744073709551615}	ok	[{"name": "contains", "conf": 0.800000011920929, "hash_i": 389609625538333940, "hash_j": 18446744073709551615}]
+annotations.threshold	tests/conformance/annotations.dclx	query_relations	{"min_conf": 0.9}	ok	[]
+annotations.cell	tests/conformance/annotations.dclx	table_coordinates	{"xpath": "/doclang[1]/table[1]/text()[3]"}	ok	[1, 0]
+annotations.outside	tests/conformance/annotations.dclx	table_coordinates	{"xpath": "/doclang[1]/text[1]"}	ok	null

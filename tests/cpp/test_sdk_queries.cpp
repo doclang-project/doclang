@@ -1,0 +1,71 @@
+#include <doclang.hpp>
+#include "test_support.h"
+
+using namespace doclang;
+namespace
+{
+  Package sample()
+  {
+    Package package;
+    package.read(test_support::fixture("../conformance/annotations.dclx").string());
+    return package;
+  }
+  void annotations()
+  {
+    auto p = sample();
+    auto summary = p.overview();
+    CHECK(summary.valid && summary.has_archive && summary.has_annotations);
+    CHECK(summary.source_path == p.source_path() && !summary.has_summary);
+    CHECK(p.properties().size() == 2 && p.entities().size() == 1);
+    const auto hash = Package::hash("FeSe");
+    CHECK(hash == UINT64_C(389609625538333940));
+    CHECK(Package::hash(std::string_view("A\0B", 3)) != Package::hash("A"));
+    CHECK(p.query_properties({ .type = "topic", .label = "材料", .min_conf = 0.6f }).size() == 1);
+    CHECK(p.query_properties({ .label = "材料", .min_conf = 0.7f }).empty());
+    CHECK(p.query_entities({ .name_contains = "Fe", .min_count = 1 }).at(0).ehash == hash);
+    CHECK(p.query_entities({ .min_count = 2 }).empty());
+    CHECK(p.query_instances({ .name = "absent" }).empty());
+    auto rows = p.query_instances(
+        { .type = "term", .xpath = "/doclang[1]/text[1]", .entity_hash = hash });
+    CHECK(rows.at(0).ihash == UINT64_MAX && rows.at(0).subtype.empty());
+    CHECK(rows.at(0).char_i == 0 && rows.at(0).char_j == 4);
+    CHECK(p.query_relations({ .min_conf = 0.9f }).empty());
+    CHECK(p.query_relations({ .name_contains = "contain", .hash_i = hash, .hash_j = UINT64_MAX })
+              .size()
+          == 1);
+    CHECK_THROWS_AS(p.query_entities({ .name = std::string("a\0b", 3) }), InvalidArgument);
+    p.read_xml("<doclang/>");
+    CHECK(p.instances().empty() && rows.at(0).original == "FeSe");
+  }
+  void cells()
+  {
+    auto p = sample();
+    auto cell = p.table_coordinates("/doclang[1]/table[1]/text()[3]");
+    CHECK(cell && cell->first == 1 && cell->second == 0);
+    CHECK(!p.table_coordinates("/doclang[1]/missing[1]"));
+    CHECK(!p.last_error().empty());
+    CHECK(!p.table_coordinates("/doclang[1]/text[1]"));
+    CHECK(p.last_error().empty());
+  }
+  void stale()
+  {
+    auto p = sample();
+    p.set(Role::summary, Document("<doclang><text>Summary</text></doclang>"));
+    p.append_child("/doclang[1]", Text("edit"));
+    CHECK(p.annotations_stale() && p.sidecars_stale());
+    CHECK_THROWS_AS(p.write_bytes({ .allow_stale_sidecars = true }), StalePackage);
+    CHECK_THROWS_AS(p.write_bytes({ .allow_stale_annotations = true }), StalePackage);
+    Package restored;
+    restored.read_bytes(
+        p.write_bytes({ .allow_stale_annotations = true, .allow_stale_sidecars = true }));
+    CHECK(restored.overview().has_summary);
+    CHECK(restored.instances().at(0).ihash == UINT64_MAX);
+    CHECK(restored.relations().at(0).hash_j == UINT64_MAX);
+  }
+}
+int main()
+{
+  return test_support::run({ { "filters and snapshots", annotations },
+                             { "table cells", cells },
+                             { "stale writes", stale } });
+}
