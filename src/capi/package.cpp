@@ -103,15 +103,16 @@ namespace
     return (doc.annotations_stale() ? DCLG_ALLOW_STALE_ANNOTATIONS : 0)
            | (doc.sidecars_stale() ? DCLG_ALLOW_STALE_SIDECARS : 0);
   }
-  dclg_status prepare_write(const native::package_document& doc, uint32_t flags)
+  dclg_status prepare_write(native::package_document& doc, uint32_t flags)
   {
     if(flags & ~(DCLG_ALLOW_STALE_ANNOTATIONS | DCLG_ALLOW_STALE_SIDECARS))
       {
         return fail(DCLG_INVALID_ARGUMENT, "unknown write option");
       }
-    if(stale(doc) & ~flags)
+    if(not doc.check_staleness(flags & DCLG_ALLOW_STALE_ANNOTATIONS,
+                               flags & DCLG_ALLOW_STALE_SIDECARS))
       {
-        return fail(DCLG_STALE_PACKAGE, "review stale annotations and sidecars before writing");
+        return fail(DCLG_STALE_PACKAGE, doc.get_last_error());
       }
     return DCLG_OK;
   }
@@ -284,7 +285,7 @@ extern "C"
   {
     return guarded([&]() -> dclg_status {
       auto& doc = package_of(pkg);
-      if(!doc.set_source(binary(data), text(mimetype)))
+      if(!doc.set_source(binary(data), bytes(mimetype)))
         {
           return fail(DCLG_INVALID_ARGUMENT, doc.get_last_error());
         }

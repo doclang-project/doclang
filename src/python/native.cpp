@@ -1,0 +1,806 @@
+#include <doclang.hpp>
+#include <algorithm>
+#include <array>
+#include <exception>
+#include <nanobind/nanobind.h>
+#include <nanobind/operators.h>
+#include <nanobind/stl/array.h>
+#include <nanobind/stl/optional.h>
+#include <nanobind/stl/pair.h>
+#include <nanobind/stl/string.h>
+#include <nanobind/stl/string_view.h>
+#include <nanobind/stl/vector.h>
+
+namespace nb = nanobind;
+using namespace nb::literals;
+using namespace doclang;
+
+namespace
+{
+  void translate(const std::exception_ptr& error, void*)
+  {
+    try
+      {
+        std::rethrow_exception(error);
+      }
+    catch(const Error& e)
+      {
+        PyObject* type = PyExc_ValueError;
+        if(e.status() == DCLG_OUT_OF_RANGE)
+          {
+            type = PyExc_IndexError;
+          }
+        else if(e.status() == DCLG_STALE_CURSOR || e.status() == DCLG_INTERNAL_ERROR)
+          {
+            type = PyExc_RuntimeError;
+          }
+        PyErr_SetString(type, e.what());
+      }
+  }
+
+  // The legacy readers and file writer report failures through last_error().
+  template <class Operation> bool succeeded(Operation operation)
+  {
+    try
+      {
+        operation();
+        return true;
+      }
+    catch(const InvalidXml&)
+      {
+        return false;
+      }
+    catch(const InvalidPackage&)
+      {
+        return false;
+      }
+    catch(const IoError&)
+      {
+        return false;
+      }
+    catch(const StalePackage&)
+      {
+        return false;
+      }
+  }
+
+  std::string_view bytes(const nb::bytes& data)
+  {
+    return { static_cast<const char*>(data.data()), data.size() };
+  }
+  nb::bytes binary(const std::string& data)
+  {
+    return nb::bytes(data.data(), data.size());
+  }
+
+  template <typename T, typename Convert>
+  nb::list rows(const std::vector<T>& values, Convert convert)
+  {
+    nb::list result;
+    for(const auto& value : values)
+      {
+        result.append(convert(value));
+      }
+    return result;
+  }
+  nb::list issues(const std::vector<SchematronIssue>& values)
+  {
+    return rows(values, [](const auto& issue) {
+      nb::dict row;
+      row["assertion"] = issue.assertion;
+      row["location"] = issue.location;
+      row["message"] = issue.message;
+      return row;
+    });
+  }
+
+  nb::object box(const std::optional<BoundingBox>& value)
+  {
+    if(!value)
+      {
+        return nb::none();
+      }
+    const auto& b = *value;
+    return nb::make_tuple(nb::make_tuple(b[0], b[1]), nb::make_tuple(b[2], b[3]));
+  }
+
+  nb::object next_item(Cursor& cursor)
+  {
+    auto item = cursor.next();
+    if(!item)
+      {
+        throw nb::stop_iteration();
+      }
+    nb::dict row;
+    row["name"] = item->name;
+    row["xml"] = item->xml;
+    row["text"] = item->text;
+    if(!item->xpath)
+      {
+        return row;
+      }
+    return nb::make_tuple(*item->xpath, row, item->page, item->bbox);
+  }
+
+  nb::list nodes(const Document& doc, std::optional<std::string_view> xpath, std::size_t limit,
+                 std::size_t max_text_chars)
+  {
+    return rows(doc.iter_nodes(xpath, limit, max_text_chars), [](const NodeRecord& v) {
+      nb::dict row;
+      row["xpath"] = v.xpath;
+      row["parent_xpath"] = v.parent_xpath;
+      row["name"] = v.name;
+      row["text"] = v.text;
+      row["truncated"] = v.truncated;
+      row["page"] = v.page;
+      row["bbox"] = box(v.bbox);
+      return row;
+    });
+  }
+
+  template <class T> auto typed_node(nb::module_& module, const char* name)
+  {
+    nb::class_<T, Node> cls(module, name);
+    cls.def("validate_local", &T::validate_local)
+        .def("is_valid", &T::is_valid)
+        .def("validate_in", &T::validate_in, "document"_a, "site"_a)
+        .def("is_valid_in", &T::is_valid_in, "document"_a, "site"_a);
+    return cls;
+  }
+
+  // Python's zero-based values predate the explicitly numbered C ABI.
+  enum class PyElementTag : unsigned
+  {
+  };
+  constexpr std::array ElementTag_values{ std::pair{ "audio", ElementTag::audio },
+                                          std::pair{ "bdiv", ElementTag::bdiv },
+                                          std::pair{ "bold", ElementTag::bold },
+                                          std::pair{ "caption", ElementTag::caption },
+                                          std::pair{ "chapter", ElementTag::chapter },
+                                          std::pair{ "checkbox", ElementTag::checkbox },
+                                          std::pair{ "ched", ElementTag::ched },
+                                          std::pair{ "code", ElementTag::code },
+                                          std::pair{ "content", ElementTag::content },
+                                          std::pair{ "corn", ElementTag::corn },
+                                          std::pair{ "cover", ElementTag::cover },
+                                          std::pair{ "custom", ElementTag::custom },
+                                          std::pair{ "default_resolution",
+                                                     ElementTag::default_resolution },
+                                          std::pair{ "description", ElementTag::description },
+                                          std::pair{ "doclang", ElementTag::doclang },
+                                          std::pair{ "ecel", ElementTag::ecel },
+                                          std::pair{ "fcel", ElementTag::fcel },
+                                          std::pair{ "field_heading", ElementTag::field_heading },
+                                          std::pair{ "field_item", ElementTag::field_item },
+                                          std::pair{ "field_region", ElementTag::field_region },
+                                          std::pair{ "footnote", ElementTag::footnote },
+                                          std::pair{ "formula", ElementTag::formula },
+                                          std::pair{ "frame", ElementTag::frame },
+                                          std::pair{ "group", ElementTag::group },
+                                          std::pair{ "handwriting", ElementTag::handwriting },
+                                          std::pair{ "head", ElementTag::head },
+                                          std::pair{ "heading", ElementTag::heading },
+                                          std::pair{ "hint", ElementTag::hint },
+                                          std::pair{ "href", ElementTag::href },
+                                          std::pair{ "hours", ElementTag::hours },
+                                          std::pair{ "index", ElementTag::index },
+                                          std::pair{ "italic", ElementTag::italic },
+                                          std::pair{ "key", ElementTag::key },
+                                          std::pair{ "label", ElementTag::label },
+                                          std::pair{ "layer", ElementTag::layer },
+                                          std::pair{ "lcel", ElementTag::lcel },
+                                          std::pair{ "ldiv", ElementTag::ldiv },
+                                          std::pair{ "list", ElementTag::list },
+                                          std::pair{ "location", ElementTag::location },
+                                          std::pair{ "marker", ElementTag::marker },
+                                          std::pair{ "meta", ElementTag::meta },
+                                          std::pair{ "minutes", ElementTag::minutes },
+                                          std::pair{ "msecs", ElementTag::msecs },
+                                          std::pair{ "nl", ElementTag::nl },
+                                          std::pair{ "page_break", ElementTag::page_break },
+                                          std::pair{ "page_footer", ElementTag::page_footer },
+                                          std::pair{ "page_header", ElementTag::page_header },
+                                          std::pair{ "picture", ElementTag::picture },
+                                          std::pair{ "rhed", ElementTag::rhed },
+                                          std::pair{ "rtl", ElementTag::rtl },
+                                          std::pair{ "seconds", ElementTag::seconds },
+                                          std::pair{ "src", ElementTag::src },
+                                          std::pair{ "srow", ElementTag::srow },
+                                          std::pair{ "strikethrough", ElementTag::strikethrough },
+                                          std::pair{ "subscript", ElementTag::subscript },
+                                          std::pair{ "summary", ElementTag::summary },
+                                          std::pair{ "superscript", ElementTag::superscript },
+                                          std::pair{ "table", ElementTag::table },
+                                          std::pair{ "tabular", ElementTag::tabular },
+                                          std::pair{ "text", ElementTag::text },
+                                          std::pair{ "thread", ElementTag::thread },
+                                          std::pair{ "track", ElementTag::track },
+                                          std::pair{ "ucel", ElementTag::ucel },
+                                          std::pair{ "underline", ElementTag::underline },
+                                          std::pair{ "value", ElementTag::value },
+                                          std::pair{ "voice", ElementTag::voice },
+                                          std::pair{ "xcel", ElementTag::xcel },
+                                          std::pair{ "xref", ElementTag::xref } };
+  ElementTag to_sdk(PyElementTag value)
+  {
+    return ElementTag_values.at(static_cast<unsigned>(value)).second;
+  }
+  enum class PyAttributeName : unsigned
+  {
+  };
+  constexpr std::array AttributeName_values{ std::pair{ "class_", AttributeName::class_ },
+                                             std::pair{ "height", AttributeName::height },
+                                             std::pair{ "level", AttributeName::level },
+                                             std::pair{ "resolution", AttributeName::resolution },
+                                             std::pair{ "thread_id", AttributeName::thread_id },
+                                             std::pair{ "uri", AttributeName::uri },
+                                             std::pair{ "value", AttributeName::value },
+                                             std::pair{ "version", AttributeName::version },
+                                             std::pair{ "width", AttributeName::width },
+                                             std::pair{ "xmlns", AttributeName::xmlns } };
+  AttributeName to_sdk(PyAttributeName value)
+  {
+    return AttributeName_values.at(static_cast<unsigned>(value)).second;
+  }
+  enum class PyOtslToken : unsigned
+  {
+  };
+  constexpr std::array OtslToken_values{
+    std::pair{ "fc", OtslToken::fc }, std::pair{ "ec", OtslToken::ec },
+    std::pair{ "ch", OtslToken::ch }, std::pair{ "rh", OtslToken::rh },
+    std::pair{ "co", OtslToken::co }, std::pair{ "sr", OtslToken::sr },
+    std::pair{ "lc", OtslToken::lc }, std::pair{ "uc", OtslToken::uc },
+    std::pair{ "xc", OtslToken::xc }, std::pair{ "nl", OtslToken::nl }
+  };
+  OtslToken to_sdk(PyOtslToken value)
+  {
+    return OtslToken_values.at(static_cast<unsigned>(value)).second;
+  }
+  enum class PyRole : unsigned
+  {
+  };
+  constexpr std::array Role_values{ std::pair{ "SUMMARY", Role::summary },
+                                    std::pair{ "TABLE_OF_CONTENTS", Role::table_of_contents },
+                                    std::pair{ "CONCEPTS", Role::concepts },
+                                    std::pair{ "REFERENCES", Role::references } };
+  Role to_sdk(PyRole value)
+  {
+    return Role_values.at(static_cast<unsigned>(value)).second;
+  }
+
+  template <class E, class Values>
+  void register_enum(nb::module_& module, const char* name, const Values& values)
+  {
+    nb::enum_<E> type(module, name);
+    for(unsigned i = 0; i < values.size(); ++i)
+      {
+        type.value(values[i].first, static_cast<E>(i));
+      }
+    type.def("__int__", [](E value) { return static_cast<unsigned>(value); })
+        .def("__index__", [](E value) { return static_cast<unsigned>(value); });
+  }
+
+  template <class E, class Values, class Parse>
+  void bind_enum(nb::module_& module, const char* name, const Values& values, const char* parser,
+                 Parse parse)
+  {
+    register_enum<E>(module, name, values);
+    module.def("xml_name", [](E v) { return xml_name(to_sdk(v)); });
+    module.def(parser, [parse, &values](std::string_view input) -> std::optional<E> {
+      const auto match = parse(input);
+      if(!match)
+        {
+          return std::nullopt;
+        }
+      const auto found = std::find_if(values.begin(), values.end(),
+                                      [&](const auto& entry) { return entry.second == *match; });
+      if(found == values.end())
+        {
+          throw nb::value_error("unregistered vocabulary value");
+        }
+      return static_cast<E>(found - values.begin());
+    });
+  }
+
+  void bind_vocabulary(nb::module_& m)
+  {
+    nb::class_<Version>(m, "DoclangVersion")
+        .def(nb::init<uint32_t, uint32_t>(), "major"_a, "minor"_a)
+        .def_static("parse", &Version::parse, "value"_a)
+        .def_ro("major", &Version::major)
+        .def_ro("minor", &Version::minor)
+        .def("__str__", &Version::to_string)
+        .def("__repr__", [](const Version& v) { return "DoclangVersion('" + v.to_string() + "')"; })
+        .def(nb::self == nb::self)
+        .def(nb::self != nb::self)
+        .def(nb::self < nb::self)
+        .def(nb::self <= nb::self)
+        .def(nb::self > nb::self)
+        .def(nb::self >= nb::self);
+    m.def("_hash", &Package::hash);
+    bind_enum<PyElementTag>(m, "ElementTag", ElementTag_values, "element_tag_from_string",
+                            &element_tag_from_string);
+    bind_enum<PyAttributeName>(m, "AttributeName", AttributeName_values,
+                               "attribute_name_from_string", &attribute_name_from_string);
+    bind_enum<PyOtslToken>(m, "OtslToken", OtslToken_values, "otsl_token_from_string",
+                           &otsl_token_from_string);
+    register_enum<PyRole>(m, "DocLangXDocumentRole", Role_values);
+  }
+
+  ValidationReport validate(const Document& doc, bool allow_empty_namespace, bool xsd_only,
+                            bool schematron_only)
+  {
+    if(xsd_only && schematron_only)
+      {
+        // Both legacy switches skip their opposite checks. Keep parse and DTD diagnostics.
+        auto report = doc.validate({ allow_empty_namespace, false, true });
+        report.schematron_errors.clear();
+        if(report.xsd_errors.empty())
+          {
+            report.first_message.clear();
+          }
+        return report;
+      }
+    return doc.validate({ allow_empty_namespace, xsd_only, schematron_only });
+  }
+
+  nb::list schematron_xml(std::string_view xml, bool allow_empty_namespace)
+  {
+    const auto report = validate_xml(xml, { allow_empty_namespace, false, true });
+    if(!report.xsd_errors.empty())
+      {
+        throw nb::value_error(report.xsd_errors.front().message.c_str());
+      }
+    return issues(report.schematron_errors);
+  }
+
+  void bind_document(nb::module_& m)
+  {
+    nb::class_<Cursor>(m, "_DoclangIterator")
+        .def(
+            "__iter__", [](Cursor& c) -> Cursor& { return c; }, nb::rv_policy::reference)
+        .def("__next__", &next_item);
+
+    nb::class_<Document>(m, "DoclangDocument")
+        .def(nb::init<>())
+        .def(
+            "__init__",
+            [](Document* self, std::string_view xml) {
+              Document doc;
+              succeeded([&] { doc.read_xml(xml); });
+              new(self) Document(std::move(doc));
+            },
+            "dclg"_a)
+        .def_static("empty", &Document::empty)
+        .def(
+            "read_xml",
+            [](Document& doc, std::string_view xml) {
+              return succeeded([&] { doc.read_xml(xml); });
+            },
+            "dclg"_a)
+        .def("append_child", &Document::append_child, "parent_xpath"_a, "node"_a)
+        .def("prepend_child", &Document::prepend_child, "parent_xpath"_a, "node"_a)
+        .def("insert_before", &Document::insert_before, "sibling_xpath"_a, "node"_a)
+        .def("insert_after", &Document::insert_after, "sibling_xpath"_a, "node"_a)
+        .def("delete", &Document::erase, "xpath"_a)
+        .def("validate", &validate, "allow_empty_namespace"_a = false, "xsd_only"_a = false,
+             "schematron_only"_a = false)
+        .def(
+            "is_valid",
+            [](const Document& doc, bool ns, bool xsd, bool sch) {
+              return validate(doc, ns, xsd, sch).is_valid();
+            },
+            "allow_empty_namespace"_a = false, "xsd_only"_a = false, "schematron_only"_a = false)
+        .def("valid", &Document::valid)
+        .def("version", &Document::version)
+        .def("xml", &Document::xml)
+        .def("last_error", &Document::last_error)
+        .def("at", &Document::at, nb::kw_only(), "xpath"_a, "mode"_a = "auto")
+        .def(
+            "bounding_box",
+            [](const Document& doc, std::string_view path) { return box(doc.bounding_box(path)); },
+            "xpath"_a)
+        .def("page_number", &Document::page_number, "xpath"_a)
+        .def("iterate_items", &Document::iterate_items, "xpath"_a = nb::none())
+        .def("iterate_items_on_page", &Document::iterate_items_on_page, "page_no"_a)
+        .def("iter_nodes", &nodes, "xpath"_a = nb::none(), "limit"_a = 1000,
+             "max_text_chars"_a = 65536)
+        .def("__iter__", &Document::children)
+        .def(
+            "schematron_errors",
+            [](const Document& doc, bool ns) {
+              if(!doc.valid())
+                {
+                  throw nb::value_error("cannot validate an invalid DocLang document");
+                }
+              return issues(doc.schematron_errors(ns));
+            },
+            "allow_empty_namespace"_a = false);
+  }
+
+  void bind_validation(nb::module_& m)
+  {
+    nb::class_<ValidationReport>(m, "ValidationReport")
+        .def_ro("scope", &ValidationReport::scope)
+        .def_prop_ro("xsd_errors",
+                     [](const ValidationReport& r) {
+                       return rows(r.xsd_errors, [](const auto& issue) {
+                         nb::dict row;
+                         row["line"] = issue.line;
+                         row["message"] = issue.message;
+                         return row;
+                       });
+                     })
+        .def_prop_ro("schematron_errors",
+                     [](const ValidationReport& r) { return issues(r.schematron_errors); })
+        .def("ok", &ValidationReport::ok)
+        .def("first_error", &ValidationReport::first_error);
+
+    m.def(
+        "_schematron_errors_xml",
+        [](std::string_view xml, bool ns) { return schematron_xml(xml, ns); }, "xml"_a,
+        "allow_empty_namespace"_a = false);
+    m.def(
+        "_schematron_errors_xml",
+        [](nb::bytes xml, bool ns) { return schematron_xml(bytes(xml), ns); }, "xml"_a,
+        "allow_empty_namespace"_a = false);
+    nb::class_<InsertionSite>(m, "InsertionSite")
+        .def_static("append_child", &InsertionSite::append_child, "parent_xpath"_a)
+        .def_static("prepend_child", &InsertionSite::prepend_child, "parent_xpath"_a)
+        .def_static("before", &InsertionSite::before, "sibling_xpath"_a)
+        .def_static("after", &InsertionSite::after, "sibling_xpath"_a);
+  }
+
+  void bind_nodes(nb::module_& m)
+  {
+    nb::class_<Node>(m, "DoclangNode")
+        .def_static("element", nb::overload_cast<std::string_view>(&Node::element), "name"_a)
+        .def_static(
+            "element", [](PyElementTag tag) { return Node::element(to_sdk(tag)); }, "tag"_a)
+        .def_static("from_xml", &Node::from_xml, "fragment"_a)
+        .def("name", &Node::name)
+        .def("to_xml", &Node::to_xml)
+        .def("set_attribute",
+             nb::overload_cast<std::string_view, std::string_view>(&Node::set_attribute), "name"_a,
+             "value"_a)
+        .def(
+            "set_attribute",
+            [](Node& n, PyAttributeName key, std::string_view value) {
+              n.set_attribute(to_sdk(key), value);
+            },
+            "name"_a, "value"_a)
+        .def("remove_attribute", nb::overload_cast<std::string_view>(&Node::remove_attribute),
+             "name"_a)
+        .def(
+            "remove_attribute",
+            [](Node& n, PyAttributeName key) { n.remove_attribute(to_sdk(key)); }, "name"_a)
+        .def("append_text", &Node::append_text, "text"_a)
+        .def("append_child", &Node::append_child, "child"_a)
+        .def("prepend_child", &Node::prepend_child, "child"_a)
+        .def("insert_before", &Node::insert_before, "child_xpath"_a, "sibling"_a)
+        .def("insert_after", &Node::insert_after, "child_xpath"_a, "sibling"_a);
+    typed_node<Text>(m, "DoclangTextNode").def(nb::init<std::string_view>(), "text"_a = "");
+    typed_node<Formula>(m, "DoclangFormulaNode").def(nb::init<std::string_view>(), "text"_a = "");
+    typed_node<Heading>(m, "DoclangHeadingNode")
+        .def(nb::init<std::string_view, std::size_t>(), "text"_a = "", "level"_a = 1);
+    typed_node<Footnote>(m, "DoclangFootnoteNode").def(nb::init<std::string_view>(), "text"_a = "");
+    typed_node<FieldRegion>(m, "DoclangFieldRegionNode").def(nb::init<>());
+    typed_node<FieldItem>(m, "DoclangFieldItemNode").def(nb::init<>());
+    typed_node<Picture>(m, "DoclangPictureNode")
+        .def(nb::init<std::string_view>(), "src"_a = "")
+        .def("set_src", &Picture::set_src, "uri"_a)
+        .def("set_caption", &Picture::set_caption, "text"_a)
+        .def("set_tabular", &Picture::set_tabular, "table"_a);
+    typed_node<List>(m, "DoclangListNode")
+        .def(nb::init<std::string_view>(), "kind"_a = "unordered")
+        .def("item_count", &List::item_count)
+        .def("append_item", &List::append_item, "content"_a)
+        .def("insert_item", &List::insert_item, "index"_a, "content"_a)
+        .def("append_item_text", &List::append_item_text, "text"_a)
+        .def("insert_item_text", &List::insert_item_text, "index"_a, "text"_a)
+        .def("append_to_item", &List::append_to_item, "index"_a, "content"_a)
+        .def("delete_item", &List::delete_item, "index"_a);
+    typed_node<Table>(m, "DoclangTableNode")
+        .def(nb::init<std::size_t, std::size_t>(), "rows"_a, "columns"_a)
+        .def("set_caption", &Table::set_caption, "text"_a)
+        .def("row_count", &Table::row_count)
+        .def("column_count", &Table::column_count)
+        .def("insert_row", &Table::insert_row, "index"_a)
+        .def("delete_row", &Table::delete_row, "index"_a)
+        .def("insert_column", &Table::insert_column, "index"_a)
+        .def("delete_column", &Table::delete_column, "index"_a)
+        .def("append_to_cell", &Table::append_to_cell, "row"_a, "column"_a, "content"_a)
+        .def("set_cell", &Table::set_cell, "row"_a, "column"_a, "content"_a)
+        .def("clear_cell", &Table::clear_cell, "row"_a, "column"_a);
+  }
+
+  nb::dict record(const PropertyRecord& v)
+  {
+    nb::dict row;
+    row["type"] = v.type;
+    row["xpath"] = v.xpath;
+    row["label"] = v.label;
+    row["confidence"] = v.confidence;
+    return row;
+  }
+  nb::list properties(const std::vector<PropertyRecord>& records)
+  {
+    return rows(records, [](const auto& value) { return record(value); });
+  }
+  nb::dict record(const EntityRecord& v)
+  {
+    nb::dict row;
+    row["type"] = v.type;
+    row["subtype"] = v.subtype;
+    row["name"] = v.name;
+    row["ehash"] = v.ehash;
+    row["count"] = v.count;
+    return row;
+  }
+  nb::list entities(const std::vector<EntityRecord>& records)
+  {
+    return rows(records, [](const auto& value) { return record(value); });
+  }
+  nb::dict record(const InstanceRecord& v)
+  {
+    nb::dict row;
+    row["type"] = v.type;
+    row["subtype"] = v.subtype;
+    row["xpath"] = v.xpath;
+    row["conf"] = v.conf;
+    row["ehash"] = v.ehash;
+    row["ihash"] = v.ihash;
+    row["char_i"] = v.char_i;
+    row["char_j"] = v.char_j;
+    row["name"] = v.name;
+    row["original"] = v.original;
+    return row;
+  }
+  nb::list instances(const std::vector<InstanceRecord>& records)
+  {
+    return rows(records, [](const auto& value) { return record(value); });
+  }
+  nb::dict record(const RelationRecord& v)
+  {
+    nb::dict row;
+    row["name"] = v.name;
+    row["conf"] = v.conf;
+    row["hash_i"] = v.hash_i;
+    row["hash_j"] = v.hash_j;
+    return row;
+  }
+  nb::list relations(const std::vector<RelationRecord>& records)
+  {
+    return rows(records, [](const auto& value) { return record(value); });
+  }
+
+  void bind_queries(nb::class_<Package, Document>& cls)
+  {
+    cls.def("properties", [](const Package& p) { return properties(p.properties()); })
+        .def(
+            "query_properties",
+            [](const Package& p, std::string type, std::string label, std::string xpath,
+               float min_conf) {
+              return properties(p.query_properties({ type, label, xpath, min_conf }));
+            },
+            "type"_a = "", "label"_a = "", "xpath"_a = "", "min_conf"_a = 0.0f);
+    cls.def("entities", [](const Package& p) { return entities(p.entities()); })
+        .def(
+            "query_entities",
+            [](const Package& p, std::string type, std::string subtype, std::string name,
+               std::string name_contains, std::size_t min_count) {
+              return entities(p.query_entities({ type, subtype, name, name_contains, min_count }));
+            },
+            "type"_a = "", "subtype"_a = "", "name"_a = "", "name_contains"_a = "",
+            "min_count"_a = 0);
+    cls.def("instances", [](const Package& p) { return instances(p.instances()); })
+        .def(
+            "query_instances",
+            [](const Package& p, std::string type, std::string subtype, std::string name,
+               std::string name_contains, std::string xpath, float min_conf,
+               std::uint64_t entity_hash) {
+              return instances(p.query_instances(
+                  { type, subtype, name, name_contains, xpath, min_conf, entity_hash }));
+            },
+            "type"_a = "", "subtype"_a = "", "name"_a = "", "name_contains"_a = "", "xpath"_a = "",
+            "min_conf"_a = 0.0f, "entity_hash"_a = 0);
+    cls.def("relations", [](const Package& p) { return relations(p.relations()); })
+        .def(
+            "query_relations",
+            [](const Package& p, std::string name, std::string name_contains, float min_conf,
+               std::uint64_t hash_i, std::uint64_t hash_j) {
+              return relations(
+                  p.query_relations({ name, name_contains, min_conf, hash_i, hash_j }));
+            },
+            "name"_a = "", "name_contains"_a = "", "min_conf"_a = 0.0f, "hash_i"_a = 0,
+            "hash_j"_a = 0);
+  }
+
+  using Source = std::optional<nb::bytes>;
+  using Mime = std::optional<std::string>;
+  Package make_package(std::optional<std::string_view> xml, Source source, const Mime& mime)
+  {
+    if(source.has_value() != mime.has_value())
+      {
+        throw nb::value_error("source and source_mimetype must be supplied together");
+      }
+    Package pkg;
+    if(source)
+      {
+        pkg.set_source(bytes(*source), *mime);
+      }
+    if(xml)
+      {
+        succeeded([&] { pkg.read_xml(*xml); });
+      }
+    return pkg;
+  }
+
+  void bind_package(nb::module_& m)
+  {
+    nb::class_<ArchiveLimits>(m, "ArchiveLimits")
+        .def(nb::init<>())
+        .def_rw("max_archive_bytes", &ArchiveLimits::max_archive_bytes)
+        .def_rw("max_entries", &ArchiveLimits::max_entries)
+        .def_rw("max_entry_bytes", &ArchiveLimits::max_entry_bytes)
+        .def_rw("max_total_bytes", &ArchiveLimits::max_total_bytes)
+        .def_rw("max_compression_ratio", &ArchiveLimits::max_compression_ratio);
+    nb::class_<Package, Document> cls(m, "DocLangXDocument");
+    cls.def(
+           "__init__",
+           [](Package* self, Source source, const Mime& mime) {
+             new(self) Package(make_package(std::nullopt, source, mime));
+           },
+           nb::kw_only(), "source"_a = nb::none(), "source_mimetype"_a = nb::none())
+        .def(
+            "__init__",
+            [](Package* self, std::string_view xml, Source source, const Mime& mime) {
+              new(self) Package(make_package(xml, source, mime));
+            },
+            "xml"_a, nb::kw_only(), "source"_a = nb::none(), "source_mimetype"_a = nb::none())
+        .def(
+            "__init__",
+            [](Package* self, const Document& doc, Source source, const Mime& mime) {
+              new(self) Package(make_package(doc.xml(), source, mime));
+            },
+            "dclg"_a, nb::kw_only(), "source"_a = nb::none(), "source_mimetype"_a = nb::none())
+        .def("has_source", &Package::has_source)
+        .def("get_source",
+             [](const Package& p) -> nb::object {
+               auto source = p.get_source();
+               if(!source)
+                 {
+                   return nb::none();
+                 }
+               return nb::make_tuple(binary(source->first), source->second);
+             })
+        .def(
+            "set_source",
+            [](Package& p, nb::bytes data, std::string_view mime) {
+              p.set_source(bytes(data), mime);
+            },
+            "data"_a, "mimetype"_a)
+        .def("clear_source", &Package::clear_source)
+        .def_static("hash", &Package::hash, "text"_a)
+        .def(
+            "read",
+            [](Package& p, std::string_view path, const ArchiveLimits& limits) {
+              return succeeded([&] { p.read(path, limits); });
+            },
+            "path"_a, "limits"_a = ArchiveLimits{})
+        .def(
+            "read_bytes",
+            [](Package& p, nb::bytes data, const ArchiveLimits& limits) {
+              return succeeded([&] { p.read_bytes(bytes(data), limits); });
+            },
+            "data"_a, "limits"_a = ArchiveLimits{})
+        .def(
+            "read_xml",
+            [](Package& p, std::string_view xml) { return succeeded([&] { p.read_xml(xml); }); },
+            "xml"_a)
+        .def(
+            "write",
+            [](Package& p, std::string_view path, bool annotations, bool sidecars) {
+              return succeeded([&] { p.write(path, { annotations, sidecars }); });
+            },
+            "path"_a, "allow_stale_annotations"_a = false, "allow_stale_sidecars"_a = false)
+        .def(
+            "write_bytes",
+            [](Package& p, bool annotations, bool sidecars) {
+              return binary(p.write_bytes({ annotations, sidecars }));
+            },
+            "allow_stale_annotations"_a = false, "allow_stale_sidecars"_a = false)
+        .def("annotations_stale", &Package::annotations_stale)
+        .def("sidecars_stale", &Package::sidecars_stale)
+        .def("has_archive", &Package::has_archive)
+        .def("has_annotations", &Package::has_annotations)
+        .def("source_path", &Package::source_path)
+        .def("archive_paths", &Package::archive_paths)
+        .def(
+            "get_part_bytes",
+            [](const Package& p, std::string_view path) -> nb::object {
+              const auto part = p.get_part_bytes(path);
+              if(!part)
+                {
+                  return nb::none();
+                }
+              return binary(*part);
+            },
+            "path"_a)
+        .def(
+            "get_part_text",
+            [](const Package& p, std::string_view path) -> nb::object {
+              auto data = p.get_part_bytes(path);
+              if(!data)
+                {
+                  return nb::none();
+                }
+              return binary(*data).attr("decode")("utf-8");
+            },
+            "path"_a)
+        .def(
+            "set_part_bytes",
+            [](Package& p, std::string_view path, nb::bytes data, std::string_view type) {
+              p.set_part_bytes(path, bytes(data), type);
+            },
+            "path"_a, "data"_a, "content_type"_a)
+        .def("set_part_text", &Package::set_part_text, "path"_a, "data"_a, "content_type"_a)
+        .def("remove_part", &Package::remove_part, "path"_a)
+        .def("validate_package",
+             [](const Package& p) {
+               const auto report = p.validate_package();
+               auto errors = rows(report.errors, [](const PackageIssue& e) {
+                 nb::dict row;
+                 row["code"] = e.code;
+                 row["path"] = e.path;
+                 row["message"] = e.message;
+                 return row;
+               });
+               nb::dict row;
+               row["ok"] = report.ok();
+               row["errors"] = errors;
+               return row;
+             })
+        .def("annotation_paths", [](const Package&) { return Package::annotation_paths(); })
+        .def(
+            "set",
+            [](Package& p, PyRole role, const Document& value) {
+              return succeeded([&] { p.set(to_sdk(role), value); });
+            },
+            "role"_a, "document"_a)
+        .def(
+            "get", [](const Package& p, PyRole role) { return p.get(to_sdk(role)); }, "role"_a)
+        .def(
+            "clear", [](Package& p, PyRole role) { p.clear(to_sdk(role)); }, "role"_a)
+        .def("overview",
+             [](const Package& p) {
+               const auto v = p.overview();
+               nb::dict row;
+               row["valid"] = v.valid;
+               row["source_path"] = v.source_path;
+               row["has_archive"] = v.has_archive;
+               row["has_annotations"] = v.has_annotations;
+               row["properties"] = v.properties;
+               row["instances"] = v.instances;
+               row["entities"] = v.entities;
+               row["relations"] = v.relations;
+               row["has_references"] = v.has_references;
+               row["has_summary"] = v.has_summary;
+               row["has_toc"] = v.has_toc;
+               row["has_concepts"] = v.has_concepts;
+               return row;
+             })
+        .def("table_coordinates", &Package::table_coordinates, "xpath"_a);
+    bind_queries(cls);
+  }
+}
+
+NB_MODULE(_native, m)
+{
+  nb::register_exception_translator(translate);
+  bind_vocabulary(m);
+  bind_validation(m);
+  bind_document(m);
+  bind_nodes(m);
+  bind_package(m);
+}

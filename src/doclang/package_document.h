@@ -39,6 +39,7 @@ namespace doclang::native
     bool read_bytes(std::span<const std::byte> data, const archive::limits& bounds);
     bool read_xml(std::string_view xml);
     /* writing */
+    bool check_staleness(bool allow_stale_annotations, bool allow_stale_sidecars);
     bool write_file(const std::filesystem::path& path, bool allow_stale_annotations,
                     bool allow_stale_sidecars);
     std::vector<std::byte> write_bytes(bool allow_stale_annotations, bool allow_stale_sidecars);
@@ -329,7 +330,8 @@ namespace doclang::native
     references_generation = generation();
   }
 
-  inline bool package_document::can_write(bool allow_stale_annotations, bool allow_stale_sidecars)
+  inline bool package_document::check_staleness(bool allow_stale_annotations,
+                                                bool allow_stale_sidecars)
   {
     if(annotations_stale() and not allow_stale_annotations)
       {
@@ -341,6 +343,15 @@ namespace doclang::native
       {
         set_last_error("DocLang edits may have invalidated sidecars; "
                        "repair them or pass allow_stale_sidecars=True after review");
+        return false;
+      }
+    return true;
+  }
+
+  inline bool package_document::can_write(bool allow_stale_annotations, bool allow_stale_sidecars)
+  {
+    if(not check_staleness(allow_stale_annotations, allow_stale_sidecars))
+      {
         return false;
       }
     if(has_toc())

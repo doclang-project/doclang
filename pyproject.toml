@@ -1,5 +1,5 @@
 [build-system]
-requires = ["scikit-build-core>=0.12,<2", "pybind11>=3,<4"]
+requires = ["scikit-build-core>=0.12,<2", "pybind11>=3,<4", "nanobind==3.1.0"]
 build-backend = "scikit_build_core.build"
 
 [project]
@@ -69,7 +69,7 @@ default-groups = ["dev"]
 [tool.scikit-build]
 wheel.packages = ["doclang"]
 sdist.inclusion-mode = "explicit"
-sdist.include = ["pyproject.toml", "README.md", "LICENSE", "CMakeLists.txt", "doclang/**", "include/**", "cmake/**", "tests/install/**", "src/capi/**", "tests/c/**", "src/doclang/**", "src/pybind/**", "tests/cpp/**", "tests/conformance/**", "tests/data/**"]
+sdist.include = ["pyproject.toml", "README.md", "LICENSE", "CMakeLists.txt", "doclang/**", "include/**", "cmake/**", "tests/install/**", "src/capi/**", "tests/c/**", "src/doclang/**", "src/pybind/**", "src/python/**", "tests/cpp/**", "tests/conformance/**", "tests/data/**"]
 sdist.exclude = ["**/__pycache__/**", "**/*.pyc", "**/.#*", "**/#*#"]
 
 [tool.ruff]

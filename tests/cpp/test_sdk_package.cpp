@@ -115,6 +115,7 @@ namespace
     alias.append_child("/doclang[1]", Text("edit"));
     CHECK(p.sidecars_stale() and !p.annotations_stale());
     CHECK_THROWS_AS(p.write_bytes(), StalePackage);
+    CHECK(p.last_error().find("sidecars") != std::string::npos);
     CHECK_THROWS_AS(p.write_bytes({ .allow_stale_annotations = true }), StalePackage);
     CHECK(p.sidecars_stale());
     auto archive = p.write_bytes({ .allow_stale_sidecars = true });

@@ -13,6 +13,7 @@
 | 3. Shared library | Implemented and tested on macOS in `ed731c9` | The C99 consumer and export check passed alongside all nine C++ tests. The Python wheel matched the baseline. Linux and Windows export checks run in CI. |
 | 4. C++ SDK and native installation | Implemented and tested on macOS | All 12 native tests passed. C99, C++20 and pkg-config consumers round-tripped the shared XML fixture after relocation. The wheel reproduced all 12 baseline failures. |
 | 5. Native feature groups | 5a–5e | See the per-group verification below. |
+| 6. Parallel Python builds | Implemented and compared on macOS | Both wheels match the documented failure set. CI checks signatures and installed-wheel parity. |
 
 Typer remains a base dependency until step 8. The SaxonC extra already exists.
 
@@ -153,11 +154,15 @@ The [SDK contract](../../docs/api/native.md#c20-sdk) describes the lifetime of a
 
 ### 6. Introduce nanobind alongside the baseline build
 
-- [ ] Add a temporary build selector with mutually exclusive pybind11 and nanobind paths producing `doclang._native` in separate build directories. Use isolated environments to compare the same imports. Keep the old path buildable until the new wheel passes.
-- [ ] In `pyproject.toml` add a tested nanobind build requirement, using the reference pin as the initial candidate. Update `uv.lock` where applicable. Find Python Interpreter and Development.Module, locate nanobind via the build interpreter, then use `nanobind_add_module(_native src/python/native.cpp)` linked only to `doclang_sdk`. Keep dependency lookup inside `DOCLANG_BUILD_PYTHON`.
-- [ ] Register versions, enums, reports and documents first, then typed node inheritance, iteration and packages. Use SDK-owned values, explicit bytes conversions and exception translation. Test positional/keyword behavior, optional None, equality, enum identity, object retention and StopIteration. Preserve `doclang.validation` imports and the list-of-dictionaries contract for all eight annotation and query methods.
-- [ ] Generate a stub snapshot with nanobind.stubgen. Compare it to the maintained `_native.pyi` and runtime exports. Keep richer `DoclangNodeRecord` and `PackageReport` annotations via deterministic overlays or explicit typed checks. Fail CI on unreviewed drift.
-- [ ] **Exit** Run identical Python suites and compare normalized outputs for both builds. Investigate every difference before changing the default.
+- [x] Add a temporary build selector with mutually exclusive pybind11 and nanobind paths producing `doclang._native` in separate build directories. Use isolated environments to compare the same imports. Keep the old path buildable until the new wheel passes.
+- [x] In `pyproject.toml` add a tested nanobind build requirement, using the reference pin as the initial candidate. Update `uv.lock` where applicable. Find Python Interpreter and Development.Module, locate nanobind via the build interpreter, then use `nanobind_add_module(_native src/python/native.cpp)` linked only to `doclang_sdk`. Keep dependency lookup inside `DOCLANG_BUILD_PYTHON`.
+- [x] Register versions, enums, reports and documents first, then typed node inheritance, iteration and packages. Use SDK-owned values, explicit bytes conversions and exception translation. Test positional/keyword behavior, optional None, equality, enum identity, object retention and StopIteration. Preserve `doclang.validation` imports and the list-of-dictionaries contract for all eight annotation and query methods.
+- [x] Generate a stub snapshot with nanobind.stubgen. Compare it to the maintained `_native.pyi` and runtime exports. Keep richer `DoclangNodeRecord` and `PackageReport` annotations via deterministic overlays or explicit typed checks. Fail CI on unreviewed drift.
+- [x] **Exit** Run identical Python suites and compare normalized outputs for both builds. Investigate every difference before changing the default.
+
+**6 verification** On macOS arm64 with CPython 3.13, both installed wheels ran 981 cases each. Both passed 952, skipped 17 and reproduced the 12 known failures. The new tests check the runtime inventory, vocabulary values, constructor modes, detached cursors, validation and typed annotation results. The normalized snapshots match. The vocabulary failure has the same TypeError with different binding-specific overload text. Both report the same schema assertion mismatch and the same ten invalid fixture outcomes. All 22 native tests passed. ASan and UBSan passed the two package consumers.
+
+**Build and drift checks** See the [wheel comparison commands](../../docs/api/native.md#comparing-the-python-bindings). The nanobind wheel loads its adjacent shared library through the SDK. The selector defaults to pybind11. The final switch and removal are scheduled in step 9. The build requirement alone did not change the dependency lock.
 
 ### 7. Add Rust consumers
 

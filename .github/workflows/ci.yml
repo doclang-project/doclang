@@ -32,6 +32,32 @@ jobs:
       - name: Check style and run tests
         run: pre-commit run --all-files
 
+  binding-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y libxml2-dev ninja-build pkg-config
+      - name: Test both installed wheels and compare the binding API
+        run: |
+          for backend in pybind11 nanobind; do
+            work="$RUNNER_TEMP/$backend"
+            export UV_PROJECT_ENVIRONMENT="$work/venv"
+            uv sync --frozen --no-default-groups --group ci --no-install-project
+            python="$UV_PROJECT_ENVIRONMENT/bin/python"
+            uv build --wheel --out-dir "$work" -Ccmake.define.DOCLANG_PYTHON_BINDING="$backend" -Cbuild-dir="$work/build"
+            uv pip install --python "$python" --no-deps "$work"/*.whl
+            "$python" -I utils/compare_native_wheels.py --snapshot "$RUNNER_TEMP/$backend.json"
+            "$python" -I -m pytest --import-mode=importlib --junitxml="$RUNNER_TEMP/$backend.xml" tests || test "$?" = 1
+          done
+          uv pip install --python "$python" nanobind==3.1.0
+          "$python" -I utils/check_native_stubs.py
+          "$python" -I utils/compare_native_wheels.py --compare "$RUNNER_TEMP"
+
   native-tests:
     strategy:
       matrix:

@@ -125,6 +125,33 @@ The [package engine](../../src/doclang/package_document.h) is shared by both ada
 - Filters combine all supplied conditions. Empty strings and zero hash selectors disable their respective conditions. Substring matching is case-sensitive. Confidence and count thresholds are inclusive. A successful empty query returns a snapshot with size zero. Use the typed size and get functions with zero-based indexes. Each row borrows its strings from the snapshot until its matching release call. The package can be changed or released independently. The SDK returns vectors of owning records. Empty strings stay empty and hashes and offsets retain all 64 bits.
 - `dclg_hash` includes every supplied byte, including embedded zeros. `dclg_package_table_coordinates` returns a presence flag and zero-based row and column. A missing target sets the document error. A resolved node outside the table clears the error. Both yield absent coordinates, represented by an empty optional in the SDK.
 
+## Comparing the Python bindings
+
+The default build uses pybind11. Set `DOCLANG_PYTHON_BINDING=nanobind` to build the SDK-backed extension. Both wheels export `doclang._native`. Use distinct build trees and install each wheel outside the checkout, since Python caches the first extension imported under that name. C and SDK builds with `DOCLANG_BUILD_PYTHON=OFF` skip both binding packages.
+
+```sh
+work=$(mktemp -d)
+for backend in pybind11 nanobind; do
+  export UV_PROJECT_ENVIRONMENT="$work/$backend/venv"
+  uv sync --frozen --no-default-groups --group ci --no-install-project
+  python="$UV_PROJECT_ENVIRONMENT/bin/python"
+  uv build --wheel --out-dir "$work/$backend" \
+    -Ccmake.define.DOCLANG_PYTHON_BINDING="$backend" -Cbuild-dir="$work/$backend/build"
+  uv pip install --python "$python" --no-deps "$work/$backend"/*.whl
+  "$python" -I utils/compare_native_wheels.py --snapshot "$work/$backend.json"
+  "$python" -I -m pytest --import-mode=importlib --junitxml="$work/$backend.xml" tests || test "$?" = 1
+done
+uv pip install --python "$python" nanobind==3.1.0
+"$python" -I utils/check_native_stubs.py
+"$python" -I utils/compare_native_wheels.py --compare "$work"
+```
+
+The comparison accepts matching known baseline failures by test ID and first diagnostic line. It checks every collected status and compares API results as JSON, including dictionary order, decompressed source bytes, XML traversal, validation results, vocabulary numbers, and unsigned hashes. The runtime ledger checks all 292 entries against both extensions. The shared annotation tests replay the query fixture in [cases.tsv](../../tests/conformance/cases.tsv).
+
+[The reviewed snapshot](nanobind.pyi.txt) comes from nanobind.stubgen with private symbols enabled on Python 3.13. Run the stub checker with `--update` after reviewing changes. The checker also inspects the installed extension and compares the generated members and parameter names with the maintained type overlay. The overlay retains typed dictionaries for traversal, package issues and all eight annotation methods.
+
+Nanobind uses Python enum members. Compare members by equality and use `int(member)` for the stable Python ordinal. Pybind11 can return distinct objects for equal values. Hashes of enum objects and the wording of overload diagnostics can differ between binders. Keyword restrictions, SDK numeric IDs and the public package hash function have independent contracts. The Python adapter keeps false returns and document diagnostics on load failures. Setting both validation switches retains the baseline parse and DTD checks. The private XML helper raises `ValueError` on malformed input and uses the SDK's DTD rejection policy.
+
 ## Reproduction and results
 
 The isolated build used a Git archive of `ee15c2f` with the already approved annotation changes from the working tree overlaid before building. Those changes affect the extension, stubs, record types, package tests and changelog. A plain checkout of this commit returns DataFrames. Use the modified baseline when comparing backends. The temporary checkout excluded the developer environment and reference repositories.
