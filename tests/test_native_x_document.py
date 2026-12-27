@@ -66,7 +66,6 @@ def _create_dclx(path):
 
 
 def test_dclx_tables_queries_and_round_trip(tmp_path):
-    pd = pytest.importorskip("pandas")
     assert DoclangXDocument is DocLangXDocument
     source = tmp_path / "source.dclx"
     output = tmp_path / "output.dclx"
@@ -86,9 +85,11 @@ def test_dclx_tables_queries_and_round_trip(tmp_path):
     instances = doc.instances()
     entities = doc.entities()
     relations = doc.relations()
-    assert isinstance(properties, pd.DataFrame)
-    assert properties.columns.tolist() == ["type", "xpath", "label", "confidence"]
-    assert instances.columns.tolist() == [
+    assert properties == [
+        {"type": "language", "xpath": "/doclang[1]/text[1]", "label": "en", "confidence": pytest.approx(0.99)}
+    ]
+    assert list(properties[0]) == ["type", "xpath", "label", "confidence"]
+    assert list(instances[0]) == [
         "type",
         "subtype",
         "xpath",
@@ -100,21 +101,22 @@ def test_dclx_tables_queries_and_round_trip(tmp_path):
         "name",
         "original",
     ]
-    assert entities.columns.tolist() == ["type", "subtype", "name", "ehash", "count"]
-    assert relations.columns.tolist() == ["name", "conf", "hash_i", "hash_j"]
-    assert str(properties.dtypes["type"]) == "string"
-    assert str(properties.dtypes["confidence"]) == "Float32"
-    assert str(instances.dtypes["ehash"]) == "UInt64"
-    assert str(relations.dtypes["conf"]) == "Float32"
-    assert entities.loc[0, "ehash"] == DocLangXDocument.hash("FeSe")
-    assert entities.loc[0, "count"] == 1
-    assert instances.loc[0, "xpath"] == "/doclang[1]/text[1]"
+    assert list(entities[0]) == ["type", "subtype", "name", "ehash", "count"]
+    assert list(relations[0]) == ["name", "conf", "hash_i", "hash_j"]
+    assert entities[0]["ehash"] == instances[0]["ehash"] == DocLangXDocument.hash("FeSe")
+    assert entities[0]["count"] == 1
+    assert instances[0]["xpath"] == "/doclang[1]/text[1]"
+    assert relations[0]["conf"] == pytest.approx(0.8)
+    assert doc.query_relations(hash_i=relations[0]["hash_i"]) == relations
+    assert doc.query_properties() == properties
+    assert doc.query_entities() == entities
+    assert doc.query_instances() == instances
     assert len(doc.query_properties(type="language", xpath="/doclang[1]/text[1]")) == 1
     assert len(doc.query_entities(name_contains="Fe", min_count=1)) == 1
     assert len(doc.query_instances(entity_hash=DocLangXDocument.hash("FeSe"))) == 1
-    assert len(doc.query_instances(name="missing")) == 0
+    assert doc.query_instances(name="missing") == []
     assert len(doc.query_relations(name_contains="contain", hash_j=42)) == 1
-    assert len(doc.query_relations(min_conf=0.9)) == 0
+    assert doc.query_relations(min_conf=0.9) == []
 
     assert doc.table_coordinates("/doclang[1]/table[1]/text()[1]") == (0, 0)
     assert doc.table_coordinates("/doclang[1]/table[1]/text()[2]") == (0, 1)

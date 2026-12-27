@@ -1,0 +1,205 @@
+# Refactor the DocLang native backend
+
+**Status** Proposed implementation sequence for `feat/add-cpp-backend` at `ee15c2f`. Reference checkout `.references/docling-pdf` at `97224a3`. Paths below are relative to the respective repository roots. The reference is design input only. Builds and tests must work from a clean DocLang checkout.
+
+**Goal** Ship one native implementation that applications can use from C, C++, Python and Rust. Preserve the existing Python surface and document semantics. Keep the DocLang file format, schema evolution and Python-only functionality outside this migration. Treat the names and signatures below as design proposals until the contract review in step 1.
+
+## 1. Reference implementation and current gaps
+
+| Concern | docling-pdf evidence | DocLang today and proposed change |
+| --- | --- | --- |
+| Core | `CMakeLists.txt` defines an internal INTERFACE core and builds a SHARED library from `src/capi/docling_pdf.cpp`. | `doclang_native` is a C++20 INTERFACE target. Keep its header-based implementation private. Add a shared library even with Python disabled. |
+| Binary interface | `include/docling_pdf.h` defines C99 types, fixed-width status values, ABI version 0 and visibility macros. `src/capi/docling_pdf.cpp` catches exceptions. The ELF map and Darwin export list restrict symbols. | The extension and native tests consume implementation headers directly. Introduce one versioned `dclg_*` interface, including archive operations. |
+| Public C++ | `include/docling_pdf.hpp` wraps the C header, manages references and translates status codes. CMake installs an SDK INTERFACE target, package config and pkg-config metadata. | Add an installed SDK. Keep current white-box tests for the engine and add independent installed-header consumers. |
+| Python | `src/python/native.cpp` includes the SDK, registers `NB_MODULE` and translates errors. CMake links the SDK and installs the shared library beside the module. `pyproject.toml` pins nanobind 3.1.0. | `src/pybind/doclang_module.cpp` registers pybind11 types and links directly to the engine. Retain scikit-build-core and the import path. Replace the binding layer after feature parity. |
+| Rust | `rust/docling-pdf-sys/{bindgen.sh,build.rs,src/bindings.rs}` commits generated declarations and links a specified library directory. `rust/docling-pdf/src/{handle,error}.rs` owns references and maps failures. | Add a raw crate and a safe crate linked to the same shared library. No Rust toolchain dependency for Python users. |
+| Verification | `tests/c`, `tests/cpp`, `tests/conformance`, `tests/install` and Rust integration tests exercise the public boundary. | Extend the existing native CTest and Python suites with shared cases, install tests and drift checks. |
+
+Two parts of the existing binding require extraction before changing generators.
+
+- `src/pybind/doclang_document.h` holds a shared document, pugixml cursors, a generation check, list expansion, XPath filtering and Python tuple/dictionary construction. Moving only the registration code would leave traversal unavailable to C and Rust.
+- `src/pybind/doclang_x_document.h` mixes package operations with Python bytes and Python record construction. Move filtering, record selection and package semantics into native code. Build lists of dictionaries in the Python adapter using the four TypedDict schemas in `doclang/types.py`. The baseline for the binding migration includes this return-type change.
+
+The reference's PDF resource lookup, parser callbacks, custom build frontend and wheel tags solve separate requirements. Retain DocLang's XSD embedding, scikit-build-core and Python ≥3.10 support. Establish ordinary per-interpreter wheels first. Evaluate limited-API wheels separately after testing the supported interpreter matrix.
+
+## 2. Target architecture and compatibility contract
+
+```text
+Python doclang._native                       Rust doclang
+   nanobind                                   safe API
+       |                                         |
+C++ consumers -> include/doclang.hpp          doclang-sys       C consumers
+                       |                          |                 |
+                       +---------- include/doclang.h ---------------+
+                                        |
+                          shared library (dclg_* exports)
+                             src/capi/doclang.cpp
+                                        |
+                         src/doclang + generated schema
+                         pugixml / miniz / LibXml2
+```
+
+Only the C implementation and internal tests may depend on the engine. The C++ SDK may include the public C header and standard headers. Python compiles against the SDK. Rust generates declarations from the C header. Check the actual include and link commands in CI so a directory-wide include path cannot silently bypass this design.
+
+### Proposed repository layout
+
+| Path | Responsibility |
+| --- | --- |
+| `include/doclang.h`, `docs/api/native.md` | C99 declarations and normative ownership, errors, defaults, encoding, concurrency and version rules |
+| `src/capi/doclang.cpp`, `src/capi/doclang.{map,exp}` | Handle implementations, guarded entry points and export controls |
+| `include/doclang.hpp` | Header-only C++20 SDK in namespace `doclang` |
+| `src/python/native.cpp`, `doclang/_native.pyi` | Module registration, conversions, exception translation and Python type contract |
+| `rust/Cargo.toml`, `rust/doclang-sys/`, `rust/doclang/` | Workspace, raw ABI and safe API |
+| `tests/c/`, `tests/sdk/`, `tests/conformance/`, `tests/install/` | Public consumers, common expectations and packaging checks |
+
+### C boundary decisions
+
+- Start with `DCLG_ABI_VERSION 0` and `dclg_abi_version()`. While experimental, require matching minor releases via library naming and a runtime version check before creating handles. Version 0 alone cannot distinguish incompatible builds. Test a mismatched library. Freeze only after all consumers pass. Then add functions and append size-guarded input fields with defaults. Give incompatible signatures new names.
+- Use opaque handles for documents, nodes, archives, iterators, reports and result sets. A successful create or get returning an owned handle transfers one reference. Retain on copy and release on destruction. Define null release as a no-op. Never expose pugixml nodes, STL containers, Python objects or allocator-dependent frees.
+- Pass UTF-8 and binary data as separate pointer/length inputs. Borrow only for the call. Accept null with zero length for empty data, encode absence separately, reject embedded NUL in paths and preserve NUL in payloads. Return immutable owned buffers with explicit release and length accessors. Keep borrowed field views valid only while the owning immutable result lives. Copy into language-owned values before dropping it.
+- Use `int32_t` statuses, fixed-width codes for vocabulary values and explicit presence flags for optional fields. Pin numeric IDs independently of private enum order. Use `size_t` for memory lengths and checked conversions for indexes, limits, hashes and offsets. Provide initializers for size-prefixed archive/query options. Test shorter supported inputs and larger unknown tails.
+- Validate pointer/length pairs, range conversions and required outputs once at the C boundary. Keep XML, XPath, edit, validation and package rules in the engine. Clear valid output slots before fallible work. Guard every exported call against exceptions, including allocation failures. Provide a per-thread diagnostic copied immediately on failure with a fallback that requires no allocation. Distinguish that diagnostic from persistent document `last_error()`.
+- Separate operational failure from a successful negative result. Invalid documents can produce reports, absent parts can return no value, and end of iteration is normal. Preserve Python methods returning `False` with `last_error()` where applicable. Map argument, I/O, malformed input, limit, stale cursor and internal errors explicitly in each wrapper.
+- Retain the parent document while an iterator exists. Check generation before dereferencing a cursor, including during list expansion. Preserve `RuntimeError("DocLang document changed during iteration")`. Characterize shared versus copied nodes and role documents before fixing ownership rules. Prevent cycles between parent and child handles.
+- Start with externally serialized access to each mutable object and its aliases. Keep the GIL for mutable operations. Release it only for operations proven safe with retained immutable input, with all Python conversions outside the released region. Keep Rust handles neither Send nor Sync until supported by explicit guarantees and tests.
+
+## 3. API migration ledger
+
+Expand each row into a symbol-by-symbol checklist during step 1. Record C entry points, SDK methods, Python signatures, Rust methods, ownership and fixture IDs. Preserve casing such as `DoclangDocument` versus `DocLangXDocument`.
+
+| Slice | Existing sources and observable behavior | Proposed public representation and parity test |
+| --- | --- | --- |
+| Version and vocabulary | `version.h`, `vocabulary.h`, `DoclangVersion`, `ElementTag`, `AttributeName`, `OtslToken`, overloaded `xml_name` and inverse lookups | Version pair and parse/format calls, stable constants with typed SDK wrappers. Round-trip every spelling including Python `class_`, unknown names and comparisons. |
+| Documents | `dclg_document.h`, `io/reader.h`, `io/writer.h`, `DoclangDocument` | New/empty/load, valid, version, XML, last error, XPath lookup and modes. Test failed reload state, missing paths, namespaces and serialization. |
+| Traversal | `src/pybind/doclang_document.h`, `doclang/types.py` | Owned cursor with next and explicit exhaustion, typed record fields and optional page/bbox. Preserve lazy item iteration separately from bounded `iter_nodes` records. Test list items, page filters, XPath, truncation, mutation and exhaustion. |
+| Editing | `dclg_node.h`, `dclg_node/`, document insertion/deletion | Common node handle with checked kind-specific calls. Cover text, formula, heading, footnote, field region/item, picture, list and table. Compare returned paths, child order, index bases and failed edits. |
+| Validation | `validation/{element,rules,full}.h`, `doclang/validation.py` | Insertion site, report handle and indexed diagnostics. Preserve scope, XSD/Schematron fields, first error, local/contextual checks, `is_valid` tuples and `_schematron_errors_xml` including bytes and namespace flags. |
+| Packages | `dclx_document.h`, `archive.h`, `opc.h`, `source.h` | Archive handle, limits, paths, XML/bytes/file I/O, source MIME, part operations, package report, role set/get/clear and stale flags. Verify empty versus absent source, size limits, bad ZIPs and both stale-write overrides independently. |
+| Annotations and queries | `annotations.h`, `records.h`, `src/pybind/doclang_x_document.h` | Typed result sets with row count, ordered columns, typed nullable values and filters. Cover overview, properties, entities, instances, relations, hash, annotation paths and table coordinates. Verify 64-bit hashes, confidence thresholds, ordering, empty lists, key order and Python scalar types. |
+
+## 4. Execution sequence
+
+Each numbered step is a reviewable change or series of small commits. Keep the current extension as the default through step 8. Steps 6 and 7 can proceed independently after step 5. Add shared cases with each operation so later consumers inherit the same expectations.
+
+### 1. Capture the baseline and agree on contracts
+
+- [x] Build `ee15c2f` plus the approved record API changes in a clean environment. Run the commands below. Record tool versions, test counts and existing failures, especially validation after the merge from main. Resolve or track discrepancies independently before using results as an oracle.
+- [x] Compare `doclang/_native.pyi`, module registration, `doclang/__init__.py`, `doclang/validation.py` and the six `tests/test_native_*.py` files. Include runtime-only helpers, keyword-only arguments, enum values, overloads, defaults, exceptions and return types. Resolve differences against observed calls and tests.
+- [x] Specify edit aliasing, failed reads, parent disposal, iterator invalidation, validation diagnostics and archive ownership in `docs/api/native.md`. Create shared fixture IDs with expected outcomes. Reuse `tests/data/valid` and `tests/data/invalid`. Use deterministic package fixtures and compare unpacked contents where ZIP metadata varies.
+- [x] **Exit** Every exposed operation has a ledger row and a test or named test gap. Save baseline Python results for comparison in separate environments.
+
+Baseline evidence and outstanding failures are in [the native contract](../../docs/api/native.md). The [operation ledger](../../docs/api/native-api.tsv) records signatures and named gaps. Use [shared cases](../../tests/conformance/cases.tsv) as the initial parity corpus. Recheck current failures before declaring parity.
+
+### 2. Extract language-independent operations
+
+- [ ] Move iterator state, XPath/page selection, list expansion and bounded record construction into private C++ types under `src/doclang/`. Keep generation tracking and shared ownership. Return typed values with explicit missing fields. Convert to Python containers only in the existing adapter.
+- [ ] Extract package record selection and report construction where still coupled to Python. Reuse existing readers, writers, archive limits, validation and record headers. Map native fields directly to Python strings, floats and integers. Follow `.agents/skills/cpp-layout/SKILL.md` for headers under `src/`.
+- [ ] **Exit** Existing Python and core tests pass using the extracted code. Add focused native tests for previously Python-only behavior. The engine compiles without Python headers.
+
+### 3. Establish the shared library with a working document example
+
+- [ ] Keep `doclang_native` private for existing tests. Add an explicit SHARED target `doclang_c` with output name `doclang`, linking the engine privately despite `BUILD_SHARED_LIBS OFF`. Keep the generated XSD include private and make XSD edits trigger reconfiguration. Preserve dependency discovery and pinned fallbacks.
+- [ ] Implement visibility macros, hidden defaults, ELF version script, macOS export list and Windows explicit exports. Compare actual symbols to the C header on every supported platform.
+- [ ] Implement ABI/version checks, status diagnostics, buffer release and document create/read/XML/release. Write a C99 consumer in `tests/c/` compiled as C. Exercise UTF-8, malformed XML, null outputs, failure cleanup and multiple references.
+- [ ] **Exit** A Python-disabled build runs the C round trip and existing core/validation tests. The library exports only declared `dclg_*` symbols. C consumers need no private includes.
+
+### 4. Build the C++ SDK and prove installed consumption
+
+- [ ] Add `doclang_sdk` as an INTERFACE target linking `doclang_c`. Expose `Doclang::sdk` and `Doclang::c` in build and install trees. Install headers, library, relocatable CMake config/version and pkg-config metadata in native mode.
+- [ ] Implement checked adoption, copy/retain, move, assignment and nonthrowing destruction. Wrap buffers immediately, translate errors to typed exceptions and provide value results for optional data. Test self-assignment, moved-from destruction, exception cleanup and parent release.
+- [ ] **Exit** Compile standalone C and C++ examples against a relocated install prefix outside the checkout. Run both on the same fixture and verify no engine or Python include directories appear.
+
+### 5. Complete native feature groups in order
+
+- [ ] **5a** Add versions, vocabulary, document lookup, iterators and bounded records. Ensure advancing a cursor cannot corrupt a previously returned record. Preserve existing limits of 1–100000 records and 1–1048576 text characters for bounded traversal.
+- [ ] **5b** Add generic nodes and document edits, then typed constructors, list and table operations. Verify that successful mutations invalidate cursors and characterize failed mutations against the baseline.
+- [ ] **5c** Add validation reports, insertion sites and raw XML validation. Exercise schema and Schematron cases from the existing corpus. Track any differences with the Python validator explicitly.
+- [ ] **5d** Add archive/source/part I/O, role documents, limits and package validation. Test malformed paths, compressed-size and expansion limits, stale annotations/sidecars, round trips and binary payloads with embedded zeros.
+- [ ] **5e** Add record and query APIs. Keep the filter implementation shared. Test zero rows, null fields, large identifiers, Unicode and filter combinations.
+- [ ] **Exit per group** Update C declarations, implementation, export lists, SDK, spec and shared cases together. Run C and SDK consumers under sanitizers. Require complete coverage in both downstream wrappers before cutover.
+
+### 6. Introduce nanobind alongside the baseline build
+
+- [ ] Add a temporary build selector with mutually exclusive pybind11 and nanobind paths producing `doclang._native` in separate build directories. Use isolated environments to compare the same imports. Keep the old path buildable until the new wheel passes.
+- [ ] In `pyproject.toml` add a tested nanobind build requirement, using the reference pin as the initial candidate. Update `uv.lock` where applicable. Find Python Interpreter and Development.Module, locate nanobind via the build interpreter, then use `nanobind_add_module(_native src/python/native.cpp)` linked only to `doclang_sdk`. Keep dependency lookup inside `DOCLANG_BUILD_PYTHON`.
+- [ ] Register versions, enums, reports and documents first, then typed node inheritance, iteration and packages. Use SDK-owned values, explicit bytes conversions and exception translation. Test positional/keyword behavior, optional None, equality, enum identity, object retention and StopIteration. Preserve `doclang.validation` imports and the list-of-dictionaries contract for all eight annotation and query methods.
+- [ ] Generate a stub snapshot with nanobind.stubgen. Compare it to the maintained `_native.pyi` and runtime exports. Keep richer `DoclangNodeRecord` and `PackageReport` annotations via deterministic overlays or explicit typed checks. Fail CI on unreviewed drift.
+- [ ] **Exit** Run identical Python suites and compare normalized outputs for both builds. Investigate every difference before changing the default.
+
+### 7. Add Rust consumers
+
+- [ ] Create `rust/doclang-sys` with `links = "doclang"`. Require `DOCLANG_LIB_DIR` in `build.rs`, validate it, emit rerun, native search, dynamic link and downstream directory metadata. Document runtime loader paths for tests and installed binaries.
+- [ ] Pin bindgen and rustfmt in the regeneration job. Allowlist `dclg_.*` and `DCLG_.*`, commit `src/bindings.rs` and compare regenerated output in CI. Normal builds consume the checked-in file. Verify sizes, offsets and constants against C on supported architectures.
+- [ ] In `rust/doclang` centralize unsafe calls, check status before reading outputs, adopt owned handles with NonNull, implement Drop and retain-backed Clone where allowed. Bind borrowed views to owner lifetimes or copy. Distinguish Result, Option and exhausted iterators. Check ABI compatibility at initialization.
+- [ ] Port each step 5 group with shared cases. Include compile-fail lifetime and thread-marker tests, error path cleanup, invalid UTF-8 handling and binary source round trips.
+- [ ] **Exit** Run workspace tests, formatting and clippy against the same installed library as C and C++. Confirm the raw crate builds without local bindgen and the safe API requires no unsafe caller code.
+
+### 8. Package and verify release artifacts
+
+#### Optional Python dependencies
+
+- [ ] Move `typer>=0.15.1` from base requirements to `cli`. Keep `lxml` for XML processing and migration. Keep `saxonche>=12.9.0` in the existing `schematron-saxon` extra. Keep annotation results usable without pandas. Refresh the lockfile and include the CLI extra in development and CI environments that run `tests/test_cli.py`.
+- [ ] Keep the `doclang` console script pointing to a lightweight launcher that imports `doclang.cli` on demand. Catch only a missing `typer` and exit with a concise installation command for `pip install 'doclang[cli]'`. Preserve other import errors. Retain the existing missing-backend diagnostics for SaxonC. Document the CLI installation change in the README and release notes.
+- [ ] Build one wheel and install it into four fresh environments outside the checkout. Base and Saxon-only installs must show CLI installation guidance when Typer is absent. CLI-only and combined installs must pass `doclang --help` and an XSD-only validation. Run a Saxon-dependent check with and without the extra and verify the specific missing-backend error. All four must import the library and run native annotation queries. Inspect installed dependencies independently of the CI group, which brings in extra packages for tests.
+- [ ] **Exit** Publish the four install results and verify base wheel metadata lists Typer and SaxonC only behind extras. Check the migration command `pip install 'doclang[cli,schematron-saxon]'` for users needing both.
+
+#### Native distribution
+
+- [ ] Update scikit-build sdist includes for `include/`, `src/capi/`, `src/python/`, CMake templates, export controls, schema inputs and required licenses. Audit `MANIFEST.in` against the actual sdist. Rebuild a wheel from that sdist outside the source tree.
+- [ ] In wheel mode install the shared library beside `_native` under `doclang/`. Use loader-relative paths on macOS and Linux and test DLL discovery on Windows. Check transitive LibXml2, miniz and pugixml dependencies, repair tools, bundled notices and symbol visibility. Keep native SDK installation separate from wheel contents.
+- [ ] Extend `.github/workflows/ci.yml` with native install consumers, Rust, binding drift, ASan/UBSan and wheel smoke jobs. Retain both CTest labels. Test Python 3.10 and the newest supported version, then all published wheel combinations. Run installed imports from an unrelated directory with build paths removed.
+- [ ] **Exit** An installed wheel can parse, edit, validate, write and reopen an archive on each release platform. No dependency on the checkout, reference tree or a separately installed DocLang library. Verify a clean native build without Python or Cargo.
+
+### 9. Switch and retire the old path
+
+- [ ] Make nanobind the default in one reversible commit. Compare import time, XML parse/iteration, validation, archive round trips, peak memory and wheel size against step 1 on the same machine and inputs. Record regressions and their disposition.
+- [ ] After the full matrix passes, remove `src/pybind/`, the temporary selector and pybind11 build dependency. Refresh lockfile, sdist lists, stub provenance, build instructions and C/C++/Python/Rust examples. Document ABI status and compatibility policy.
+- [ ] **Exit** A clean checkout passes the commands below and the installed-consumer checks. Review the ledger for missing operations. For subsequent changes require C, SDK, Python, Rust, documentation and shared tests in the same review.
+- [ ] **Rollback** Before removal, switch the build selector back and rebuild the baseline wheel. After removal, revert cleanup before reverting the default switch. Restore matching build metadata and release the last verified module/library pair together. Keep the shared test corpus for diagnosis.
+
+## 5. Verification commands and conformance criteria
+
+Run from the repository root. The first block uses the existing CI configuration. Use a clean build directory for each backend and platform.
+
+```sh
+uv sync --frozen --no-default-groups --group ci
+uv run --no-sync pre-commit run --all-files
+cmake -S . -B build/native-tests -G Ninja -DDOCLANG_BUILD_PYTHON=OFF -DDOCLANG_BUILD_CPP_TESTS=ON -DDOCLANG_BUILD_VALIDATION_TESTS=ON
+cmake --build build/native-tests --parallel
+ctest --test-dir build/native-tests -L core --output-on-failure
+ctest --test-dir build/native-tests -L validation --output-on-failure
+```
+
+The following are proposed execution commands once the corresponding targets, install tests and workspace exist. Register the new C and SDK tests under the existing native test switch. Use the actual install libdir on multilib systems and the DLL directory on Windows.
+
+```sh
+ctest --test-dir build/native-tests --output-on-failure
+cmake --install build/native-tests --prefix "$PWD/build/sdk"
+cmake -S tests/install -B build/consumer -DCMAKE_PREFIX_PATH="$PWD/build/sdk"
+cmake --build build/consumer
+ctest --test-dir build/consumer --output-on-failure
+export DOCLANG_LIB_DIR="$PWD/build/sdk/lib"
+cargo test --manifest-path rust/Cargo.toml --workspace
+cargo fmt --manifest-path rust/Cargo.toml --all -- --check
+cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings
+uv run --no-sync python -m pytest -q tests/test_native_*.py
+uv build --sdist
+```
+
+For the release check, unpack the newly built sdist in a fresh directory, build with `uv build --wheel` there, install the resulting wheel into an empty environment and run the installed-package smoke tests outside the checkout. Inspect dependencies with the platform's binary tools. Verify the loaded library path and ABI version.
+
+### Shared test contract
+
+Use small version-controlled tables in `tests/conformance/` keyed by case ID, fixture path, operation, arguments, expected status and expected result file. Keep binary payloads in fixtures. Run the same IDs in all four languages and fail on silently skipped rows. Separate C-only pointer and output initialization tests from language-specific exceptions, ownership and dictionary key checks.
+
+| Case | Required observation |
+| --- | --- |
+| Read valid XML, then malformed XML | Baseline return value, retained state and diagnostic match across wrappers |
+| Release document while cursor lives, then edit through an alias | Parent remains live, subsequent mutation produces the specified stale-cursor error |
+| Insert a node at a disallowed site | Local and contextual reports remain distinct, with matching scope and first error |
+| Round-trip source containing zero bytes and an empty part | Exact bytes and MIME survive, missing and empty remain distinct |
+| Edit an annotated archive and write with each override combination | Both stale flags and rejection behavior match the baseline |
+| Query entities with a filter yielding zero rows | Native schema remains available and Python returns `[]` |
+| Load the wrong library or deliberately fail an allocation | Controlled diagnostic, no exception across C, no leaked output handles |
+
+The migration is ready when the public consumers run without private headers, the installed artifacts load independently, the cross-language case IDs agree, and the existing Python and native suites pass with every baseline difference accounted for.

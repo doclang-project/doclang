@@ -86,22 +86,22 @@ namespace doclang::binding
 
     /* annotation queries */
     py::dict overview() const;
-    py::object properties() const;
-    py::object entities() const;
-    py::object instances() const;
-    py::object relations() const;
-    py::object query_properties(const std::string& type = "", const std::string& label = "",
-                                const std::string& xpath = "", float min_conf = 0.0f) const;
-    py::object query_entities(const std::string& type = "", const std::string& subtype = "",
-                              const std::string& name = "", const std::string& name_contains = "",
-                              std::size_t min_count = 0) const;
-    py::object query_instances(const std::string& type = "", const std::string& subtype = "",
-                               const std::string& name = "", const std::string& name_contains = "",
-                               const std::string& xpath = "", float min_conf = 0.0f,
-                               std::uint64_t entity_hash = 0) const;
-    py::object query_relations(const std::string& name = "", const std::string& name_contains = "",
-                               float min_conf = 0.0f, std::uint64_t hash_i = 0,
-                               std::uint64_t hash_j = 0) const;
+    py::list properties() const;
+    py::list entities() const;
+    py::list instances() const;
+    py::list relations() const;
+    py::list query_properties(const std::string& type = "", const std::string& label = "",
+                              const std::string& xpath = "", float min_conf = 0.0f) const;
+    py::list query_entities(const std::string& type = "", const std::string& subtype = "",
+                            const std::string& name = "", const std::string& name_contains = "",
+                            std::size_t min_count = 0) const;
+    py::list query_instances(const std::string& type = "", const std::string& subtype = "",
+                             const std::string& name = "", const std::string& name_contains = "",
+                             const std::string& xpath = "", float min_conf = 0.0f,
+                             std::uint64_t entity_hash = 0) const;
+    py::list query_relations(const std::string& name = "", const std::string& name_contains = "",
+                             float min_conf = 0.0f, std::uint64_t hash_i = 0,
+                             std::uint64_t hash_j = 0) const;
     std::optional<std::pair<std::size_t, std::size_t>>
     table_coordinates(const std::string& xpath) const;
 
@@ -130,48 +130,21 @@ namespace doclang::binding
 
   namespace detail
   {
-    inline std::string_view pandas_dtype(std::string_view column)
-    {
-      if(column == "type" or column == "subtype" or column == "xpath" or column == "label"
-         or column == "name" or column == "original")
-        {
-          return "string";
-        }
-      if(column == "confidence" or column == "conf")
-        {
-          return "Float32";
-        }
-      if(column == "ehash" or column == "ihash" or column == "hash_i" or column == "hash_j"
-         or column == "char_i" or column == "char_j" or column == "count")
-        {
-          return "UInt64";
-        }
-      return "";
-    }
-
     template <typename record_type>
-    py::object dataframe_from_records(const std::vector<record_type>& records)
+    py::list rows_from_records(const std::vector<record_type>& records)
     {
-      // Import pandas only for callers that request a DataFrame.
-      py::module_ pandas = py::module_::import("pandas");
       py::list rows;
       for(const auto& record : records)
         {
-          rows.append(py::cast(record.values()));
-        }
-
-      py::object frame
-          = pandas.attr("DataFrame")(rows, py::arg("columns") = py::cast(record_type::HEADERS));
-      py::dict dtypes;
-      for(const std::string& column : record_type::HEADERS)
-        {
-          const std::string_view dtype = pandas_dtype(column);
-          if(not dtype.empty())
+          py::tuple values = py::cast(record.values());
+          py::dict row;
+          for(std::size_t i = 0; i < record_type::HEADERS.size(); ++i)
             {
-              dtypes[py::str(column)] = py::str(dtype);
+              row[py::str(record_type::HEADERS[i])] = values[i];
             }
+          rows.append(row);
         }
-      return frame.attr("astype")(dtypes);
+      return rows;
     }
   }
 
@@ -847,30 +820,29 @@ namespace doclang::binding
     return result;
   }
 
-  inline py::object DocLangXDocument::properties() const
+  inline py::list DocLangXDocument::properties() const
   {
-    return detail::dataframe_from_records(doc->get_properties());
+    return detail::rows_from_records(doc->get_properties());
   }
 
-  inline py::object DocLangXDocument::entities() const
+  inline py::list DocLangXDocument::entities() const
   {
-    return detail::dataframe_from_records(doc->get_entities());
+    return detail::rows_from_records(doc->get_entities());
   }
 
-  inline py::object DocLangXDocument::instances() const
+  inline py::list DocLangXDocument::instances() const
   {
-    return detail::dataframe_from_records(doc->get_instances());
+    return detail::rows_from_records(doc->get_instances());
   }
 
-  inline py::object DocLangXDocument::relations() const
+  inline py::list DocLangXDocument::relations() const
   {
-    return detail::dataframe_from_records(doc->get_relations());
+    return detail::rows_from_records(doc->get_relations());
   }
 
-  inline py::object DocLangXDocument::query_properties(const std::string& type,
-                                                       const std::string& label,
-                                                       const std::string& xpath,
-                                                       float min_conf) const
+  inline py::list DocLangXDocument::query_properties(const std::string& type,
+                                                     const std::string& label,
+                                                     const std::string& xpath, float min_conf) const
   {
     std::vector<native::base_property> matches;
     for(const auto& record : doc->get_properties())
@@ -883,14 +855,14 @@ namespace doclang::binding
           }
         matches.push_back(record);
       }
-    return detail::dataframe_from_records(matches);
+    return detail::rows_from_records(matches);
   }
 
-  inline py::object DocLangXDocument::query_entities(const std::string& type,
-                                                     const std::string& subtype,
-                                                     const std::string& name,
-                                                     const std::string& name_contains,
-                                                     std::size_t min_count) const
+  inline py::list DocLangXDocument::query_entities(const std::string& type,
+                                                   const std::string& subtype,
+                                                   const std::string& name,
+                                                   const std::string& name_contains,
+                                                   std::size_t min_count) const
   {
     std::vector<native::base_entity> matches;
     for(const auto& record : doc->get_entities())
@@ -906,15 +878,15 @@ namespace doclang::binding
           }
         matches.push_back(record);
       }
-    return detail::dataframe_from_records(matches);
+    return detail::rows_from_records(matches);
   }
 
-  inline py::object DocLangXDocument::query_instances(const std::string& type,
-                                                      const std::string& subtype,
-                                                      const std::string& name,
-                                                      const std::string& name_contains,
-                                                      const std::string& xpath, float min_conf,
-                                                      std::uint64_t entity_hash) const
+  inline py::list DocLangXDocument::query_instances(const std::string& type,
+                                                    const std::string& subtype,
+                                                    const std::string& name,
+                                                    const std::string& name_contains,
+                                                    const std::string& xpath, float min_conf,
+                                                    std::uint64_t entity_hash) const
   {
     std::vector<native::base_instance> matches;
     for(const auto& record : doc->get_instances())
@@ -931,13 +903,13 @@ namespace doclang::binding
           }
         matches.push_back(record);
       }
-    return detail::dataframe_from_records(matches);
+    return detail::rows_from_records(matches);
   }
 
-  inline py::object DocLangXDocument::query_relations(const std::string& name,
-                                                      const std::string& name_contains,
-                                                      float min_conf, std::uint64_t hash_i,
-                                                      std::uint64_t hash_j) const
+  inline py::list DocLangXDocument::query_relations(const std::string& name,
+                                                    const std::string& name_contains,
+                                                    float min_conf, std::uint64_t hash_i,
+                                                    std::uint64_t hash_j) const
   {
     std::vector<native::base_relation> matches;
     for(const auto& record : doc->get_relations())
@@ -952,7 +924,7 @@ namespace doclang::binding
           }
         matches.push_back(record);
       }
-    return detail::dataframe_from_records(matches);
+    return detail::rows_from_records(matches);
   }
 
   inline std::optional<std::pair<std::size_t, std::size_t>>

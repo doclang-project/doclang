@@ -1,0 +1,293 @@
+operation	runtime	stub	package_export	test_candidate_or_gap
+ArchiveLimits.__init__	__init__(self: ArchiveLimits) -> None	__init__(self) -> None	yes	test_native_source::test_source_line_ending_metadata_validation_and_archive_limits
+ArchiveLimits.max_archive_bytes	property	int	yes	gap: ArchiveLimits.max_archive_bytes
+ArchiveLimits.max_compression_ratio	property	int	yes	test_native_x_document::test_archive_rejects_bad_paths_duplicates_and_limits
+ArchiveLimits.max_entries	property	int	yes	gap: ArchiveLimits.max_entries
+ArchiveLimits.max_entry_bytes	property	int	yes	test_native_source::test_source_line_ending_metadata_validation_and_archive_limits
+ArchiveLimits.max_total_bytes	property	int	yes	gap: ArchiveLimits.max_total_bytes
+AttributeName.__eq__	__eq__(self: AttributeName, other: AttributeName, /) -> bool | __eq__(self: AttributeName, other: object, /) -> bool	runtime only	yes	gap: AttributeName.__eq__
+AttributeName.__hash__	__hash__(self: object, /) -> int	runtime only	yes	gap: AttributeName.__hash__
+AttributeName.__init__	__init__(self: AttributeName, value: typing.SupportsInt | typing.SupportsIndex) -> None	runtime only	yes	gap: AttributeName.__init__
+AttributeName.__ne__	__ne__(self: AttributeName, other: AttributeName, /) -> bool | __ne__(self: AttributeName, other: object, /) -> bool	runtime only	yes	gap: AttributeName.__ne__
+AttributeName.__repr__	__repr__(self: object, /) -> str	runtime only	yes	gap: AttributeName.__repr__
+AttributeName.__str__	__str__(self: object, /) -> str	runtime only	yes	gap: AttributeName.__str__
+AttributeName.class_	enum=0	declared enum member	yes	gap: AttributeName.class_
+AttributeName.height	enum=1	declared enum member	yes	gap: AttributeName.height
+AttributeName.level	enum=2	declared enum member	yes	gap: AttributeName.level
+AttributeName.name	name(self: object, /) -> str	runtime only	yes	gap: AttributeName.name
+AttributeName.resolution	enum=3	declared enum member	yes	gap: AttributeName.resolution
+AttributeName.thread_id	enum=4	declared enum member	yes	gap: AttributeName.thread_id
+AttributeName.uri	enum=5	declared enum member	yes	gap: AttributeName.uri
+AttributeName.value	enum=6	declared enum member	yes	gap: AttributeName.value
+AttributeName.version	enum=7	declared enum member	yes	gap: AttributeName.version
+AttributeName.width	enum=8	declared enum member	yes	gap: AttributeName.width
+AttributeName.xmlns	enum=9	declared enum member	yes	gap: AttributeName.xmlns
+DocLangXDocument.__init__	__init__(self: DocLangXDocument, *, source: bytes | None = None, source_mimetype: str | None = None) -> None | __init__(self: DocLangXDocument, xml: str, *, source: bytes | None = None, source_mimetype: str | None = None) -> None | __init__(self: DocLangXDocument, dclg: DoclangDocument, *, source: bytes | None = None, source_mimetype: str | None = None) -> None	__init__(self, *, source: bytes | None=None, source_mimetype: str | None=None) -> None | __init__(self, xml: str, *, source: bytes | None=None, source_mimetype: str | None=None) -> None | __init__(self, dclg: DoclangDocument, *, source: bytes | None=None, source_mimetype: str | None=None) -> None	yes	test_native_editing::test_dclx_write_uses_edited_xml
+DocLangXDocument.annotation_paths	annotation_paths(self: DocLangXDocument) -> list[str]	annotation_paths(self) -> list[str]	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
+DocLangXDocument.annotations_stale	annotations_stale(self: DocLangXDocument) -> bool	annotations_stale(self) -> bool	yes	test_native_editing::test_dclx_annotation_paths_require_explicit_review_after_edit
+DocLangXDocument.archive_paths	archive_paths(self: DocLangXDocument) -> list[str]	archive_paths(self) -> list[str]	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
+DocLangXDocument.clear	clear(self: DocLangXDocument, role: DocLangXDocumentRole) -> None	clear(self, role: DocLangXDocumentRole) -> None	yes	test_native_x_document::test_sidecars_clear_and_plain_xml_replaces_dclx_state
+DocLangXDocument.clear_source	clear_source(self: DocLangXDocument) -> None	clear_source(self) -> None	yes	test_native_source::test_source_round_trip_and_clear
+DocLangXDocument.entities	entities(self: DocLangXDocument) -> list	entities(self) -> list[EntityRecord]	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
+DocLangXDocument.get	get(self: DocLangXDocument, role: DocLangXDocumentRole) -> DoclangDocument | None	get(self, role: DocLangXDocumentRole) -> DoclangDocument | None	yes	test_native_validation::test_native_matrix_covers_every_schema_assertion
+DocLangXDocument.get_part_bytes	get_part_bytes(self: DocLangXDocument, path: str) -> bytes | None	get_part_bytes(self, path: str) -> bytes | None	yes	test_native_source::test_source_round_trip_and_clear
+DocLangXDocument.get_part_text	get_part_text(self: DocLangXDocument, path: str) -> str | None	get_part_text(self, path: str) -> str | None	yes	test_native_source::test_source_round_trip_and_clear
+DocLangXDocument.get_source	get_source(self: DocLangXDocument) -> tuple[bytes, str] | None	get_source(self) -> tuple[bytes, str] | None	yes	test_native_source::test_constructor_with_xml_or_document
+DocLangXDocument.has_annotations	has_annotations(self: DocLangXDocument) -> bool	has_annotations(self) -> bool	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
+DocLangXDocument.has_archive	has_archive(self: DocLangXDocument) -> bool	has_archive(self) -> bool	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
+DocLangXDocument.has_source	has_source(self: DocLangXDocument) -> bool	has_source(self) -> bool	yes	test_native_source::test_source_round_trip_and_clear
+DocLangXDocument.hash	hash(text: str) -> int	hash(text: str) -> int	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
+DocLangXDocument.instances	instances(self: DocLangXDocument) -> list	instances(self) -> list[InstanceRecord]	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
+DocLangXDocument.overview	overview(self: DocLangXDocument) -> dict	overview(self) -> dict[str, Any]	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
+DocLangXDocument.properties	properties(self: DocLangXDocument) -> list	properties(self) -> list[PropertyRecord]	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
+DocLangXDocument.query_entities	query_entities(self: DocLangXDocument, type: str = '', subtype: str = '', name: str = '', name_contains: str = '', min_count: typing.SupportsInt | typing.SupportsIndex = 0) -> list	query_entities(self, type: str='', subtype: str='', name: str='', name_contains: str='', min_count: int=0) -> list[EntityRecord]	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
+DocLangXDocument.query_instances	query_instances(self: DocLangXDocument, type: str = '', subtype: str = '', name: str = '', name_contains: str = '', xpath: str = '', min_conf: typing.SupportsFloat | typing.SupportsIndex = 0.0, entity_hash: typing.SupportsInt | typing.SupportsIndex = 0) -> list	query_instances(self, type: str='', subtype: str='', name: str='', name_contains: str='', xpath: str='', min_conf: float=0.0, entity_hash: int=0) -> list[InstanceRecord]	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
+DocLangXDocument.query_properties	query_properties(self: DocLangXDocument, type: str = '', label: str = '', xpath: str = '', min_conf: typing.SupportsFloat | typing.SupportsIndex = 0.0) -> list	query_properties(self, type: str='', label: str='', xpath: str='', min_conf: float=0.0) -> list[PropertyRecord]	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
+DocLangXDocument.query_relations	query_relations(self: DocLangXDocument, name: str = '', name_contains: str = '', min_conf: typing.SupportsFloat | typing.SupportsIndex = 0.0, hash_i: typing.SupportsInt | typing.SupportsIndex = 0, hash_j: typing.SupportsInt | typing.SupportsIndex = 0) -> list	query_relations(self, name: str='', name_contains: str='', min_conf: float=0.0, hash_i: int=0, hash_j: int=0) -> list[RelationRecord]	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
+DocLangXDocument.read	read(self: DocLangXDocument, path: str, limits: ArchiveLimits = <ArchiveLimits object at 0x10527ffb0>) -> bool	read(self, path: str, limits: ArchiveLimits=...) -> bool	yes	test_native_editing::test_dclx_write_uses_edited_xml
+DocLangXDocument.read_bytes	read_bytes(self: DocLangXDocument, data: bytes, limits: ArchiveLimits = <ArchiveLimits object at 0x105288170>) -> bool	read_bytes(self, data: bytes, limits: ArchiveLimits=...) -> bool	yes	test_native_source::test_constructor_with_xml_or_document
+DocLangXDocument.read_xml	read_xml(self: DocLangXDocument, xml: str) -> bool	read_xml(self, xml: str) -> bool	yes	test_native_document::test_parse_errors_and_recovery
+DocLangXDocument.relations	relations(self: DocLangXDocument) -> list	relations(self) -> list[RelationRecord]	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
+DocLangXDocument.remove_part	remove_part(self: DocLangXDocument, path: str) -> None	remove_part(self, path: str) -> None	yes	test_native_source::test_source_parts_require_dedicated_setter
+DocLangXDocument.set	set(self: DocLangXDocument, role: DocLangXDocumentRole, document: DoclangDocument) -> bool	set(self, role: DocLangXDocumentRole, document: DoclangDocument) -> bool	yes	test_native_x_document::test_sidecars_clear_and_plain_xml_replaces_dclx_state
+DocLangXDocument.set_part_bytes	set_part_bytes(self: DocLangXDocument, path: str, data: bytes, content_type: str) -> None	set_part_bytes(self, path: str, data: bytes, content_type: str) -> None	yes	test_native_source::test_source_parts_require_dedicated_setter
+DocLangXDocument.set_part_text	set_part_text(self: DocLangXDocument, path: str, data: str, content_type: str) -> None	set_part_text(self, path: str, data: str, content_type: str) -> None	yes	test_native_x_document::test_byte_round_trip_custom_parts_and_opc
+DocLangXDocument.set_source	set_source(self: DocLangXDocument, data: bytes, mimetype: str) -> None	set_source(self, data: bytes, mimetype: str) -> None	yes	test_native_source::test_source_round_trip_and_clear
+DocLangXDocument.sidecars_stale	sidecars_stale(self: DocLangXDocument) -> bool	sidecars_stale(self) -> bool	yes	test_native_x_document::test_sidecar_staleness_and_structured_nodes
+DocLangXDocument.source_path	source_path(self: DocLangXDocument) -> str	source_path(self) -> str	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
+DocLangXDocument.table_coordinates	table_coordinates(self: DocLangXDocument, xpath: str) -> tuple[int, int] | None	table_coordinates(self, xpath: str) -> tuple[int, int] | None	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
+DocLangXDocument.validate_package	validate_package(self: DocLangXDocument) -> dict	validate_package(self) -> PackageReport	yes	test_native_source::test_constructor_with_xml_or_document
+DocLangXDocument.write	write(self: DocLangXDocument, path: str, allow_stale_annotations: bool = False, allow_stale_sidecars: bool = False) -> bool	write(self, path: str, allow_stale_annotations: bool=False, allow_stale_sidecars: bool=False) -> bool	yes	test_native_editing::test_dclx_write_uses_edited_xml
+DocLangXDocument.write_bytes	write_bytes(self: DocLangXDocument, allow_stale_annotations: bool = False, allow_stale_sidecars: bool = False) -> bytes	write_bytes(self, allow_stale_annotations: bool=False, allow_stale_sidecars: bool=False) -> bytes	yes	test_native_source::test_constructor_with_xml_or_document
+DocLangXDocumentRole.CONCEPTS	enum=2	declared enum member	yes	gap: DocLangXDocumentRole.CONCEPTS
+DocLangXDocumentRole.REFERENCES	enum=3	declared enum member	yes	gap: DocLangXDocumentRole.REFERENCES
+DocLangXDocumentRole.SUMMARY	enum=0	declared enum member	yes	gap: DocLangXDocumentRole.SUMMARY
+DocLangXDocumentRole.TABLE_OF_CONTENTS	enum=1	declared enum member	yes	gap: DocLangXDocumentRole.TABLE_OF_CONTENTS
+DocLangXDocumentRole.__eq__	__eq__(self: DocLangXDocumentRole, other: DocLangXDocumentRole, /) -> bool | __eq__(self: DocLangXDocumentRole, other: object, /) -> bool	runtime only	yes	gap: DocLangXDocumentRole.__eq__
+DocLangXDocumentRole.__hash__	__hash__(self: object, /) -> int	runtime only	yes	gap: DocLangXDocumentRole.__hash__
+DocLangXDocumentRole.__init__	__init__(self: DocLangXDocumentRole, value: typing.SupportsInt | typing.SupportsIndex) -> None	runtime only	yes	gap: DocLangXDocumentRole.__init__
+DocLangXDocumentRole.__ne__	__ne__(self: DocLangXDocumentRole, other: DocLangXDocumentRole, /) -> bool | __ne__(self: DocLangXDocumentRole, other: object, /) -> bool	runtime only	yes	gap: DocLangXDocumentRole.__ne__
+DocLangXDocumentRole.__repr__	__repr__(self: object, /) -> str	runtime only	yes	gap: DocLangXDocumentRole.__repr__
+DocLangXDocumentRole.__str__	__str__(self: object, /) -> str	runtime only	yes	gap: DocLangXDocumentRole.__str__
+DocLangXDocumentRole.name	name(self: object, /) -> str	runtime only	yes	gap: DocLangXDocumentRole.name
+DocLangXDocumentRole.value	descriptor	runtime only	yes	gap: DocLangXDocumentRole.value
+DoclangDocument.__init__	__init__(self: DoclangDocument) -> None | __init__(self: DoclangDocument, dclg: str) -> None	__init__(self, dclg: str=...) -> None	yes	test_native_document::test_parse_and_lookup
+DoclangDocument.__iter__	__iter__(self: DoclangDocument) -> _DoclangIterator	__iter__(self) -> Iterator[Any]	yes	test_native_editing::test_detached_nodes_are_copied_and_iterators_reject_edits
+DoclangDocument.append_child	append_child(self: DoclangDocument, parent_xpath: str, node: DoclangNode) -> str	append_child(self, parent_xpath: str, node: DoclangNode) -> str	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangDocument.at	at(self: DoclangDocument, *, xpath: str, mode: str = 'auto') -> str	at(self, *, xpath: str, mode: str='auto') -> str	yes	test_native_document::test_parse_and_lookup
+DoclangDocument.bounding_box	bounding_box(self: DoclangDocument, xpath: str) -> tuple[tuple[float, float], tuple[float, float]] | None	bounding_box(self, xpath: str) -> tuple[tuple[float, float], tuple[float, float]] | None	yes	test_native_document::test_bounding_boxes_pages_and_iteration
+DoclangDocument.delete	delete(self: DoclangDocument, xpath: str) -> None	delete(self, xpath: str) -> None	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangDocument.empty	empty() -> DoclangDocument	empty() -> DoclangDocument	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangDocument.insert_after	insert_after(self: DoclangDocument, sibling_xpath: str, node: DoclangNode) -> str	insert_after(self, sibling_xpath: str, node: DoclangNode) -> str	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangDocument.insert_before	insert_before(self: DoclangDocument, sibling_xpath: str, node: DoclangNode) -> str	insert_before(self, sibling_xpath: str, node: DoclangNode) -> str	yes	test_native_editing::test_empty_parent_and_failed_edits
+DoclangDocument.is_valid	is_valid(self: DoclangDocument, allow_empty_namespace: bool = False, xsd_only: bool = False, schematron_only: bool = False) -> tuple[bool, str]	is_valid(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False) -> tuple[bool, str]	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangDocument.iter_nodes	iter_nodes(self: DoclangDocument, xpath: str | None = None, limit: typing.SupportsInt | typing.SupportsIndex = 1000, max_text_chars: typing.SupportsInt | typing.SupportsIndex = 65536) -> list	iter_nodes(self, xpath: str | None=None, limit: int=1000, max_text_chars: int=65536) -> list[DoclangNodeRecord]	yes	test_native_x_document::test_sidecar_staleness_and_structured_nodes
+DoclangDocument.iterate_items	iterate_items(self: DoclangDocument, xpath: str | None = None) -> _DoclangIterator	iterate_items(self, xpath: str | None=None) -> Iterator[Any]	yes	test_native_document::test_bounding_boxes_pages_and_iteration
+DoclangDocument.iterate_items_on_page	iterate_items_on_page(self: DoclangDocument, page_no: typing.SupportsInt | typing.SupportsIndex) -> _DoclangIterator	iterate_items_on_page(self, page_no: int) -> Iterator[Any]	yes	test_native_document::test_bounding_boxes_pages_and_iteration
+DoclangDocument.last_error	last_error(self: DoclangDocument) -> str	last_error(self) -> str	yes	test_native_document::test_parse_and_lookup
+DoclangDocument.page_number	page_number(self: DoclangDocument, xpath: str) -> int | None	page_number(self, xpath: str) -> int | None	yes	test_native_document::test_bounding_boxes_pages_and_iteration
+DoclangDocument.prepend_child	prepend_child(self: DoclangDocument, parent_xpath: str, node: DoclangNode) -> str	prepend_child(self, parent_xpath: str, node: DoclangNode) -> str	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangDocument.read_xml	read_xml(self: DoclangDocument, dclg: str) -> bool	read_xml(self, dclg: str) -> bool	yes	test_native_document::test_parse_errors_and_recovery
+DoclangDocument.schematron_errors	schematron_errors(self: DoclangDocument, allow_empty_namespace: bool = False) -> list	schematron_errors(self, allow_empty_namespace: bool=False) -> list[dict[str, Any]]	yes	test_native_validation::test_document_validation_is_explicit
+DoclangDocument.valid	valid(self: DoclangDocument) -> bool	valid(self) -> bool	yes	test_native_document::test_parse_and_lookup
+DoclangDocument.validate	validate(self: DoclangDocument, allow_empty_namespace: bool = False, xsd_only: bool = False, schematron_only: bool = False) -> ValidationReport	validate(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False) -> ValidationReport	yes	test_native_validation::test_validate_document_checks_in_memory_xml (indirect)
+DoclangDocument.version	version(self: DoclangDocument) -> DoclangVersion | None	version(self) -> DoclangVersion | None	yes	test_native_vocabulary_version::test_versions_compare_numerically_and_dclx_inherits_the_api
+DoclangDocument.xml	xml(self: DoclangDocument) -> str	xml(self) -> str	yes	test_native_document::test_parse_and_lookup
+DoclangFieldItemNode.__init__	__init__(self: DoclangFieldItemNode) -> None	__init__(self) -> None	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangFieldItemNode.is_valid	is_valid(self: DoclangFieldItemNode) -> tuple[bool, str]	is_valid(self) -> tuple[bool, str]	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangFieldItemNode.is_valid_in	is_valid_in(self: DoclangFieldItemNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> tuple[bool, str]	is_valid_in(self, document: DoclangDocument, site: InsertionSite) -> tuple[bool, str]	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangFieldItemNode.validate_in	validate_in(self: DoclangFieldItemNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> ValidationReport	validate_in(self, document: DoclangDocument, site: InsertionSite) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangFieldItemNode.validate_local	validate_local(self: DoclangFieldItemNode) -> ValidationReport	validate_local(self) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangFieldRegionNode.__init__	__init__(self: DoclangFieldRegionNode) -> None	__init__(self) -> None	yes	gap: DoclangFieldRegionNode.__init__
+DoclangFieldRegionNode.is_valid	is_valid(self: DoclangFieldRegionNode) -> tuple[bool, str]	is_valid(self) -> tuple[bool, str]	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangFieldRegionNode.is_valid_in	is_valid_in(self: DoclangFieldRegionNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> tuple[bool, str]	is_valid_in(self, document: DoclangDocument, site: InsertionSite) -> tuple[bool, str]	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangFieldRegionNode.validate_in	validate_in(self: DoclangFieldRegionNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> ValidationReport	validate_in(self, document: DoclangDocument, site: InsertionSite) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangFieldRegionNode.validate_local	validate_local(self: DoclangFieldRegionNode) -> ValidationReport	validate_local(self) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangFootnoteNode.__init__	__init__(self: DoclangFootnoteNode, text: str = '') -> None	__init__(self, text: str='') -> None	yes	gap: DoclangFootnoteNode.__init__
+DoclangFootnoteNode.is_valid	is_valid(self: DoclangFootnoteNode) -> tuple[bool, str]	is_valid(self) -> tuple[bool, str]	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangFootnoteNode.is_valid_in	is_valid_in(self: DoclangFootnoteNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> tuple[bool, str]	is_valid_in(self, document: DoclangDocument, site: InsertionSite) -> tuple[bool, str]	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangFootnoteNode.validate_in	validate_in(self: DoclangFootnoteNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> ValidationReport	validate_in(self, document: DoclangDocument, site: InsertionSite) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangFootnoteNode.validate_local	validate_local(self: DoclangFootnoteNode) -> ValidationReport	validate_local(self) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangFormulaNode.__init__	__init__(self: DoclangFormulaNode, text: str = '') -> None	__init__(self, text: str='') -> None	yes	gap: DoclangFormulaNode.__init__
+DoclangFormulaNode.is_valid	is_valid(self: DoclangFormulaNode) -> tuple[bool, str]	is_valid(self) -> tuple[bool, str]	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangFormulaNode.is_valid_in	is_valid_in(self: DoclangFormulaNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> tuple[bool, str]	is_valid_in(self, document: DoclangDocument, site: InsertionSite) -> tuple[bool, str]	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangFormulaNode.validate_in	validate_in(self: DoclangFormulaNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> ValidationReport	validate_in(self, document: DoclangDocument, site: InsertionSite) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangFormulaNode.validate_local	validate_local(self: DoclangFormulaNode) -> ValidationReport	validate_local(self) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangHeadingNode.__init__	__init__(self: DoclangHeadingNode, text: str = '', level: typing.SupportsInt | typing.SupportsIndex = 1) -> None	__init__(self, text: str='', level: int=1) -> None	yes	gap: DoclangHeadingNode.__init__
+DoclangHeadingNode.is_valid	is_valid(self: DoclangHeadingNode) -> tuple[bool, str]	is_valid(self) -> tuple[bool, str]	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangHeadingNode.is_valid_in	is_valid_in(self: DoclangHeadingNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> tuple[bool, str]	is_valid_in(self, document: DoclangDocument, site: InsertionSite) -> tuple[bool, str]	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangHeadingNode.validate_in	validate_in(self: DoclangHeadingNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> ValidationReport	validate_in(self, document: DoclangDocument, site: InsertionSite) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangHeadingNode.validate_local	validate_local(self: DoclangHeadingNode) -> ValidationReport	validate_local(self) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangListNode.__init__	__init__(self: DoclangListNode, kind: str = 'unordered') -> None	__init__(self, kind: str='unordered') -> None	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangListNode.append_item	append_item(self: DoclangListNode, content: DoclangNode) -> None	append_item(self, content: DoclangNode) -> None	yes	gap: DoclangListNode.append_item
+DoclangListNode.append_item_text	append_item_text(self: DoclangListNode, text: str) -> None	append_item_text(self, text: str) -> None	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangListNode.append_to_item	append_to_item(self: DoclangListNode, index: typing.SupportsInt | typing.SupportsIndex, content: DoclangNode) -> None	append_to_item(self, index: int, content: DoclangNode) -> None	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangListNode.delete_item	delete_item(self: DoclangListNode, index: typing.SupportsInt | typing.SupportsIndex) -> None	delete_item(self, index: int) -> None	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangListNode.insert_item	insert_item(self: DoclangListNode, index: typing.SupportsInt | typing.SupportsIndex, content: DoclangNode) -> None	insert_item(self, index: int, content: DoclangNode) -> None	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangListNode.insert_item_text	insert_item_text(self: DoclangListNode, index: typing.SupportsInt | typing.SupportsIndex, text: str) -> None	insert_item_text(self, index: int, text: str) -> None	yes	gap: DoclangListNode.insert_item_text
+DoclangListNode.is_valid	is_valid(self: DoclangListNode) -> tuple[bool, str]	is_valid(self) -> tuple[bool, str]	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangListNode.is_valid_in	is_valid_in(self: DoclangListNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> tuple[bool, str]	is_valid_in(self, document: DoclangDocument, site: InsertionSite) -> tuple[bool, str]	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangListNode.item_count	item_count(self: DoclangListNode) -> int	item_count(self) -> int	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangListNode.validate_in	validate_in(self: DoclangListNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> ValidationReport	validate_in(self, document: DoclangDocument, site: InsertionSite) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangListNode.validate_local	validate_local(self: DoclangListNode) -> ValidationReport	validate_local(self) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangNode.append_child	append_child(self: DoclangNode, child: DoclangNode) -> None	append_child(self, child: DoclangNode) -> None	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangNode.append_text	append_text(self: DoclangNode, text: str) -> None	append_text(self, text: str) -> None	yes	test_native_editing::test_detached_nodes_are_copied_and_iterators_reject_edits
+DoclangNode.element	element(name: str) -> DoclangNode | element(tag: ElementTag) -> DoclangNode	element(name: str | ElementTag) -> DoclangNode	yes	test_native_editing::test_empty_parent_and_failed_edits
+DoclangNode.from_xml	from_xml(fragment: str) -> DoclangNode	from_xml(fragment: str) -> DoclangNode	yes	gap: DoclangNode.from_xml
+DoclangNode.insert_after	insert_after(self: DoclangNode, child_xpath: str, sibling: DoclangNode) -> None	insert_after(self, child_xpath: str, sibling: DoclangNode) -> None	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangNode.insert_before	insert_before(self: DoclangNode, child_xpath: str, sibling: DoclangNode) -> None	insert_before(self, child_xpath: str, sibling: DoclangNode) -> None	yes	test_native_editing::test_empty_parent_and_failed_edits
+DoclangNode.name	name(self: DoclangNode) -> str	name(self) -> str	yes	gap: DoclangNode.name
+DoclangNode.prepend_child	prepend_child(self: DoclangNode, child: DoclangNode) -> None	prepend_child(self, child: DoclangNode) -> None	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangNode.remove_attribute	remove_attribute(self: DoclangNode, name: str) -> None | remove_attribute(self: DoclangNode, name: AttributeName) -> None	remove_attribute(self, name: str | AttributeName) -> None	yes	gap: DoclangNode.remove_attribute
+DoclangNode.set_attribute	set_attribute(self: DoclangNode, name: str, value: str) -> None | set_attribute(self: DoclangNode, name: AttributeName, value: str) -> None	set_attribute(self, name: str | AttributeName, value: str) -> None	yes	test_native_editing::test_local_xsd_errors_and_contextual_checks_do_not_mutate_inputs
+DoclangNode.to_xml	to_xml(self: DoclangNode) -> str	to_xml(self) -> str	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangPictureNode.__init__	__init__(self: DoclangPictureNode, src: str = '') -> None	__init__(self, src: str='') -> None	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangPictureNode.is_valid	is_valid(self: DoclangPictureNode) -> tuple[bool, str]	is_valid(self) -> tuple[bool, str]	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangPictureNode.is_valid_in	is_valid_in(self: DoclangPictureNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> tuple[bool, str]	is_valid_in(self, document: DoclangDocument, site: InsertionSite) -> tuple[bool, str]	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangPictureNode.set_caption	set_caption(self: DoclangPictureNode, text: str) -> None	set_caption(self, text: str) -> None	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangPictureNode.set_src	set_src(self: DoclangPictureNode, uri: str) -> None	set_src(self, uri: str) -> None	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangPictureNode.set_tabular	set_tabular(self: DoclangPictureNode, table: DoclangNode) -> None	set_tabular(self, table: DoclangNode) -> None	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangPictureNode.validate_in	validate_in(self: DoclangPictureNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> ValidationReport	validate_in(self, document: DoclangDocument, site: InsertionSite) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangPictureNode.validate_local	validate_local(self: DoclangPictureNode) -> ValidationReport	validate_local(self) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangTableNode.__init__	__init__(self: DoclangTableNode, rows: typing.SupportsInt | typing.SupportsIndex, columns: typing.SupportsInt | typing.SupportsIndex) -> None	__init__(self, rows: int, columns: int) -> None	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangTableNode.append_to_cell	append_to_cell(self: DoclangTableNode, row: typing.SupportsInt | typing.SupportsIndex, column: typing.SupportsInt | typing.SupportsIndex, content: DoclangNode) -> None	append_to_cell(self, row: int, column: int, content: DoclangNode) -> None	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangTableNode.clear_cell	clear_cell(self: DoclangTableNode, row: typing.SupportsInt | typing.SupportsIndex, column: typing.SupportsInt | typing.SupportsIndex) -> None	clear_cell(self, row: int, column: int) -> None	yes	gap: DoclangTableNode.clear_cell
+DoclangTableNode.column_count	column_count(self: DoclangTableNode) -> int	column_count(self) -> int	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangTableNode.delete_column	delete_column(self: DoclangTableNode, index: typing.SupportsInt | typing.SupportsIndex) -> None	delete_column(self, index: int) -> None	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangTableNode.delete_row	delete_row(self: DoclangTableNode, index: typing.SupportsInt | typing.SupportsIndex) -> None	delete_row(self, index: int) -> None	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangTableNode.insert_column	insert_column(self: DoclangTableNode, index: typing.SupportsInt | typing.SupportsIndex) -> None	insert_column(self, index: int) -> None	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangTableNode.insert_row	insert_row(self: DoclangTableNode, index: typing.SupportsInt | typing.SupportsIndex) -> None	insert_row(self, index: int) -> None	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangTableNode.is_valid	is_valid(self: DoclangTableNode) -> tuple[bool, str]	is_valid(self) -> tuple[bool, str]	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangTableNode.is_valid_in	is_valid_in(self: DoclangTableNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> tuple[bool, str]	is_valid_in(self, document: DoclangDocument, site: InsertionSite) -> tuple[bool, str]	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangTableNode.row_count	row_count(self: DoclangTableNode) -> int	row_count(self) -> int	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangTableNode.set_caption	set_caption(self: DoclangTableNode, text: str) -> None	set_caption(self, text: str) -> None	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangTableNode.set_cell	set_cell(self: DoclangTableNode, row: typing.SupportsInt | typing.SupportsIndex, column: typing.SupportsInt | typing.SupportsIndex, content: DoclangNode) -> None	set_cell(self, row: int, column: int, content: DoclangNode) -> None	yes	test_native_editing::test_list_item_ranges_and_table_grid
+DoclangTableNode.validate_in	validate_in(self: DoclangTableNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> ValidationReport	validate_in(self, document: DoclangDocument, site: InsertionSite) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangTableNode.validate_local	validate_local(self: DoclangTableNode) -> ValidationReport	validate_local(self) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangTextNode.__init__	__init__(self: DoclangTextNode, text: str = '') -> None	__init__(self, text: str='') -> None	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangTextNode.is_valid	is_valid(self: DoclangTextNode) -> tuple[bool, str]	is_valid(self) -> tuple[bool, str]	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangTextNode.is_valid_in	is_valid_in(self: DoclangTextNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> tuple[bool, str]	is_valid_in(self, document: DoclangDocument, site: InsertionSite) -> tuple[bool, str]	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangTextNode.validate_in	validate_in(self: DoclangTextNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> ValidationReport	validate_in(self, document: DoclangDocument, site: InsertionSite) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangTextNode.validate_local	validate_local(self: DoclangTextNode) -> ValidationReport	validate_local(self) -> ValidationReport	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+DoclangVersion.__eq__	__eq__(self: DoclangVersion, arg0: DoclangVersion) -> bool	__eq__(self, other: object) -> bool	yes	gap: DoclangVersion.__eq__
+DoclangVersion.__ge__	__ge__(self: DoclangVersion, arg0: DoclangVersion) -> bool	__ge__(self, other: DoclangVersion) -> bool	yes	gap: DoclangVersion.__ge__
+DoclangVersion.__gt__	__gt__(self: DoclangVersion, arg0: DoclangVersion) -> bool	__gt__(self, other: DoclangVersion) -> bool	yes	gap: DoclangVersion.__gt__
+DoclangVersion.__init__	__init__(self: DoclangVersion, major: typing.SupportsInt | typing.SupportsIndex, minor: typing.SupportsInt | typing.SupportsIndex) -> None	__init__(self, major: int, minor: int) -> None	yes	test_native_vocabulary_version::test_versions_compare_numerically_and_dclx_inherits_the_api
+DoclangVersion.__le__	__le__(self: DoclangVersion, arg0: DoclangVersion) -> bool	__le__(self, other: DoclangVersion) -> bool	yes	gap: DoclangVersion.__le__
+DoclangVersion.__lt__	__lt__(self: DoclangVersion, arg0: DoclangVersion) -> bool	__lt__(self, other: DoclangVersion) -> bool	yes	gap: DoclangVersion.__lt__
+DoclangVersion.__ne__	__ne__(self: DoclangVersion, arg0: DoclangVersion) -> bool	runtime only	yes	gap: DoclangVersion.__ne__
+DoclangVersion.__repr__	__repr__(self: DoclangVersion) -> str	__repr__(self) -> str	yes	gap: DoclangVersion.__repr__
+DoclangVersion.__str__	__str__(self: DoclangVersion) -> str	__str__(self) -> str	yes	gap: DoclangVersion.__str__
+DoclangVersion.major	property	int	yes	gap: DoclangVersion.major
+DoclangVersion.minor	property	int	yes	gap: DoclangVersion.minor
+DoclangVersion.parse	parse(value: str) -> DoclangVersion	parse(value: str) -> DoclangVersion	yes	test_native_validation::test_native_matrix_covers_every_schema_assertion
+ElementTag.__eq__	__eq__(self: ElementTag, other: ElementTag, /) -> bool | __eq__(self: ElementTag, other: object, /) -> bool	runtime only	yes	gap: ElementTag.__eq__
+ElementTag.__hash__	__hash__(self: object, /) -> int	runtime only	yes	gap: ElementTag.__hash__
+ElementTag.__init__	__init__(self: ElementTag, value: typing.SupportsInt | typing.SupportsIndex) -> None	runtime only	yes	gap: ElementTag.__init__
+ElementTag.__ne__	__ne__(self: ElementTag, other: ElementTag, /) -> bool | __ne__(self: ElementTag, other: object, /) -> bool	runtime only	yes	gap: ElementTag.__ne__
+ElementTag.__repr__	__repr__(self: object, /) -> str	runtime only	yes	gap: ElementTag.__repr__
+ElementTag.__str__	__str__(self: object, /) -> str	runtime only	yes	gap: ElementTag.__str__
+ElementTag.audio	enum=0	declared enum member	yes	gap: ElementTag.audio
+ElementTag.bdiv	enum=1	declared enum member	yes	gap: ElementTag.bdiv
+ElementTag.bold	enum=2	declared enum member	yes	gap: ElementTag.bold
+ElementTag.caption	enum=3	declared enum member	yes	gap: ElementTag.caption
+ElementTag.chapter	enum=4	declared enum member	yes	gap: ElementTag.chapter
+ElementTag.checkbox	enum=5	declared enum member	yes	gap: ElementTag.checkbox
+ElementTag.ched	enum=6	declared enum member	yes	gap: ElementTag.ched
+ElementTag.code	enum=7	declared enum member	yes	gap: ElementTag.code
+ElementTag.content	enum=8	declared enum member	yes	gap: ElementTag.content
+ElementTag.corn	enum=9	declared enum member	yes	gap: ElementTag.corn
+ElementTag.cover	enum=10	declared enum member	yes	gap: ElementTag.cover
+ElementTag.custom	enum=11	declared enum member	yes	gap: ElementTag.custom
+ElementTag.default_resolution	enum=12	declared enum member	yes	gap: ElementTag.default_resolution
+ElementTag.description	enum=13	declared enum member	yes	gap: ElementTag.description
+ElementTag.doclang	enum=14	declared enum member	yes	gap: ElementTag.doclang
+ElementTag.ecel	enum=15	declared enum member	yes	gap: ElementTag.ecel
+ElementTag.fcel	enum=16	declared enum member	yes	gap: ElementTag.fcel
+ElementTag.field_heading	enum=17	declared enum member	yes	gap: ElementTag.field_heading
+ElementTag.field_item	enum=18	declared enum member	yes	gap: ElementTag.field_item
+ElementTag.field_region	enum=19	declared enum member	yes	gap: ElementTag.field_region
+ElementTag.footnote	enum=20	declared enum member	yes	gap: ElementTag.footnote
+ElementTag.formula	enum=21	declared enum member	yes	gap: ElementTag.formula
+ElementTag.frame	enum=22	declared enum member	yes	gap: ElementTag.frame
+ElementTag.group	enum=23	declared enum member	yes	gap: ElementTag.group
+ElementTag.handwriting	enum=24	declared enum member	yes	gap: ElementTag.handwriting
+ElementTag.head	enum=25	declared enum member	yes	gap: ElementTag.head
+ElementTag.heading	enum=26	declared enum member	yes	gap: ElementTag.heading
+ElementTag.hint	enum=27	declared enum member	yes	gap: ElementTag.hint
+ElementTag.hours	enum=29	declared enum member	yes	gap: ElementTag.hours
+ElementTag.href	enum=28	declared enum member	yes	gap: ElementTag.href
+ElementTag.index	enum=30	declared enum member	yes	gap: ElementTag.index
+ElementTag.italic	enum=31	declared enum member	yes	gap: ElementTag.italic
+ElementTag.key	enum=32	declared enum member	yes	gap: ElementTag.key
+ElementTag.label	enum=33	declared enum member	yes	gap: ElementTag.label
+ElementTag.layer	enum=34	declared enum member	yes	gap: ElementTag.layer
+ElementTag.lcel	enum=35	declared enum member	yes	gap: ElementTag.lcel
+ElementTag.ldiv	enum=36	declared enum member	yes	gap: ElementTag.ldiv
+ElementTag.list	enum=37	declared enum member	yes	gap: ElementTag.list
+ElementTag.location	enum=38	declared enum member	yes	gap: ElementTag.location
+ElementTag.marker	enum=39	declared enum member	yes	gap: ElementTag.marker
+ElementTag.meta	enum=40	declared enum member	yes	gap: ElementTag.meta
+ElementTag.minutes	enum=41	declared enum member	yes	gap: ElementTag.minutes
+ElementTag.msecs	enum=42	declared enum member	yes	gap: ElementTag.msecs
+ElementTag.name	name(self: object, /) -> str	runtime only	yes	gap: ElementTag.name
+ElementTag.nl	enum=43	declared enum member	yes	gap: ElementTag.nl
+ElementTag.page_break	enum=44	declared enum member	yes	gap: ElementTag.page_break
+ElementTag.page_footer	enum=45	declared enum member	yes	gap: ElementTag.page_footer
+ElementTag.page_header	enum=46	declared enum member	yes	gap: ElementTag.page_header
+ElementTag.picture	enum=47	declared enum member	yes	gap: ElementTag.picture
+ElementTag.rhed	enum=48	declared enum member	yes	gap: ElementTag.rhed
+ElementTag.rtl	enum=49	declared enum member	yes	gap: ElementTag.rtl
+ElementTag.seconds	enum=50	declared enum member	yes	gap: ElementTag.seconds
+ElementTag.src	enum=51	declared enum member	yes	gap: ElementTag.src
+ElementTag.srow	enum=52	declared enum member	yes	gap: ElementTag.srow
+ElementTag.strikethrough	enum=53	declared enum member	yes	gap: ElementTag.strikethrough
+ElementTag.subscript	enum=54	declared enum member	yes	gap: ElementTag.subscript
+ElementTag.summary	enum=55	declared enum member	yes	gap: ElementTag.summary
+ElementTag.superscript	enum=56	declared enum member	yes	gap: ElementTag.superscript
+ElementTag.table	enum=57	declared enum member	yes	gap: ElementTag.table
+ElementTag.tabular	enum=58	declared enum member	yes	gap: ElementTag.tabular
+ElementTag.text	enum=59	declared enum member	yes	gap: ElementTag.text
+ElementTag.thread	enum=60	declared enum member	yes	gap: ElementTag.thread
+ElementTag.track	enum=61	declared enum member	yes	gap: ElementTag.track
+ElementTag.ucel	enum=62	declared enum member	yes	gap: ElementTag.ucel
+ElementTag.underline	enum=63	declared enum member	yes	gap: ElementTag.underline
+ElementTag.value	enum=64	declared enum member	yes	gap: ElementTag.value
+ElementTag.voice	enum=65	declared enum member	yes	gap: ElementTag.voice
+ElementTag.xcel	enum=66	declared enum member	yes	gap: ElementTag.xcel
+ElementTag.xref	enum=67	declared enum member	yes	gap: ElementTag.xref
+InsertionSite.after	after(sibling_xpath: str) -> InsertionSite	after(sibling_xpath: str) -> InsertionSite	yes	gap: InsertionSite.after
+InsertionSite.append_child	append_child(parent_xpath: str) -> InsertionSite	append_child(parent_xpath: str) -> InsertionSite	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+InsertionSite.before	before(sibling_xpath: str) -> InsertionSite	before(sibling_xpath: str) -> InsertionSite	yes	gap: InsertionSite.before
+InsertionSite.prepend_child	prepend_child(parent_xpath: str) -> InsertionSite	prepend_child(parent_xpath: str) -> InsertionSite	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+OtslToken.__eq__	__eq__(self: OtslToken, other: OtslToken, /) -> bool | __eq__(self: OtslToken, other: object, /) -> bool	runtime only	yes	gap: OtslToken.__eq__
+OtslToken.__hash__	__hash__(self: object, /) -> int	runtime only	yes	gap: OtslToken.__hash__
+OtslToken.__init__	__init__(self: OtslToken, value: typing.SupportsInt | typing.SupportsIndex) -> None	runtime only	yes	gap: OtslToken.__init__
+OtslToken.__ne__	__ne__(self: OtslToken, other: OtslToken, /) -> bool | __ne__(self: OtslToken, other: object, /) -> bool	runtime only	yes	gap: OtslToken.__ne__
+OtslToken.__repr__	__repr__(self: object, /) -> str	runtime only	yes	gap: OtslToken.__repr__
+OtslToken.__str__	__str__(self: object, /) -> str	runtime only	yes	gap: OtslToken.__str__
+OtslToken.ch	enum=2	declared enum member	yes	gap: OtslToken.ch
+OtslToken.co	enum=4	declared enum member	yes	gap: OtslToken.co
+OtslToken.ec	enum=1	declared enum member	yes	gap: OtslToken.ec
+OtslToken.fc	enum=0	declared enum member	yes	gap: OtslToken.fc
+OtslToken.lc	enum=6	declared enum member	yes	gap: OtslToken.lc
+OtslToken.name	name(self: object, /) -> str	runtime only	yes	gap: OtslToken.name
+OtslToken.nl	enum=9	declared enum member	yes	gap: OtslToken.nl
+OtslToken.rh	enum=3	declared enum member	yes	gap: OtslToken.rh
+OtslToken.sr	enum=5	declared enum member	yes	gap: OtslToken.sr
+OtslToken.uc	enum=7	declared enum member	yes	gap: OtslToken.uc
+OtslToken.value	descriptor	runtime only	yes	gap: OtslToken.value
+OtslToken.xc	enum=8	declared enum member	yes	gap: OtslToken.xc
+ValidationReport.first_error	first_error(self: ValidationReport) -> str	first_error(self) -> str	yes	gap: ValidationReport.first_error
+ValidationReport.ok	ok(self: ValidationReport) -> bool	ok(self) -> bool	yes	gap: ValidationReport.ok
+ValidationReport.schematron_errors	property	schematron_errors(self) -> list[dict[str, Any]]	yes	test_native_validation::test_document_validation_is_explicit
+ValidationReport.scope	property	scope(self) -> str	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+ValidationReport.xsd_errors	property	xsd_errors(self) -> list[dict[str, Any]]	yes	test_native_editing::test_local_xsd_errors_and_contextual_checks_do_not_mutate_inputs
+_DoclangIterator.__iter__	__iter__(self: _DoclangIterator) -> _DoclangIterator	runtime only	internal	gap: _DoclangIterator.__iter__
+_DoclangIterator.__next__	__next__(self: _DoclangIterator) -> object	runtime only	internal	gap: _DoclangIterator.__next__
+_hash	_hash(arg0: str) -> int	runtime only	internal	gap: _hash
+_schematron_errors_xml	_schematron_errors_xml(xml: str, allow_empty_namespace: bool = False) -> list	_schematron_errors_xml(xml: str | bytes, allow_empty_namespace: bool=False) -> list[dict[str, Any]]	internal	test_native_validation::test_native_assertion_has_passing_and_failing_case
+attribute_name_from_string	attribute_name_from_string(arg0: str) -> AttributeName | None	attribute_name_from_string(value: str) -> AttributeName	yes	test_native_vocabulary_version::test_vocabulary_covers_schema_elements_and_attributes
+element_tag_from_string	element_tag_from_string(arg0: str) -> ElementTag | None	element_tag_from_string(value: str) -> ElementTag	yes	test_native_vocabulary_version::test_vocabulary_covers_schema_elements_and_attributes
+otsl_token_from_string	otsl_token_from_string(arg0: str) -> OtslToken | None	otsl_token_from_string(value: str) -> OtslToken	yes	test_native_vocabulary_version::test_otsl_short_names_round_trip
+xml_name	xml_name(arg0: ElementTag) -> str | xml_name(arg0: AttributeName) -> str | xml_name(arg0: OtslToken) -> str	xml_name(value: ElementTag) -> str | xml_name(value: AttributeName) -> str | xml_name(value: OtslToken) -> str	yes	test_native_vocabulary_version::test_vocabulary_covers_schema_elements_and_attributes

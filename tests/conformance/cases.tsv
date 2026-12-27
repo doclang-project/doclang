@@ -1,0 +1,15 @@
+id	fixture	operation	arguments	outcome	expected
+doc.empty	empty	version	{}	ok	"0.7"
+doc.lookup	text	at	{"xpath":"/doclang[1]/text[1]"}	ok	"A"
+doc.missing	text	at	{"xpath":"/doclang[1]/text[2]"}	diagnostic	"not found"
+doc.reload	text	read_xml	{"xml":"<doclang>"}	rejected	{"valid":false,"xml":"","diagnostic":"could not parse DocLang XML"}
+doc.bounds	empty	iter_nodes	{"limit":0}	invalid_argument	"limit must be between 1 and 100000"
+edit.copy	empty	append_then_modify_input	{"text":"A","suffix":"B"}	ok	{"path":"/doclang[1]/text[1]","text":"A"}
+cursor.owner	text	drop_parent_then_next	{}	ok	"A"
+cursor.changed	text	append_then_next	{"text":"B"}	stale	"changed during iteration"
+validation.good	tests/data/valid/ok_caption_multiple.dclg	validate	{}	ok	{"scope":"document","ok":true,"first_error":""}
+validation.bad	tests/data/invalid/nok_br_element.dclg	validate	{}	ok	{"scope":"document","ok":false,"first_xsd_line":4}
+archive.source	package	source_roundtrip	{"hex":"410042","mime":"application/pdf"}	ok	{"hex":"410042","mime":"application/pdf"}
+archive.empty	package	query_entities	{"name":"missing"}	ok	[]
+archive.hash	package	hash	{"text":"FeSe"}	ok	389609625538333940
+archive.copy	text	wrap_then_edit_original	{"text":"B"}	ok	1

@@ -1,3 +1,12 @@
+## Unreleased
+
+* **Breaking Python API change** — `DocLangXDocument.properties()`, `instances()`, `entities()`,
+  `relations()` and their `query_*` methods now return lists of dictionaries. Use
+  `doc.entities()[0]["name"]` in place of `doc.entities().loc[0, "name"]`.
+  Empty results return `[]`. Callers using pandas can build a DataFrame with
+  `pd.DataFrame.from_records(doc.entities(), columns=["type", "subtype", "name", "ehash", "count"])`
+  and set any required dtypes explicitly.
+
 ## [v0.12.0](https://github.com/doclang-project/doclang/releases/tag/v0.12.0)
 
 * add surface element (#257)

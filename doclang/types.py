@@ -24,3 +24,38 @@ class PackageIssue(TypedDict):
 class PackageReport(TypedDict):
     ok: bool
     errors: list[PackageIssue]
+
+
+class PropertyRecord(TypedDict):
+    type: str
+    xpath: str
+    label: str
+    confidence: float
+
+
+class InstanceRecord(TypedDict):
+    type: str
+    subtype: str
+    xpath: str
+    conf: float
+    ehash: int
+    ihash: int
+    char_i: int
+    char_j: int
+    name: str
+    original: str
+
+
+class EntityRecord(TypedDict):
+    type: str
+    subtype: str
+    name: str
+    ehash: int
+    count: int
+
+
+class RelationRecord(TypedDict):
+    name: str
+    conf: float
+    hash_i: int
+    hash_j: int

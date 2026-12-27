@@ -1,0 +1,74 @@
+# Native API baseline
+
+This is the compatibility reference for step 1 of the [binding migration](../../.plans/planned/native-bindings.md). It describes the current pybind11 extension. C function names, ABI ownership conventions and Rust signatures remain proposals until the first public library is built.
+
+## Reproduction and results
+
+The isolated build used a Git archive of `ee15c2f` with the already approved annotation changes from the working tree overlaid before building. Those changes affect the extension, stubs, record types, package tests and changelog. A plain checkout of this commit returns DataFrames. Use the modified baseline when comparing backends. The temporary checkout excluded the developer environment and reference repositories.
+
+The baseline ran on macOS arm64 with CPython 3.13.18, pytest 8.4.2, AppleClang 21 and LibXml2 2.9.13. Run the first command block in the plan, then run `uv run --no-sync python -m pytest -q --tb=no` independently because the hook chain stops at the first formatting failure. Run formatting hooks in a disposable copy because Ruff can edit files.
+
+| Check | Observed outcome |
+| --- | --- |
+| Frozen CI group and editable extension | Installed successfully. The CI group pulls pandas transitively. An additional Python 3.12 native test run blocked pandas imports. |
+| CMake, Python disabled, both test switches enabled | Build succeeded. Six core tests and one validation test passed. |
+| Full pytest | 946 passed, 17 skipped, 12 failed. One duplicate ZIP member warning from the malformed archive test. |
+| Six native Python files with pandas blocked | 171 passed and the same 12 failed. All nine X-document tests passed. |
+| Pre-commit | After formatting the record change, Ruff formatting and lint, clang-format, mypy, reference sync and lock checks passed. Pytest ran separately against the rebuilt extension and reproduced all 12 failure IDs with 946 passes and 17 skips. All seven C++ tests passed again. |
+| Shared table | All 14 cases matched the current extension in direct Python probes. Consumers in steps 3–7 must implement the same cases. |
+
+### Failures to track before switching
+
+Compare exact node IDs and causes on each build. Keep all tests enabled. The schema assertion inventory, ten valid fixtures and vocabulary round trip require separate reconciliation against the merged schemas. A failed baseline gives no evidence that a later failure with a different diagnostic is acceptable.
+
+```text
+tests/test_native_validation.py::test_native_matrix_covers_every_schema_assertion
+tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_location_off_page]
+tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_location_quad]
+tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_surface]
+tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_track_blocks_out_of_order]
+tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_track_chapters_same_start]
+tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_track_cue_block_empty]
+tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_track_cue_block_without_timestamp]
+tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_track_mixed]
+tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_track_semantic_transcript]
+tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_track_turn_element_head]
+tests/test_native_vocabulary_version.py::test_vocabulary_covers_schema_elements_and_attributes
+```
+
+### Performance reference
+
+Single local sample for trend comparison. A fresh process took 44.3 ms to import doclang. With `tests/data/valid/ok_caption_multiple.dclg` read into memory as XML, the median of five batches of 100 operations was 1.02 µs per document construction, 15.31 µs per `list(d)`, 33.10 µs per `d.validate()` and 2565 µs per `x.read_bytes(b) and x.write_bytes()` where `x = DocLangXDocument(d)` and `b = x.write_bytes()`. Process peak RSS was 37,126,144 bytes for the combined run. Repeat on the same host and compare equivalent release wheels in step 9. These measurements are descriptive and carry no CI thresholds.
+
+## Reading the operation ledger
+
+[The TSV inventory](native-api.tsv) has 292 rows for the module's own functions, registered methods, constructors, properties, protocol helpers and enum members. Inherited operations use the defining class row. The package export column refers to the top-level symbol or owning class. The package additionally exports `DoclangXDocument` as an alias of `DocLangXDocument`. Preserve identity and Python inheritance. Exclude compiler internals, pickle plumbing and the pybind11 conduit from the SDK.
+
+Runtime signatures come from the built extension's registration docstrings and enum values. Stub entries come from the syntax tree of `doclang/_native.pyi`. Read the file as literal tab-separated text without CSV quoting. Overloads use a vertical bar with spaces. A candidate names the first matching test by attribute spelling or constructor call. Common names can match another type. Review the receiver and overload before counting a candidate as coverage. The 152 explicit gaps include individual enum values and generated protocol methods. They identify work for the shared suite. They do not imply the operation is broken.
+
+### Binding differences and decisions
+
+- `src/pybind/doclang_module.cpp` registers private `_hash` without a stub and exposes the public static package hash operation. Preserve both during parity testing. Keep the private helper internal. The private iterator implements next and iteration. The stub exposes the iterator protocol to callers.
+- All four enum member sets match the stub. Snapshot integer values for comparison, including the escaped Python spelling `class_`. Review new schema spellings separately from the existing runtime inventory. Avoid automatically deriving permanent ABI numbers from C++ declaration order.
+- `xml_name` has three overloaded positional calls. The runtime rejects `value=` despite the stub's named parameter. Use positional calls in compatibility tests and mark the future stub argument positional-only. Keep the keyword-only XPath on `at`. Preserve the default lookup mode and the separate empty and XML constructors.
+- The XML Schematron helper accepts bytes and strings in practice. The generated runtime signature displays str. Preserve both inputs from the maintained stub. Python integer protocols in pybind11 signatures can be broader than the annotated int. Verify overflow, negative values and keyword spelling with representative calls before replacing casters.
+- Native list and dictionary returns carry less information in runtime signatures than the stub. Preserve the record definitions in `doclang/types.py`. The four annotation readers and four query methods return lists of independent dictionaries with native header order. Preserve large hashes as Python integers, native float precision and empty lists. Compare field names and values by operation.
+- Keep the public validator in `doclang/validation.py` working with the native validation report. Test the raised Python validation exception separately from the report and the optional SaxonC file validation path.
+
+## Ownership and observable behavior
+
+| Operation | Baseline and wrapper obligation | Shared case or Python evidence |
+| --- | --- | --- |
+| Create and load | A default document can be invalid. The empty factory creates a valid version 0.7 root. Malformed XML reload returns false, clears XML, invalidates the document and records a parse diagnostic. A successful subsequent read clears the diagnostic. | doc.empty, doc.reload and test_parse_errors_and_recovery |
+| Lookup | A missing path yields an empty string and sets last_error. A successful text lookup yields decoded content. Retain the distinction from invalid call arguments. | doc.lookup, doc.missing |
+| Edit | Insertion copies the detached node, returns a one-based XPath and permits reuse of the input. Later edits of the input leave the inserted content intact. Rejected root deletion preserves the tree. | edit.copy and test_empty_parent_and_failed_edits |
+| Traverse | A live cursor keeps the owner alive. An edit after cursor creation must be detected before the next dereference. Python raises RuntimeError containing the change diagnostic. Normal exhaustion raises StopIteration. Bounded traversal rejects a zero limit with ValueError. | cursor.owner, cursor.changed, doc.bounds |
+| Validate | A well-formed document may still fail schema checks. Return a report with scope, separate XSD and Schematron issues and first error. The invalid fixture parses successfully. Compare structured line numbers and issue identifiers across libraries. Localized XML diagnostic prose may differ. | validation.good, validation.bad |
+| Package | Constructing an archive from a document snapshots its XML. Getting a role returns a detached document. Clearing a role yields None on a subsequent get. Loading plain XML resets package state. Distinguish missing source, empty bytes and arbitrary binary bytes. | archive.copy, archive.source and test_sidecars_clear_and_plain_xml_replaces_dclx_state |
+| Write and query | Preserve stale-write rejection, per-category override flags, filters and exact hash values. Compare package entries by path and decompressed bytes, excluding variable ZIP timestamps. | archive.empty, archive.hash and test_dclx_tables_queries_and_round_trip |
+
+## Shared case format
+
+Read [cases.tsv](../../tests/conformance/cases.tsv) as UTF-8 with one header, literal tabs and JSON arguments and expectations. Fixture paths are relative to the repository root. The built-in fixtures are the empty factory, a new package and a text document containing `<doclang><text>A</text></doclang>`. Each case gets a fresh fixture. Compare the expected subset of fields exactly. Interpret diagnostic strings as required substrings. For failed reload compare the diagnostic prefix before the colon. For a missing lookup also require an empty return. Rejected means a false result, invalid_argument means an input error and stale means an invalidated iterator. The validation.bad result is a successful report call with a negative validity flag.
+
+For edit.copy, append a text node under /doclang[1], modify the original node and look up the returned path. For cursor.owner, release the original document reference before advancing. For cursor.changed, create the cursor and append another text node before advancing. For archive.copy, wrap the text document, append to the original and count the package items. For archive.source, wrap an empty document with the given source, write to bytes and read into a fresh package. Decode the returned bytes as hex for comparison. Preserve exact unsigned integers when parsing expected JSON.
