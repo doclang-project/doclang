@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 from doclang.tokenization import get_special_tokens
 
 SPEC_PATH = Path(__file__).resolve().parents[1] / "spec.md"
@@ -62,3 +64,15 @@ def test_location_tokens_respect_max_resolution() -> None:
     tokens = get_special_tokens(max_resolution=3)
     location_tokens = [t for t in tokens if t.startswith('<location value="')]
     assert location_tokens == ['<location value="0"/>', '<location value="1"/>', '<location value="2"/>']
+
+
+def test_location_tokens_cover_the_off_page_margin() -> None:
+    tokens = get_special_tokens(max_resolution=3, off_page_margin=2)
+    location_values = [int(t[len('<location value="') : -len('"/>')]) for t in tokens if t.startswith("<location ")]
+    assert location_values == [0, 1, 2, -2, -1, 3, 4]  # the page's values first
+    assert len(tokens) == len(set(tokens))
+
+
+def test_off_page_margin_must_not_be_negative() -> None:
+    with pytest.raises(ValueError, match="off_page_margin"):
+        get_special_tokens(off_page_margin=-1)

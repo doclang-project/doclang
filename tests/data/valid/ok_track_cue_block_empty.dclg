@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doclang xmlns="https://www.doclang.ai/ns/v0">
+  <!-- a cue block may be empty -->
+  <track>
+    <bdiv/>
+    <bdiv/>
+    <seconds value="2"/>
+    Hello.
+  </track>
+</doclang>

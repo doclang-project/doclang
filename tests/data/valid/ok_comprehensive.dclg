@@ -408,6 +408,9 @@ Third line</content>
     <rtl>right-to-left</rtl>, and <handwriting>handwritten</handwriting>.
   </text>
 
+  <!-- Redactions -->
+  <text>Signed by <redaction/> on behalf of <redaction>█████</redaction>.</text>
+
   <!-- Example 24: Nested new formatting -->
   <text>
     <bold><strikethrough>Bold strikethrough</strikethrough></bold> and

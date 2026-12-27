@@ -15,7 +15,7 @@
 
   <!-- ============================================ -->
   <!-- NOTE: Element head order is enforced by XSD element_head group -->
-  <!-- Schematron only validates structural tokens (ldiv for lists, cell tokens for tables) -->
+  <!-- Schematron only validates structural tokens (ldiv for lists, cell tokens for tables, bdiv for tracks) -->
   <!-- ============================================ -->
 
   <!-- ============================================ -->
@@ -107,7 +107,7 @@
     <sch:rule context="dl:text | dl:heading | dl:code | dl:formula | dl:caption | dl:description | dl:summary |
                        dl:page_header | dl:page_footer | dl:footnote | dl:picture | dl:marker |
                        dl:field_region | dl:field_heading | dl:field_item | dl:key | dl:value |
-                       dl:group | dl:voice | dl:chapter | dl:cover | dl:frame | dl:audio">
+                       dl:group | dl:surface | dl:voice | dl:chapter | dl:cover | dl:frame | dl:audio">
       <sch:let name="header-elements" value="dl:label | dl:thread | dl:xref | dl:href | dl:layer | dl:location | dl:caption | dl:description | dl:summary | dl:custom"/>
 
       <sch:let name="text-before-header" value="text()[following-sibling::*[self::dl:label or self::dl:thread or self::dl:xref or self::dl:href or self::dl:layer or self::dl:location or self::dl:caption or self::dl:description or self::dl:summary or self::dl:custom]]"/>
@@ -159,80 +159,59 @@
   </sch:pattern>
 
   <!-- ============================================ -->
-  <!-- LOCATION: value must be within [0, axis_limit) -->
+  <!-- LOCATION: values are any integers; values outside [0, axis_limit) lie outside the page -->
   <!-- axis_limit precedence: location@resolution, head/default_resolution axis, fallback 512 -->
   <!-- ============================================ -->
 
-  <sch:pattern id="location-value-range">
-    <sch:rule context="dl:location">
-      <sch:let name="location-index" value="count(preceding-sibling::dl:location) + 1"/>
-      <sch:let name="is-x-axis" value="$location-index mod 2 = 1"/>
+  <!-- ============================================ -->
+  <!-- LOCATION BLOCK: a run of consecutive location siblings; 4 (bounding box) or 8 (quadrilateral) -->
+  <!-- (an element may hold several element heads, e.g. a list item's or table cell's, hence one block per run) -->
+  <!-- ============================================ -->
+
+  <sch:pattern id="location-block">
+    <sch:rule context="dl:location[not(preceding-sibling::*[1][self::dl:location])]">
+      <sch:let name="stop" value="following-sibling::*[not(self::dl:location)][1]"/>
+      <sch:let name="block" value="(., following-sibling::dl:location[empty($stop) or . &lt;&lt; $stop])"/>
+
+      <!-- each value normalized by its effective resolution: location@resolution, else head/default_resolution, else 512 -->
       <sch:let name="doc-default-width" value="if (/dl:doclang/dl:head[1]/dl:default_resolution[1]/@width)
                                                then number(/dl:doclang/dl:head[1]/dl:default_resolution[1]/@width)
                                                else 512"/>
       <sch:let name="doc-default-height" value="if (/dl:doclang/dl:head[1]/dl:default_resolution[1]/@height)
                                                 then number(/dl:doclang/dl:head[1]/dl:default_resolution[1]/@height)
                                                 else 512"/>
-      <sch:let name="axis-limit" value="if (@resolution)
-                                       then number(@resolution)
-                                       else if ($is-x-axis)
-                                       then $doc-default-width
-                                       else $doc-default-height"/>
+      <sch:let name="norm" value="for $i in 1 to count($block) return
+                                    number($block[$i]/@value)
+                                    div (if ($block[$i]/@resolution) then number($block[$i]/@resolution)
+                                         else if ($i mod 2 = 1) then $doc-default-width else $doc-default-height)"/>
 
-      <sch:assert test="number(@value) ge 0 and number(@value) lt $axis-limit">
-        Location value must satisfy 0 &lt;= value &lt; axis_limit.
-        Found value=<sch:value-of select="@value"/>, axis_limit=<sch:value-of select="$axis-limit"/>,
-        axis=<sch:value-of select="if ($is-x-axis) then 'x' else 'y'"/>,
-        location-index=<sch:value-of select="$location-index"/>.
+      <sch:assert test="count($block) = (4, 8)">
+        Location block must consist of either 4 or 8 consecutive location elements.
+        Found <sch:value-of select="count($block)"/>.
       </sch:assert>
-    </sch:rule>
-  </sch:pattern>
 
-  <!-- ============================================ -->
-  <!-- LOCATION BLOCK: enforce x0<=x1 and y0<=y1 -->
-  <!-- ============================================ -->
-
-  <sch:pattern id="location-block-order">
-    <sch:rule context="*[dl:location]">
-      <sch:let name="x0" value="number(dl:location[1]/@value)"/>
-      <sch:let name="y0" value="number(dl:location[2]/@value)"/>
-      <sch:let name="x1" value="number(dl:location[3]/@value)"/>
-      <sch:let name="y1" value="number(dl:location[4]/@value)"/>
-
-      <!-- Effective resolution for each coordinate -->
-      <sch:let name="doc-default-width" value="if (/dl:doclang/dl:head[1]/dl:default_resolution[1]/@width)
-                                               then number(/dl:doclang/dl:head[1]/dl:default_resolution[1]/@width)
-                                               else 512"/>
-      <sch:let name="doc-default-height" value="if (/dl:doclang/dl:head[1]/dl:default_resolution[1]/@height)
-                                                then number(/dl:doclang/dl:head[1]/dl:default_resolution[1]/@height)
-                                                else 512"/>
-
-      <sch:let name="x0-res" value="if (dl:location[1]/@resolution)
-                                     then number(dl:location[1]/@resolution)
-                                     else $doc-default-width"/>
-      <sch:let name="y0-res" value="if (dl:location[2]/@resolution)
-                                     then number(dl:location[2]/@resolution)
-                                     else $doc-default-height"/>
-      <sch:let name="x1-res" value="if (dl:location[3]/@resolution)
-                                     then number(dl:location[3]/@resolution)
-                                     else $doc-default-width"/>
-      <sch:let name="y1-res" value="if (dl:location[4]/@resolution)
-                                     then number(dl:location[4]/@resolution)
-                                     else $doc-default-height"/>
-
-      <sch:let name="x0-norm" value="$x0 div $x0-res"/>
-      <sch:let name="y0-norm" value="$y0 div $y0-res"/>
-      <sch:let name="x1-norm" value="$x1 div $x1-res"/>
-      <sch:let name="y1-norm" value="$y1 div $y1-res"/>
-
-      <sch:assert test="$x0-norm le $x1-norm and $y0-norm le $y1-norm">
-        Location block must satisfy x0_norm &lt;= x1_norm and y0_norm &lt;= y1_norm,
+      <!-- bounding box: x0_norm <= x1_norm and y0_norm <= y1_norm -->
+      <sch:assert test="count($block) ne 4 or ($norm[1] le $norm[3] and $norm[2] le $norm[4])">
+        Location block of 4 must satisfy x0_norm &lt;= x1_norm and y0_norm &lt;= y1_norm,
         where *_norm is each coordinate normalized by its effective resolution.
-        Found:
-        x0=<sch:value-of select="$x0"/>, x0_res=<sch:value-of select="$x0-res"/>, x0_norm=<sch:value-of select="$x0-norm"/>,
-        x1=<sch:value-of select="$x1"/>, x1_res=<sch:value-of select="$x1-res"/>, x1_norm=<sch:value-of select="$x1-norm"/>,
-        y0=<sch:value-of select="$y0"/>, y0_res=<sch:value-of select="$y0-res"/>, y0_norm=<sch:value-of select="$y0-norm"/>,
-        y1=<sch:value-of select="$y1"/>, y1_res=<sch:value-of select="$y1-res"/>, y1_norm=<sch:value-of select="$y1-norm"/>.
+        Found (normalized): x0=<sch:value-of select="$norm[1]"/>, y0=<sch:value-of select="$norm[2]"/>,
+        x1=<sch:value-of select="$norm[3]"/>, y1=<sch:value-of select="$norm[4]"/>.
+      </sch:assert>
+
+      <!-- quadrilateral: strictly convex, corners in clockwise order; in page coordinates (y pointing down)
+           every turn from one edge to the next has a positive cross product -->
+      <sch:let name="turns" value="if (count($block) ne 8) then () else
+                                     for $a in 1 to 4, $b in ($a mod 4) + 1, $c in ($b mod 4) + 1 return
+                                       ($norm[2 * $b - 1] - $norm[2 * $a - 1]) * ($norm[2 * $c] - $norm[2 * $b])
+                                       - ($norm[2 * $b] - $norm[2 * $a]) * ($norm[2 * $c - 1] - $norm[2 * $b - 1])"/>
+      <sch:assert test="every $turn in $turns satisfies $turn gt 0">
+        Location block of 8 must describe a strictly convex quadrilateral with its corners in clockwise order
+        (not self-intersecting, no three corners on a line), whereby each coordinate is normalized by its effective resolution.
+        Found corners (normalized):
+        (<sch:value-of select="$norm[1]"/>, <sch:value-of select="$norm[2]"/>),
+        (<sch:value-of select="$norm[3]"/>, <sch:value-of select="$norm[4]"/>),
+        (<sch:value-of select="$norm[5]"/>, <sch:value-of select="$norm[6]"/>),
+        (<sch:value-of select="$norm[7]"/>, <sch:value-of select="$norm[8]"/>).
       </sch:assert>
     </sch:rule>
   </sch:pattern>
@@ -385,7 +364,7 @@
   </sch:pattern>
 
   <!-- ============================================ -->
-  <!-- TRACK CUE BLOCK: must open with a start timestamp; no text before it -->
+  <!-- TRACK CUE BLOCK: no text before its start timestamp, when it has one -->
   <!-- The cue block is the run of siblings after a <bdiv/> up to the next <bdiv/> -->
   <!-- ============================================ -->
 
@@ -400,14 +379,34 @@
       <sch:let name="text-before-first-elem" value="$cue-content[self::text()][normalize-space(.) != '']
                                                     [not($first-elem) or . &lt;&lt; $first-elem]"/>
 
-      <sch:assert test="not($first-elem) or $first-elem[self::dl:hours or self::dl:minutes or self::dl:seconds]">
-        A track cue block must begin with a start timestamp: its first element must be hours, minutes or seconds.
-        Found: <sch:value-of select="if ($first-elem) then name($first-elem) else 'nothing'"/>
-      </sch:assert>
-
-      <sch:assert test="empty($text-before-first-elem)">
+      <sch:assert test="empty($text-before-first-elem) or not($first-elem[self::dl:hours or self::dl:minutes or self::dl:seconds])">
         A track cue block must not contain non-whitespace text before its start timestamp.
         Found: '<sch:value-of select="normalize-space(string-join($text-before-first-elem, ''))"/>'
+      </sch:assert>
+    </sch:rule>
+  </sch:pattern>
+
+  <!-- ============================================ -->
+  <!-- VIRTUAL TEXT IN TRACKS: Element head must precede content -->
+  <!-- A transcript turn (content after a <bdiv/> or a <voice>, up to the next of either) -->
+  <!-- acts as a virtual <text> and must follow the same element head rules -->
+  <!-- ============================================ -->
+
+  <sch:pattern id="track-virtual-text-element-head">
+    <sch:rule context="dl:track/dl:bdiv | dl:track/dl:voice">
+      <sch:let name="next-turn" value="following-sibling::*[self::dl:bdiv or self::dl:voice][1]"/>
+      <sch:let name="turn-content" value="if ($next-turn)
+                                          then following-sibling::node()[. &lt;&lt; $next-turn]
+                                          else following-sibling::node()"/>
+
+      <sch:let name="header-elements" value="$turn-content[self::dl:label or self::dl:thread or self::dl:xref or self::dl:href or self::dl:layer or self::dl:location or self::dl:caption or self::dl:description or self::dl:summary or self::dl:custom]"/>
+
+      <!-- compared by position in the document (not by value: e.g. empty elements would all be equal) -->
+      <sch:let name="text-before-header" value="$turn-content[self::text()][normalize-space(.) != ''][. &lt;&lt; $header-elements[1]]"/>
+
+      <sch:assert test="empty($text-before-header)">
+        In transcript turns (virtual text), property elements in the element head (label, thread, xref, href, layer, location, caption, description, summary, custom) must appear before any non-whitespace text content.
+        Found non-whitespace text before element head: '<sch:value-of select="normalize-space(string-join($text-before-header, ''))"/>'
       </sch:assert>
     </sch:rule>
   </sch:pattern>
@@ -450,75 +449,10 @@
     </sch:rule>
   </sch:pattern>
 
-  <!-- ============================================ -->
-  <!-- TRACK CUE BLOCK: cue blocks appear in non-decreasing order of start time -->
-  <!-- (blocks may still overlap, e.g. simultaneous speakers) -->
-  <!-- ============================================ -->
 
-  <sch:pattern id="track-cue-block-sequence">
-    <sch:rule context="dl:track/dl:bdiv[preceding-sibling::dl:bdiv]">
-      <sch:let name="prev-bdiv" value="preceding-sibling::dl:bdiv[1]"/>
-
-      <sch:let name="s1" value="following-sibling::dl:seconds[1]"/>
-      <sch:let name="m1" value="$s1/preceding-sibling::*[1][self::dl:minutes]"/>
-      <sch:let name="h1" value="if ($m1) then $m1/preceding-sibling::*[1][self::dl:hours] else $s1/preceding-sibling::*[1][self::dl:hours]"/>
-      <sch:let name="ms1" value="$s1/following-sibling::*[1][self::dl:msecs]"/>
-      <sch:let name="start-ms" value="3600000 * (if ($h1) then number($h1/@value) else 0)
-                                      + 60000 * (if ($m1) then number($m1/@value) else 0)
-                                      + 1000 * number($s1/@value)
-                                      + (if ($ms1) then number($ms1/@value) else 0)"/>
-
-      <sch:let name="ps1" value="$prev-bdiv/following-sibling::dl:seconds[1]"/>
-      <sch:let name="pm1" value="$ps1/preceding-sibling::*[1][self::dl:minutes]"/>
-      <sch:let name="ph1" value="if ($pm1) then $pm1/preceding-sibling::*[1][self::dl:hours] else $ps1/preceding-sibling::*[1][self::dl:hours]"/>
-      <sch:let name="pms1" value="$ps1/following-sibling::*[1][self::dl:msecs]"/>
-      <sch:let name="prev-start-ms" value="3600000 * (if ($ph1) then number($ph1/@value) else 0)
-                                           + 60000 * (if ($pm1) then number($pm1/@value) else 0)
-                                           + 1000 * number($ps1/@value)
-                                           + (if ($pms1) then number($pms1/@value) else 0)"/>
-
-      <sch:assert test="$start-ms ge $prev-start-ms">
-        Track cue blocks must appear in non-decreasing order of start time.
-        Found this cue block start=<sch:value-of select="$start-ms"/>ms, previous cue block start=<sch:value-of select="$prev-start-ms"/>ms.
-      </sch:assert>
-    </sch:rule>
-  </sch:pattern>
 
   <!-- ============================================ -->
-  <!-- TRACK CHAPTER: a <chapter> marks a boundary at its cue block's start time; -->
-  <!-- consecutive chapter boundaries must be strictly increasing (no two chapters at one instant) -->
-  <!-- ============================================ -->
-
-  <sch:pattern id="track-chapter-strictly-increasing">
-    <sch:rule context="dl:track/dl:chapter[preceding-sibling::dl:chapter]">
-      <!-- start time of the cue block this <chapter> belongs to (first timestamp run after its <bdiv>) -->
-      <sch:let name="s1" value="preceding-sibling::dl:bdiv[1]/following-sibling::dl:seconds[1]"/>
-      <sch:let name="m1" value="$s1/preceding-sibling::*[1][self::dl:minutes]"/>
-      <sch:let name="h1" value="if ($m1) then $m1/preceding-sibling::*[1][self::dl:hours] else $s1/preceding-sibling::*[1][self::dl:hours]"/>
-      <sch:let name="ms1" value="$s1/following-sibling::*[1][self::dl:msecs]"/>
-      <sch:let name="start-ms" value="3600000 * (if ($h1) then number($h1/@value) else 0)
-                                      + 60000 * (if ($m1) then number($m1/@value) else 0)
-                                      + 1000 * number($s1/@value)
-                                      + (if ($ms1) then number($ms1/@value) else 0)"/>
-
-      <sch:let name="ps1" value="preceding-sibling::dl:chapter[1]/preceding-sibling::dl:bdiv[1]/following-sibling::dl:seconds[1]"/>
-      <sch:let name="pm1" value="$ps1/preceding-sibling::*[1][self::dl:minutes]"/>
-      <sch:let name="ph1" value="if ($pm1) then $pm1/preceding-sibling::*[1][self::dl:hours] else $ps1/preceding-sibling::*[1][self::dl:hours]"/>
-      <sch:let name="pms1" value="$ps1/following-sibling::*[1][self::dl:msecs]"/>
-      <sch:let name="prev-start-ms" value="3600000 * (if ($ph1) then number($ph1/@value) else 0)
-                                           + 60000 * (if ($pm1) then number($pm1/@value) else 0)
-                                           + 1000 * number($ps1/@value)
-                                           + (if ($pms1) then number($pms1/@value) else 0)"/>
-
-      <sch:assert test="$start-ms gt $prev-start-ms">
-        Each chapter must begin strictly later than the previous chapter; two chapters cannot mark the same instant.
-        Found this chapter start=<sch:value-of select="$start-ms"/>ms, previous chapter start=<sch:value-of select="$prev-start-ms"/>ms.
-      </sch:assert>
-    </sch:rule>
-  </sch:pattern>
-
-  <!-- ============================================ -->
-  <!-- TRACK CUE BLOCK: an <audio> clip spans [start, end], so its cue block needs an end time -->
+  <!-- TRACK CUE BLOCK: an <audio> clip spans [start, end], so a cue block with a start time and an <audio> needs an end time -->
   <!-- ============================================ -->
 
   <sch:pattern id="track-audio-requires-end">
@@ -528,8 +462,8 @@
                                  then following-sibling::*[following-sibling::dl:bdiv[1] is $next-bdiv]
                                  else following-sibling::*"/>
 
-      <sch:assert test="not($cue[self::dl:audio]) or count($cue[self::dl:seconds]) = 2">
-        A track cue block with an audio clip must carry an end time; the clip spans the cue block's interval [start, end].
+      <sch:assert test="not($cue[self::dl:audio]) or count($cue[self::dl:seconds]) != 1">
+        A track cue block with a start time and an audio clip must also carry an end time; the clip spans the cue block's interval [start, end].
       </sch:assert>
     </sch:rule>
   </sch:pattern>

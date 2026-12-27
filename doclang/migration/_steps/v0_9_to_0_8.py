@@ -6,7 +6,7 @@ import re
 
 from lxml import etree
 
-from doclang.migration._tree import Changes, is_element, local_name, remove_keeping_tail
+from doclang.migration._tree import Changes, is_element, local_name, remove_keeping_tail, unwrap
 
 _WHITESPACE = " \t\r\n"
 # The source's terms, as of this step (kept here, so that the step does not change with later versions):
@@ -110,30 +110,7 @@ def _reduce_markers(root: etree._Element, changes: Changes) -> None:
     for element in dropped:  # recorded first, in document order: changing the tree shifts the positions
         remove_keeping_tail(element)
     for element in reversed(unwrapped):  # inner ones first
-        _unwrap(element)
-
-
-def _unwrap(element: etree._Element) -> None:
-    """Replace ``element`` by its content."""
-    parent = element.getparent()
-    assert parent is not None
-    previous = element.getprevious()
-    text = element.text or ""
-    if previous is not None:
-        previous.tail = (previous.tail or "") + text or None
-    else:
-        parent.text = (parent.text or "") + text or None
-    position = parent.index(element)
-    children = list(element)
-    if children:
-        children[-1].tail = (children[-1].tail or "") + (element.tail or "") or None
-    elif previous is not None:
-        previous.tail = (previous.tail or "") + (element.tail or "") or None
-    else:
-        parent.text = (parent.text or "") + (element.tail or "") or None
-    parent.remove(element)
-    for offset, child in enumerate(children):
-        parent.insert(position + offset, child)
+        unwrap(element)
 
 
 def _formatting(element: etree._Element | None) -> bool:

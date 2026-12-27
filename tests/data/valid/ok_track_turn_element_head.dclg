@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doclang xmlns="https://www.doclang.ai/ns/v0">
+  <!-- the text of a turn is a virtual <text>: it may begin with an element head -->
+  <track>
+    <label value="conversation"/>
+    <bdiv/>
+    <voice>user</voice>
+    What is the sum of the first <formula>n</formula> terms of an arithmetic progression?
+    <voice>assistant</voice>
+    <label value="note"/>
+    Pairing the first and last terms.
+    <voice>assistant</voice>
+    It is <formula>S_n = \frac{n}{2}(a_1 + a_n)</formula>.
+    <bdiv/>
+    <seconds value="3"/>
+    <location value="10"/><location value="20"/><location value="300"/><location value="40"/>
+    Unattributed, with a location.
+  </track>
+</doclang>

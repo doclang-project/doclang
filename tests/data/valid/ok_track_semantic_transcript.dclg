@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doclang xmlns="https://www.doclang.ai/ns/v0">
+  <!-- a transcript may hold semantic elements, as a list item -->
+  <track>
+    <label value="conversation"/>
+    <bdiv/>
+    <voice>user</voice>
+    <text>The function <formula>g(x)</formula> satisfies</text>
+    <formula>g(x+y) = g(x) + g(y)</formula>
+    <text>Given <formula>g(3) = 4</formula>, find <formula>g(10)</formula>.</text>
+    <bdiv/>
+    <voice>assistant</voice>
+    <group>
+      <text>Apply additivity to <formula>g(3)</formula>:</text>
+      <formula>g(3) = 3g(1)</formula>
+    </group>
+    <text>By additivity, <formula>g(1) = 4/3</formula>, so:</text>
+    <formula>g(10) = 10g(1) = \frac{40}{3}</formula>
+    <bdiv/>
+    <seconds value="12"/>
+    <voice>user</voice>
+    <text>And in code?</text>
+    <voice>assistant</voice>
+    <code><label value="Python"/><content>g = lambda x: 4 * x / 3</content></code>
+    <list>
+      <ldiv/>valid for any real <formula>x</formula>
+    </list>
+  </track>
+</doclang>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doclang xmlns="https://www.doclang.ai/ns/v0">
+  <text>
+    <location value="100"/><location value="300"/>
+    <location value="250"/><location value="300"/>
+    <location value="400"/><location value="300"/>
+    <location value="100"/><location value="350"/>
+    Three corners on a line.
+  </text>
+</doclang>

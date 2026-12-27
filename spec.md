@@ -1,6 +1,6 @@
 # DocLang: Universal AI Document Format
 
-Version: 0.10
+Version: 0.12
 
 ## Introduction
 
@@ -40,6 +40,7 @@ The following documents are referred to in the text in such a way that some or a
 5. IETF RFC 3986: Uniform Resource Identifier (URI): Generic Syntax
 6. IETF RFC 2397: The "data" URL scheme
 7. Semantic Versioning 2.0.0 (semver.org)
+8. IETF RFC 3987: Internationalized Resource Identifiers (IRIs)
 
 ## Terms and definitions
 
@@ -91,6 +92,9 @@ An implementation may act in one or more of the following roles.
 
 **CDATA**
 Character data
+
+**IRI**
+Internationalized resource identifier
 
 **LLM**
 Large language model
@@ -178,7 +182,7 @@ The XML content of a semantic element begins with an *element head*, which is a 
 - [`<thread>`](#thread) (optional)
 - [`<xref>`](#xref) or [`<href>`](#href) (mutually exclusive, optional)
 - [`<layer>`](#layer) (optional)
-- optional sequence of 4 [`<location>`](#location)s, whereby values are interpreted in alternating axis order, as `x_min, y_min, x_max, y_max` (after resolution normalization), w.r.t. the top-left corner of the page
+- optional sequence of 4 or 8 [`<location>`](#location)s, whereby values are interpreted in alternating axis order (after resolution normalization), w.r.t. the top-left corner of the page: 4 as `x_min, y_min, x_max, y_max` of an upright bounding box, 8 as the corners `x0, y0, x1, y1, x2, y2, x3, y3` of a quadrilateral, clockwise from the top-left corner of the upright content
 - [`<caption>`](#caption) (optional, may be repeated)
 - [`<description>`](#description) (optional)
 - [`<summary>`](#summary) (optional)
@@ -244,8 +248,7 @@ The rules below do not apply to attribute values, which are subject to XML attri
 
 A *text block* is defined as any of the following:
 - the body of an element in which raw text is allowed directly (raw text content type "Allowed" in [Annex A](#annex-a-normative-reference)), unless that element is part of another text block (e.g. `<bold>` within `<text>`);
-- the body of a virtual [`<text>`](#text);
-- the spoken text of a transcript turn (see [`<track>`](#track)).
+- the body of a virtual [`<text>`](#text).
 
 When reading a text block, XML comments and processing instructions within it, as well as the [element heads](#element-head) of the elements within it, are disregarded, as if they were removed. The elements of such element heads are read separately: e.g. a `<caption>` forms a text block of its own, to which the same rules apply.
 
@@ -278,6 +281,16 @@ This reads as `Water (H₂O) is clear and odorless. This keeps two  spaces as wr
 | one space between `odorless.` and `This` | rule 3: the line break and indentation read as a single space |
 | `two  spaces` keeps both spaces | `<content>` is literal |
 
+### IRI references
+
+The `uri` attribute of [`<href>`](#href) and [`<src>`](#src) is an IRI reference [8]: either an absolute IRI (e.g. `https://example.com/image.jpg` or a `data:` URI [6]) or a relative reference (e.g. `assets/chart.svg`). Relative references resolve against the location of the DocLang instance itself, as defined in [5], section 5.
+
+Producers MUST emit valid IRI references, percent-encoding characters not allowed in them (e.g. `my chart.png` → `my%20chart.png`). If a value cannot be made valid without changing its meaning, producers SHOULD omit the `<href>` or `<src>` element. Consumers SHOULD tolerate invalid values.
+
+Note: The schema type `xs:anyURI` does not enforce this syntax.
+
+For security considerations, see [Annex E](#annex-e-informative-security-considerations).
+
 ### Subclasses
 
 For core document components like `<picture>` or `<code>`, a subclass may be indicated via the [`<label>`](#label) element. DocLang provides some recommended value domains (see [Recommendations](#annex-c-informative-recommendations)), but for extensibility purposes, the label value is not to be validated.
@@ -308,6 +321,8 @@ For recommendations, see [Annex C](#annex-c-informative-recommendations).
 
 For planned extensions, see [Annex D](#annex-d-informative-future-extensions).
 
+For security considerations, see [Annex E](#annex-e-informative-security-considerations).
+
 A reference toolkit for DocLang is provided by the [DocLang Project](https://github.com/doclang-project).
 
 ## Usage examples
@@ -328,7 +343,7 @@ In the simplest document example, document elements are in a flat list,
 </doclang>
 ```
 
-In case of page-layout information, the coordinates are provided only at the semantic element level. Coordinates are not allowed at the group level.
+In case of page-layout information, the coordinates are provided at the semantic element level.
 
 ```xml
 <doclang>
@@ -357,10 +372,9 @@ In case of page-layout information, the coordinates are provided only at the sem
 ### Pictures
 
 Pictures are captured with the `<picture>` element and may be specialized via the `class` attribute, as detailed
-in the [reference](#picture). The picture data can be provided via the `<src>` element as a URI [5] capturing the image
-either by reference (e.g. https URL) or as base64-encoded data (data URI [6]).
+in the [reference](#picture). The picture data can be provided via the [`<src>`](#src) element as an IRI reference (see [IRI references](#iri-references)), capturing the image either by linking to it (e.g. an `https` URL) or as base64-encoded data (a `data:` URI [6]).
 
-Picture by reference URI:
+Picture by URL:
 
 ```xml
 <picture>
@@ -470,14 +484,16 @@ seq 1 5 | while read n; do echo $n; done</content>
 
 ### Math and equations
 
-All math is authored as LaTeX inside <formula>, whether in standalone blocks or inlined within a semantic element (similar to code).
+All math is authored as LaTeX inside `<formula>`, whether in standalone blocks or inlined within a semantic element (similar to code).
+
+For recommendations on representing math next to scripts and symbols, see [Representing scripts, symbols and math](#representing-scripts-symbols-and-math).
 
 Inline formula:
 
 ```xml
 <text>
   The famous relation <formula>E = mc^2</formula> connects mass and energy.
-  For small x, <formula>\sin x \approx x - x^3/3!</formula> holds.
+  For small <formula>x</formula>, <formula>\sin x \approx x - x^3/3!</formula> holds.
   The binomial: <formula>(a+b)^n = \sum_{k=0}^n \binom{n}{k} a^{n-k} b^k</formula>.
 </text>
 ```
@@ -1592,20 +1608,20 @@ Detailed examples can be seen here: [Form Examples](/examples/form/form-examples
 
 ### Tracks
 
-A `<track>` captures a time-aligned media transcript — subtitles, captions, or diarized speech associated with an audio or video recording. It is a [semantic element](#semantic-elements) and may begin with an [element head](#element-head).
+A `<track>` captures a sequence of cue blocks, each of which may carry [`<voice>`](#voice) attributions and may be aligned with a timeline — for example, a media transcript (subtitles, captions, or diarized speech associated with an audio or video recording) or a conversation. It is a [semantic element](#semantic-elements) and may begin with an [element head](#element-head).
 
 The body of a `<track>` may begin with a single `<cover>` — a representative image for the track as a whole (podcast artwork, a poster, a title card). It has the same shape as `<frame>` (an optional element head followed by an optional [`<src>`](#src)).
 
-The rest of the body is a sequence of *cue blocks*. Each cue block is introduced by a `<bdiv/>` delimiter (analogous to `<ldiv/>` for lists): the first cue block must be a `<bdiv/>`, and a cue block spans everything between two sibling `<bdiv/>` elements (or until `</track>`).
+The rest of the body is a sequence of *cue blocks*. Each cue block is introduced by a `<bdiv/>` delimiter and spans everything between two sibling `<bdiv/>` elements (or until `</track>`).
 
-A cue block consists of, in order:
+A cue block consists of, in order (see [Timing](#timing) for what its times mean):
 
-- a **start time** (mandatory): a run of `<hours value="H"/>`, `<minutes value="M"/>`, `<seconds value="S"/>`, `<msecs value="MS"/>` in that order. Only `<seconds>` is required; `<hours>`, `<minutes>` and `<msecs>` each default to `0` when omitted. `<seconds>` anchors the run, so two consecutive runs stay unambiguous.
-- an **end time** (optional): the same run shape, immediately following the start time. A cue block covers the inclusive interval `[start, end]`. When the end time is omitted it is taken to equal the start time, i.e. the cue block is the single instant `[start, start]` — for example, the timestamp of a `<frame>` or a point annotation.
+- an optional **start time**: a run of `<hours value="H"/>`, `<minutes value="M"/>`, `<seconds value="S"/>`, `<msecs value="MS"/>` in that order. Only `<seconds>` is required; `<hours>`, `<minutes>` and `<msecs>` each default to `0` when omitted. `<seconds>` anchors the run, so two consecutive runs stay unambiguous.
+- an optional **end time**, after a start time: the same run shape.
 - an optional `<chapter>` — a chapter or section title (see [Chapters](#chapters) below), handled like [`<text>`](#text): it may carry its own element head and inline [formatting](#formatting).
-- an optional `<frame>` — a still image for the cue block's start time, with an optional element head and an optional [`<src>`](#src). Typically a video frame, but equally a slide, a keyframe, or any representative still for that moment. A point sample; valid on any cue block. (For a track-wide image, use `<cover>` instead.)
-- an optional `<audio>` — the recording over the cue block's interval `[start, end]`, with the same shape as `<frame>`. It is a temporal crop of the track's audio, the way a [`<picture>`](#picture) crop corresponds to its page region; the timestamps are authoritative and the clip is a best-effort fragment. Requires the cue block to carry an end time.
-- an optional **transcript**: a sequence of speaker turns. A turn is an optional `<voice>` (the speaker attribution, which may itself be styled) followed by the spoken text with inline [formatting](#formatting); it runs until the next `<voice>` or the end of the cue block. An empty `<voice/>` ends the current speaker's turn — the text after it is unattributed. How unattributed text is interpreted — e.g. as an unknown speaker, no speaker (e.g. a sound description), continuation of the last named speaker, etc. — is application-defined.
+- an optional `<frame>` — a still image for the cue block, with an optional element head and an optional [`<src>`](#src): with a start time, the still at that time. Typically a video frame, but equally a slide, a keyframe, or any representative still for that moment. (For a track-wide image, use `<cover>` instead.)
+- an optional `<audio>` — the recording of the cue block, with the same shape as `<frame>`. With a start time, it is the recording over the cue block's interval `[start, end]`: a temporal crop of the track's audio. The timestamps, not the clip, are authoritative. Without a start time, it is the recording of the cue block, with no time of its own (for example, one audio file per utterance).
+- an optional **transcript**: a sequence of turns. A turn is an optional [`<voice>`](#voice) (the attribution, e.g. a speaker or a role in a conversation) followed by its content, which can be a virtual [`<text>`](#text) or any semantic element sequence. A turn runs until the next `<voice>` or the end of the cue block, and its attribution covers all of its content. An empty `<voice/>` ends the current turn. The content after it is unattributed. How unattributed content is interpreted (for example as an unknown speaker, a sound description, or a continuation of the last named speaker) is application-defined.
 
 Minimal cue block (start time and one line of text) — `<hours>`, `<minutes>` and `<msecs>` omitted:
 
@@ -1657,7 +1673,7 @@ Crossing the hour mark, and an unattributed turn:
 </track>
 ```
 
-The kind of a track —for example whether it is audio-only or video— is not modelled explicitly. A producer that wants to record it may do so informally with a [`<label>`](#label) in the track's element head (`audio`, `video`, `podcast`, `screencast` etc.); label values are open and not validated. For instance:
+The kind of a track —for example whether it is audio-only or video— is not modelled explicitly. A producer that wants to record it may do so informally with a [`<label>`](#label) in the track's element head (`audio`, `video`, `podcast`, `screencast`, `conversation` etc.); label values are open and not validated. For instance:
 
 ```xml
 <track>
@@ -1670,9 +1686,30 @@ The kind of a track —for example whether it is audio-only or video— is not m
 </track>
 ```
 
+A conversation without timing, with turns as virtual [`<text>`](#text)s or as semantic elements:
+
+```xml
+<track>
+  <label value="conversation"/>
+  <bdiv/>
+  <voice>user</voice>
+  How is compound interest computed?
+  <bdiv/>
+  <voice>assistant</voice>
+  <text>After <formula>n</formula> years at rate <formula>r</formula>, a principal <formula>P</formula> grows to:</text>
+  <formula>A = P(1 + r)^n</formula>
+  <bdiv/>
+  <voice>user</voice>
+  And in Python?
+  <bdiv/>
+  <voice>assistant</voice>
+  <code><label value="Python"/><content>def compound(p, r, n): return p * (1 + r) ** n</content></code>
+</track>
+```
+
 #### Chapters
 
-A cue block may carry a `<chapter>` — a chapter or section title — placed just after its timestamps (before any `<frame>`). A `<chapter>` **marks a boundary at its cue block's start time and nothing else**: the chapter runs from that instant until the next cue block that carries a `<chapter>` (or `</track>`). The cue block's own end time bounds its transcript and audio, not the chapter. The stretch before the first `<chapter>` is unchaptered.
+A cue block may carry a `<chapter>` — a chapter or section title. A `<chapter>` **marks a boundary at its cue block's start time and nothing else**: the chapter runs from that instant until the next cue block that carries a `<chapter>` (or `</track>`). The cue block's own end time bounds its transcript and audio, not the chapter. The stretch before the first `<chapter>` is unchaptered. In a cue block without a start time, a `<chapter>` marks a boundary at its cue block's position in the track.
 
 Chapters therefore form a **flat partition** of the timeline: no nesting, no overlap, no explicit chapter end. "Which chapter is active at time *T*?" is answered by the last `<chapter>` at or before *T*.
 
@@ -1694,17 +1731,36 @@ Chapters therefore form a **flat partition** of the timeline: no nesting, no ove
 
 Because only the start time counts, a chapter boundary may fall inside an earlier, still-open cue block. Given a cue block with `<chapter>A</chapter>` starting at `01:00` and one with `<chapter>B</chapter>` starting at `01:15`, chapter A is `[01:00, 01:15)` and B begins at `01:15` — even if A's cue block carries transcript out to `01:30`.
 
-Chapters MUST begin at strictly increasing times — two chapters cannot mark the same instant. A `<chapter>` has no attributes in this version; nesting would be a future `level` attribute.
+#### Timing
 
-Notes:
+A cue block with a start time covers the inclusive interval `[start, end]` of the track's timeline — e.g., for a recording, the stretch played back between those times. Without an end time, it is the single instant `[start, start]` — for example, the timestamp of a `<frame>` or a point annotation. A cue block without a start time has no position on the timeline.
 
-- A `<track>` body may open with one `<cover>` (a track-wide image); the first cue block, and every non-empty `<track>` body, then begins with a `<bdiv/>`. There must be no text before the first cue block, nor between a `<bdiv/>` and its start time.
-- Every timestamp run carries `<seconds>` (the only required component); an end time, when present, must not be earlier than the start time. Cue-block intervals are inclusive of both endpoints; a missing end time means the interval `[start, start]`.
-- Cue blocks appear in non-decreasing order of start time. They may still overlap — for example, two speakers talking at once. When two cue blocks share a start time, their relative order is not further constrained (end times are not used as a tie-breaker).
-- A `<frame>` is the still at the cue block's start time. An `<audio>` clip is the recording over `[start, end]`, so a cue block with an `<audio>` must have an end time. Its duration is expected to correspond to `end − start`, but small differences from codec framing and encoder padding are normal and not significant; the timestamps, not the clip, are authoritative, and DocLang does not decode media to check this.
-- A `<chapter>`, when present, comes after the timestamps and before any `<frame>`. It defines a chapter boundary at the cue block's start time only — see [Chapters](#chapters).
-- `<msecs value="…"/>` accepts any integer in `[0, 999]`.
-- `<cover>`, `<bdiv>`, `<chapter>`, `<frame>`, `<audio>`, `<voice>`, and the timestamp elements are only meaningful inside a `<track>`.
+A transcript without timing — for example one whose timing is unknown or was not kept — is a track whose cue blocks have no start times:
+
+```xml
+<track>
+  <bdiv/>
+  <chapter>Introduction</chapter>
+  <voice>John</voice>Hi Mary!
+  <voice>Mary</voice>Hello John!
+  <bdiv/>
+  <frame><src uri="assets/slides/1.png"/></frame>
+  <audio><src uri="assets/clips/2.opus"/></audio>
+  <voice>John</voice>Let's look at the first slide.
+</track>
+```
+
+#### Track rules
+
+- A `<track>` body may open with one `<cover>`; the first cue block, and every non-empty `<track>` body, then begins with a `<bdiv/>`. There must be no text before the first cue block.
+- The parts of a cue block come in the order listed above; an end time can only occur when a start time is present.
+- There must be no text between a `<bdiv/>` and its start time.
+- `<minutes>` and `<seconds>` are integers in `[0, 59]`, `<msecs>` in `[0, 999]`, and `<hours>` any non-negative integer.
+- An end time must not be earlier than its start time.
+- A cue block with a start time and an `<audio>` must have an end time.
+- `<cover>`, `<bdiv>`, `<chapter>`, `<frame>`, `<audio>`, `<voice>`, and the timestamp elements may only appear inside a `<track>`.
+
+DocLang does not check the times of different cue blocks against each other. For recommendations, see [Annex C](#annex-c-informative-recommendations); how consumers interpret a track that does not follow them is application-defined.
 
 ### Split structure
 
@@ -1740,7 +1796,7 @@ under `<text>`, not mixed `<text>` and `<picture>`).
   <thread thread_id="1"/>
   <location value="10"/><location value="20"/>
   <location value="30"/><location value="40"/>
-  where τ<subscript>x,y,z</subscript> are the Pauli matrices acting
+  where <formula>\tau_{x,y,z}</formula> are the Pauli matrices acting
   on Nambu space. We consider a circular-shaped boundary, the nor-
 </text>
 
@@ -1759,7 +1815,7 @@ under `<text>`, not mixed `<text>` and `<picture>`).
   <thread thread_id="1"/>
   <location value="30"/><location value="40"/>
   <location value="50"/><location value="60"/>
-  mal direction of the boundary tangent for arbitrary angle θ is
+  mal direction of the boundary tangent for arbitrary angle <formula>\theta</formula> is
   <formula><!-- ... --></formula>
   <!-- ... -->
 </text>
@@ -1980,7 +2036,7 @@ Cross-references can be captured using the `<xref>` element as part of the eleme
 
 #### Hyperlinks
 
-Hyperlinks can be captured using the `<href>` element as part of the element head, for pointing to a URI.
+Hyperlinks can be captured using the [`<href>`](#href) element as part of the element head, for linking to a resource identified by an IRI reference (see [IRI references](#iri-references)).
 
 Basic example:
 
@@ -1990,12 +2046,12 @@ Basic example:
 </text>
 ```
 
-Hyperink from a non-text element:
+Hyperlink from a non-text element:
 ```xml
 <text>Click on the image below:</text>
 <picture>
-  <href uri="https://www.example.com"/>  <!-- the target URI -->
-  <src uri="https://www.example.com/image.jpg"/>  <!-- the image source URI -->
+  <href uri="https://www.example.com"/>  <!-- the target IRI reference -->
+  <src uri="https://www.example.com/image.jpg"/>  <!-- the image source IRI reference -->
 </picture>
 ```
 
@@ -2040,6 +2096,18 @@ Superscript and subscript:
 <text>
   1<superscript>st</superscript> question: What is the formula for water?
   Answer: H<subscript>2</subscript>O.
+</text>
+```
+
+For recommendations on when to use superscript and subscript rather than a formula or a Unicode character, see [Representing scripts, symbols and math](#representing-scripts-symbols-and-math).
+
+### Redactions
+
+A text redaction is captured with [`<redaction>`](#redaction), optionally containing what remains visible, e.g. asterisks or block glyphs:
+
+```xml
+<text>
+  The contract was signed by <redaction/> on behalf of the company.
 </text>
 ```
 
@@ -2214,7 +2282,7 @@ None (empty element).
 
 ##### `<text>`
 
-Represents a piece of cohesive text as that would appear in a paragraph. A list item, or a cell of a [`<table>`](#table), [`<index>`](#index) or [`<tabular>`](#tabular), may also consist of raw text, optionally preceded by an element head, without wrapping [`<text>`](#text) tags. Such content is called a *virtual [`<text>`](#text)* and is interpreted exactly as if it were wrapped in [`<text>`](#text) tags.
+Represents a piece of cohesive text as that would appear in a paragraph. A list item, a cell of a [`<table>`](#table), [`<index>`](#index) or [`<tabular>`](#tabular), or a transcript turn of a [`<track>`](#track)'s cue block, may also consist of raw text, optionally preceded by an element head, without wrapping [`<text>`](#text) tags. Such content is called a *virtual [`<text>`](#text)* and is interpreted exactly as if it were wrapped in [`<text>`](#text) tags.
 
 ###### Allowed context
 
@@ -2352,8 +2420,8 @@ Any context that allows semantic elements.
 
 | Content type | Allowed / Not allowed |
 | --- | --- |
-| Element head | TRUE, also on cell level in case of virtual [`<text>`](#text) |
-| Raw text | Only on cell level, in case of virtual [`<text>`](#text) |
+| Element head | TRUE, also on list item level in case of virtual [`<text>`](#text) |
+| Raw text | Only on list item level, in case of virtual [`<text>`](#text) |
 | Primary semantic elements | Allowed |
 
 ##### `<table>`
@@ -2498,6 +2566,47 @@ None
 | Raw text | Not allowed |
 | Primary semantic elements | Allowed |
 
+##### `<surface>`
+
+Represents a physical surface, such as a sheet of paper, a screen or a sign, e.g. each of the two pages of a book spread.
+
+###### Allowed context
+
+Any context that allows semantic elements.
+
+###### Attributes
+
+None
+
+###### Allowed content types
+
+| Content type | Allowed / Not allowed |
+| --- | --- |
+| Element head | Allowed |
+| Raw text | Not allowed |
+| Primary semantic elements | Allowed |
+
+###### Example
+
+```xml
+<doclang>
+  <surface>
+    <location value="40"/><location value="62"/><location value="250"/><location value="48"/>
+    <location value="262"/><location value="470"/><location value="38"/><location value="478"/>
+    <page_header>Chapter 3</page_header>
+    <text>The left page of the book spread...</text>
+    <page_footer>41</page_footer>
+  </surface>
+  <surface>
+    <location value="262"/><location value="48"/><location value="474"/><location value="60"/>
+    <location value="478"/><location value="476"/><location value="262"/><location value="470"/>
+    <page_header>Chapter 3</page_header>
+    <text>...continues on the right page.</text>
+    <page_footer>42</page_footer>
+  </surface>
+</doclang>
+```
+
 ##### `<field_heading>`
 
 Field heading within a `<field_region>; analogous to [`<heading>`](#heading) but scoped to field structures.
@@ -2624,7 +2733,7 @@ None
 
 ##### `<track>`
 
-Captures a time-aligned media transcript (subtitles, captions, or diarized speech). The body may open with a single [`<cover>`](#cover) (a track-wide image), then a sequence of cue blocks, each introduced by a [`<bdiv>`](#bdiv) delimiter; a non-empty [`<track>`](#track) body must begin with a [`<cover>`](#cover) or a [`<bdiv>`](#bdiv). A cue block carries a mandatory start time, an optional end time (each a run of [`<hours>`](#hours)/[`<minutes>`](#minutes)/[`<seconds>`](#seconds)/[`<msecs>`](#msecs)), an optional [`<chapter>`](#chapter), an optional [`<frame>`](#frame), an optional [`<audio>`](#audio), and an optional transcript of [`<voice>`](#voice)-attributed turns.
+Captures a sequence of cue blocks, which may carry [`<voice>`](#voice) attributions and be aligned with a timeline, e.g. a media transcript (subtitles, captions, or diarized speech) or a conversation. The body may open with a single [`<cover>`](#cover) (a track-wide image), then a sequence of cue blocks, each introduced by a [`<bdiv>`](#bdiv) delimiter; a non-empty [`<track>`](#track) body must begin with a [`<cover>`](#cover) or a [`<bdiv>`](#bdiv). A cue block carries an optional start time and, after it, an optional end time (each a run of [`<hours>`](#hours)/[`<minutes>`](#minutes)/[`<seconds>`](#seconds)/[`<msecs>`](#msecs)), an optional [`<chapter>`](#chapter), an optional [`<frame>`](#frame), an optional [`<audio>`](#audio), and an optional transcript: a sequence of turns, each an optional [`<voice>`](#voice) followed by any semantic element sequence or a virtual [`<text>`](#text), as in a list item.
 
 ###### Allowed context
 
@@ -2638,9 +2747,9 @@ None
 
 | Content type | Allowed / Not allowed |
 | --- | --- |
-| Element head | Allowed |
-| Raw text | Only within a cue block transcript |
-| Primary semantic elements | [`<cover>`](#cover) before the first cue block; within cue blocks, [`<chapter>`](#chapter), [`<frame>`](#frame), [`<audio>`](#audio), and [`<voice>`](#voice) |
+| Element head | TRUE, also on turn level in case of virtual [`<text>`](#text) |
+| Raw text | Only on turn level, in case of virtual [`<text>`](#text) |
+| Primary semantic elements | [`<cover>`](#cover) before the first cue block; within cue blocks, [`<chapter>`](#chapter), [`<frame>`](#frame), [`<audio>`](#audio), [`<voice>`](#voice), and, in the transcript, any |
 
 ###### Example
 
@@ -2685,7 +2794,7 @@ None
 
 ##### `<frame>`
 
-The still image of the recording at a [`<track>`](#track) cue block's start time. Shaped like [`<picture>`](#picture): an optional element head followed by an optional [`<src>`](#src).
+The still image of the recording at a [`<track>`](#track) cue block's start time (without a start time, a still for that cue block). Shaped like [`<picture>`](#picture): an optional element head followed by an optional [`<src>`](#src).
 
 ###### Allowed context
 
@@ -2705,7 +2814,7 @@ None
 
 ##### `<audio>`
 
-The recording over a [`<track>`](#track) cue block's interval `[start, end]` — a temporal crop of the track's audio, as a [`<picture>`](#picture) crop corresponds to its page region. Requires the cue block to carry an end time; the timestamps are authoritative and the clip is a best-effort fragment. Same shape as [`<frame>`](#frame).
+The recording over a [`<track>`](#track) cue block's interval `[start, end]` — a temporal crop of the track's audio. With a start time, it requires the cue block to carry an end time too (without, it is the recording of the cue block, with no time of its own); the timestamps, not the clip, are authoritative. Same shape as [`<frame>`](#frame).
 
 ###### Allowed context
 
@@ -2725,7 +2834,7 @@ None
 
 ##### `<voice>`
 
-Speaker attribution for a transcript turn within a [`<track>`](#track) cue block. Handled like [`<text>`](#text) (may carry its own element head and inline formatting).
+Attribution of a transcript turn (e.g. a speaker or a role in a conversation) within a [`<track>`](#track) cue block. Handled like [`<text>`](#text) (may carry its own element head and inline formatting).
 
 ###### Allowed context
 
@@ -2745,7 +2854,7 @@ None
 
 ##### `<chapter>`
 
-A chapter or section title for a [`<track>`](#track). It marks a chapter boundary at the start time of the cue block that carries it; the chapter runs until the next [`<chapter>`](#chapter) (or `</track>`), and the region before the first [`<chapter>`](#chapter) is unchaptered. Only the start time matters — the cue block's end time bounds its transcript, not the chapter. Chapters form a flat partition (no nesting, no overlap). Handled like [`<text>`](#text) (may carry its own element head and inline formatting).
+A chapter or section title for a [`<track>`](#track). It marks a chapter boundary at the start time of the cue block that carries it (without a start time, at that cue block's position); the chapter runs until the next [`<chapter>`](#chapter) (or `</track>`), and the region before the first [`<chapter>`](#chapter) is unchaptered. Only the start time matters — the cue block's end time bounds its transcript, not the chapter. Chapters form a flat partition (no nesting, no overlap). Handled like [`<text>`](#text) (may carry its own element head and inline formatting).
 
 ###### Allowed context
 
@@ -2823,7 +2932,7 @@ None (empty element).
 
 ##### `<href>`
 
-Optional part of the element head; serves for capturing a URI referenced by this component.
+Optional part of the element head; captures the IRI reference of the resource that this component links to.
 
 ###### Allowed context
 
@@ -2833,7 +2942,7 @@ Can only be part of the [element head](#element-head) of a semantic element.
 
 | Attribute | Required / Optional | Allowed values | Description |
 |-----------|----------|----------------|-------------|
-| `uri` | Required | URI | The URI of the referenced resource. |
+| `uri` | Required | IRI reference (see [IRI references](#iri-references)) | An IRI reference to the target resource. |
 
 ###### Allowed content types
 
@@ -2905,7 +3014,7 @@ None
 
 ##### `<location>`
 
-Optional part of the element head; coordinate system is the top-left corner of the page. When present, appears in sequence of 4 [`<location>`](#location) instances, representing x0, y0, x1, y1. The following must then hold: `x0_norm<=x1_norm` and `y0_norm<=y1_norm`(i.e. first top-left point then bottom-right point), whereby `*_norm` is the respective coordinate normalized to its effective resolution.
+Optional part of the element head; coordinate system is the top-left corner of the page. When present, appears in sequence of either 4 or 8 [`<location>`](#location) instances. 4 instances represent an upright bounding box x0, y0, x1, y1. The following must then hold: `x0_norm<=x1_norm` and `y0_norm<=y1_norm`(i.e. first top-left point then bottom-right point), whereby `*_norm` is the respective coordinate normalized to its effective resolution. 8 instances represent a quadrilateral x0, y0, x1, y1, x2, y2, x3, y3, i.e. its four corner points, starting with the top-left corner of the content as read upright and going clockwise. The content is understood as an upright rectangle mapped onto the quadrilateral by a perspective (homographic) transformation, which this way also captures e.g. rotation, slant and perspective. The quadrilateral must be strictly convex (i.e. not self-intersecting, and with no three corners on a line). Location values can lie outside the page, i.e. be negative or not less than their effective resolution, e.g. for corners of a quadrilateral that the transformation moves off the page.
 
 ###### Allowed context
 
@@ -2915,8 +3024,8 @@ Can only be part of the [element head](#element-head) of a semantic element.
 
 | Attribute | Required / Optional | Allowed values | Description |
 |-----------|----------|----------------|-------------|
-| `resolution` | Optional; defaults to `default_resolution@width` or `default_resolution@height` depending on whether location refers to x or y, otherwise "512" if respective `default_resolution` not explicitly specified | Positive integer | Axis boundary (exclusive) for the respective `location@value`. |
-| `value` | Required | Integer within [0, `location@resolution`) | Coordinate w.r.t. top-left corner. |
+| `resolution` | Optional; defaults to `default_resolution@width` or `default_resolution@height` depending on whether location refers to x or y, otherwise "512" if respective `default_resolution` not explicitly specified | Positive integer | Axis boundary (exclusive) of the page for the respective `location@value`. |
+| `value` | Required | Integer | Coordinate w.r.t. top-left corner; negative or not less than the effective resolution for a point outside the page. |
 
 ###### Allowed content types
 
@@ -2924,7 +3033,7 @@ None (empty element).
 
 ##### `<layer>`
 
-The conceptual layer of the host element in the DocLang instance.
+The conceptual layer of the host element within its closest [`<surface>`](#surface) ancestor, if any, otherwise within the DocLang instance.
 
 ###### Allowed context
 
@@ -2956,7 +3065,7 @@ Can only be part of the picture-specific element body sequence of [`<picture>`](
 
 | Attribute | Required / Optional | Allowed values | Description |
 |-----------|----------|----------------|-------------|
-| `uri` | Required | URI | The source URI. May use a `data:` URI (RFC 2397) with base64-encoded payload, e.g. `uri="data:image/png;base64,…"`. Relative URIs are allowed too, e.g. `uri="assets/chart.svg"`. |
+| `uri` | Required | IRI reference (see [IRI references](#iri-references)) | An IRI reference to the source resource. May use a `data:` URI (RFC 2397) with base64-encoded payload, e.g. `uri="data:image/png;base64,…"`. Relative references are allowed too, e.g. `uri="assets/chart.svg"`. |
 
 ###### Allowed content types
 
@@ -2999,6 +3108,26 @@ Any context that allows raw text content.
 ###### Allowed content types
 
 None (empty element).
+
+##### `<redaction>`
+
+Indicates a text redaction. Optionally contains what remains visible, e.g. asterisks or block glyphs.
+
+###### Allowed context
+
+Any context that allows raw text content.
+
+###### Attributes
+
+None
+
+###### Allowed content types
+
+| Content type | Allowed / Not allowed |
+| --- | --- |
+| Element head | Not allowed |
+| Raw text | Allowed |
+| Primary semantic elements | Not allowed |
 
 ##### `<content>`
 
@@ -3512,7 +3641,7 @@ governance/            # optional — governance-related information
 
 Optional paths do not require explicit directory entries in the ZIP. An archive MAY omit any optional part or directory, subject to the requirements for related parts specified below.
 
-Relative URIs in the markup resolve from the archive root. The relative URI of a [`<src>`](#src) MUST resolve to a part of the archive. Every part SHOULD be one of the parts defined in this annex, the target of a relationship, or a part referenced by a relative URI in the markup.
+Since `document.xml` is at the package root, relative references in the markup (see [IRI references](#iri-references)) resolve from the archive root. The relative reference of a [`<src>`](#src) MUST resolve to a part of the archive. Every part SHOULD be one of the parts defined in this annex, the target of a relationship, or a part referenced by a relative reference in the markup.
 
 #### Reserved paths
 
@@ -3590,11 +3719,11 @@ Optional whole-track media. Name files `{N}.{ext}` where `N` is the 1-based posi
 
 ##### `assets/` (optional)
 
-Optional payloads referenced by relative URIs in DocLang markup.
+Optional payloads referenced by relative references in DocLang markup.
 
 This directory may contain picture images, track covers, cue frames, audio clips, and other referenced payloads. Filenames and subdirectory names within `assets/` are application-defined. For example, `<src uri="assets/pictures/chart.svg"/>` identifies the part `assets/pictures/chart.svg`.
 
-Asset filenames do not establish an association with a document element: the association is established by the referencing URI. In particular, there is no positional correspondence between an asset filename and the position of a `<picture>`, `<cover>`, `<frame>`, or `<audio>` element.
+Asset filenames do not establish an association with a document element: the association is established by the relative reference. In particular, there is no positional correspondence between an asset filename and the position of a `<picture>`, `<cover>`, `<frame>`, or `<audio>` element.
 
 Whole-track recordings use `audio/` and `video/` as specified above. Per-cue media fragments are referenced independently through `<src>`. DocLang does not reserve separate top-level `pictures/`, `frames/`, `covers/`, or `tracks/` directories.
 
@@ -3768,7 +3897,7 @@ Review tools split markup (excluding `<head>`) on `<page_break/>`; segment *N* c
 
 #### Track alignment
 
-The *N*-th [`<track>`](#track) in the DocLang instance aligns with `audio/{N}.*` and/or `video/{N}.*` when present. A cue block's timestamps are then playback offsets into that file, measured from its start (`00:00:00.000`). Per-cue [`<frame>`](#frame) and [`<audio>`](#audio) fragments are independent references (via [`<src>`](#src)) and are not derived from the whole-track files. A track with neither an `audio/` nor a `video/` entry is simply a transcript whose timestamps refer to a recording the archive does not carry.
+The *N*-th [`<track>`](#track) in the DocLang instance aligns with `audio/{N}.*` and/or `video/{N}.*` when present. A cue block's timestamps are then playback offsets into that file, measured from its start (`00:00:00.000`). Per-cue [`<frame>`](#frame) and [`<audio>`](#audio) fragments are independent references (via [`<src>`](#src)) and are not derived from the whole-track files. A track with neither an `audio/` nor a `video/` entry is simply a transcript whose timestamps refer to a recording the archive does not carry. Cue blocks without a start time have no offset into the whole-track files.
 
 ### Annex C (informative): Recommendations
 
@@ -3803,6 +3932,46 @@ Additional special cases:
 - `other`: use when the code was examined but does not match any of the recommended values from above.
 - `undefined`: use when classification has not been performed (default [`label@value`](#label)).
 
+#### Representing scripts, symbols and math
+
+Text that is raised, lowered or mathematical can often be written in several equivalent ways in DocLang. Producers SHOULD use one representation per case, following this principle:
+
+- A [`<formula>`](#formula) is a mathematical expression written in full LaTeX: a span containing a variable, an operator or a relation, judged on the whole span rather than on the scripted token alone. An expression SHOULD be captured as one formula: it SHOULD NOT be split into several formulas, nor combined with [`<superscript>`](#superscript), [`<subscript>`](#subscript) or Unicode math characters.
+- Everything else is typography: [`<superscript>`](#superscript) or [`<subscript>`](#subscript) when the source raises or lowers it, and a plain Unicode character for a symbol that is a character of its own (`°`, `™`, `μ`). Producers SHOULD NOT use Unicode superscript and subscript characters (`²`, `₂`, `ⁿ`).
+
+| Case | Recommended | How to tell |
+| --- | --- | --- |
+| Expression: `2x+b`, `∠ABC = 90°`, `f(x)=x²` | one `<formula>`, all LaTeX: `<formula>\angle ABC = 90^{\circ}</formula>`; not split, as in `<formula>2x</formula><superscript>2</superscript>` | contains a variable, an operator or a relation |
+| Variable with a script: `x²`, `Iₙ`, `R²` | `<formula>x^{2}</formula>`, `<formula>I_{n}</formula>` | a single letter with a script, used as a symbol rather than as chemistry, a unit or a mark |
+| Bare letter as a quantity: `x` in "for small x" | `<formula>x</formula>` | it stands for a quantity |
+| Bare letter as a label: `a)`, `(b)`, `A` starting a list item | [`<marker>`](#marker) for the label of a list item, otherwise plain text | it starts or names an item |
+| Bare letter otherwise: a name such as `option B`, or a letter whose role is unclear | plain text | neither a quantity nor a label |
+| Greek letters | as math, in LaTeX inside the `<formula>` (`<formula>\alpha</formula>`, `<formula>\sigma = 0.3</formula>`); otherwise the Unicode character (`α-helix`, `5 μm`, `TNF-α`, labels such as `α)`) | as for any other letter |
+| Scientific notation: `3 × 10⁻⁵` | `<formula>3 \times 10^{-5}</formula>` | a number, `×` and a power of ten; a unit after it stays text |
+| Chemistry: `CO₂`, `H₂O`, `Ca²⁺` | `CO<subscript>2</subscript>`, `Ca<superscript>2+</superscript>` | upright element symbols; a chemical equation with `+` and `→` is a formula |
+| Isotopes: `¹³C` | `<superscript>13</superscript>C` | as chemistry |
+| Units: `km²`, `cm⁻¹`, `kg m⁻³` | `km<superscript>2</superscript>` | an upright unit after a number or a slash |
+| Marks, e.g. reference, cross-reference, footnote or significance marks: `Smith¹`, `2.71ᵇ` | `Smith<superscript>1</superscript>`, `2.71<superscript>b</superscript>` | marks a word, a name or a value |
+| Ordinals: `30th`, `1er` | following the source wherever possible: `30<superscript>th</superscript>` if raised, `30th` if not | how the source writes it |
+| Degrees: `90°`, `37 °C` | `90°`, `37 °C`; not look-alike characters (`◦`, `˚`, `º`, `∘`) or a raised `o` | a number followed by a degree sign |
+| `℃`, `℉` | `°C`, `°F` | always |
+| Tolerances: `20 °C ± 5 °C` | plain text | numbers with units and no variable |
+| `™`, `®`, `©` | the character; not `<superscript>TM</superscript>` | always |
+
+Whether a letter is italic or upright, or a script raised in the source, can only be judged from the rendered source. Where the source is not available, as for a document converted from markup, producers SHOULD rely on the context instead.
+
+Example:
+
+```xml
+<text>
+  We measured <formula>x^{2}</formula> and <formula>2x^{2} + b</formula>
+  for the parameter <formula>\alpha</formula> with <formula>p &lt; 0.05</formula>
+  at 37 °C, using 3 mg of <superscript>13</superscript>C-labelled CO<subscript>2</subscript>
+  per km<superscript>2</superscript> in the α-helix study by Smith<superscript>1</superscript>
+  for the 2<superscript>nd</superscript> time with Teflon™.
+</text>
+```
+
 #### Custom vocabulary naming and namespacing
 
 Content inside [`<custom>`](#custom) is implementation-defined and not governed by this document.
@@ -3814,12 +3983,27 @@ To improve interoperability and reduce naming collisions, the following recommen
 - Producers SHOULD avoid ambiguous generic names such as `item`, `meta`, or `data` unless these are clearly scoped by namespace or equivalent prefixing.
 - Producers SHOULD document custom vocabularies (intended meaning, value domains, and versioning policy) when documents are shared across tools or organizations.
 
+#### Track timing
+
+For the times of a [`<track>`](#track)'s cue blocks, producers SHOULD:
+
+- assign a start time either to every cue block of a given track, or to none;
+- in a track whose cue blocks have start times, put the cue blocks in non-decreasing order of start time and make the chapters begin at strictly increasing times.
+
+#### Locations
+
+For the [`<location>`](#location)s of an element head, producers SHOULD:
+
+- make the area described overlap the page;
+- keep the values of a bounding box (4 locations) within the page.
+
 #### Token vocabulary
 
 Below is a list of tokens that can be used for a DocLang-compliant tokenizer.
 
 The token vocabulary trades off size and inference cost:
 - For frequent elements such as `<location>` (often paired with semantic elements), the vocabulary defines one token per concrete instance — e.g. `<location value="0"/>`, `<location value="1"/>`, ..., `<location value="511"/>` — to reduce inference overhead.
+  As [`<location>`](#location) values can lie outside the page (e.g. corners of a quadrilateral), a tokenizer MAY also define such tokens for a margin of values on either side of the page, e.g. `<location value="-51"/>`, ..., `<location value="562"/>` for a margin of 10% at resolution 512; how wide a margin to cover is a trade-off for model developers to make within their constraints, such as vocabulary size.
 - For rare elements such as `<thread>`, the vocabulary uses separate tokens — e.g. `<thread thread_id="`, the id, `"/>` — to limit vocabulary growth at the cost of slightly more inference work.
 
 | Token | Description |
@@ -3863,6 +4047,8 @@ The token vocabulary trades off size and inference cost:
 | `</marker>` | [`marker`](#marker) end |
 | `<group>` | [`group`](#group) start |
 | `</group>` | [`group`](#group) end |
+| `<surface>` | [`surface`](#surface) start |
+| `</surface>` | [`surface`](#surface) end |
 | `<field_heading>` | level-1 [`field_heading`](#field_heading) start |
 | `<field_heading level="2">` | level-2 [`field_heading`](#field_heading) start |
 | `<field_heading level="3">` | level-3 [`field_heading`](#field_heading) start |
@@ -3896,6 +4082,7 @@ The token vocabulary trades off size and inference cost:
 | `</tabular>` | [`tabular`](#tabular) end |
 | `<checkbox class="unselected"/>` | unselected [`checkbox`](#checkbox) |
 | `<checkbox class="selected"/>` | selected [`checkbox`](#checkbox) |
+| `<redaction/>` | [`redaction`](#redaction) |
 | `<content>` | [`content`](#content) start |
 | `</content>` | [`content`](#content) end |
 | `<![CDATA[` | CDATA section start |
@@ -4445,6 +4632,39 @@ Notes:
 - The example uses illustrative values. Implementations SHOULD define controlled vocabularies for enums such as `pii_status`, `pii_sensitivity_level`, `extraction_scope`, `rag_embedding_scope`, and `training_model_type`.
 - When `training_permitted` is `false`, implementations SHOULD treat training-related fields as either omitted or set to explicit "none" values.
 - Where retention elements include a `unit` attribute, producers MUST use consistent units and pre-normalized values.
+
+### Annex E (informative): Security considerations
+
+This annex is informative. DocLang instances and archives may come from untrusted sources, including generative models. This annex lists the main risks for consumers and how to reduce them.
+
+#### Handling IRI references
+
+These apply to the `uri` attribute of [`<href>`](#href) and [`<src>`](#src) (see [IRI references](#iri-references)).
+
+- **Path traversal:** a relative reference such as `../../secret.txt` can point outside the archive or outside the folder of a standalone instance. Consumers SHOULD NOT resolve an IRI reference to a location outside the archive, or, for a standalone instance, outside a location they trust (by default, the folder of the instance).
+- **Schemes:** consumers SHOULD follow or load only IRI references with schemes they explicitly allow (e.g. `https` and `data`), and SHOULD NOT run `javascript:` IRI references or load `file:` IRI references.
+- **Remote resources:** loading a remote [`<src>`](#src) tells its server that the document was opened, and can be used to reach internal network services (server-side request forgery (SSRF)). Consumers SHOULD NOT load remote resources automatically unless the user or the deployment allows it.
+- **`data:` URIs:** a `data:` URI can be very large. Consumers SHOULD limit the size of the data they decode.
+- **Displayed links:** non-ASCII characters can make a link look like a different one (e.g. a Cyrillic `а` in place of a Latin `a`), and bidirectional control characters can change the order in which it is displayed. Consumers that display links SHOULD use the same safeguards as web browsers, e.g. showing internationalized host names in their ASCII form.
+- **Inconsistent parsing:** an IRI reference can be converted to a URI reference ([8], section 3.1) or normalized in different ways, and invalid values may be repaired in different ways. Consumers SHOULD check an IRI reference in the same form in which they then use it to access the resource.
+
+#### XML processing
+
+DocLang instances need no document type declaration (DTD). Consumers SHOULD reject a DTD or ignore it, SHOULD NOT load external entities (XML external entity (XXE) attacks), and SHOULD limit entity expansion.
+
+#### Archives
+
+These apply to [DocLang archives](#annex-b-normative-doclang-archive-format).
+
+- **Size:** a small archive can expand to a very large size. Consumers SHOULD limit the total uncompressed size, the number of parts and the compression ratio.
+- **Extraction:** consumers that extract parts to a file system SHOULD reject part names that would land outside the target folder (e.g. names containing `..` segments). The same applies to the original file name in a source descriptor: consumers SHOULD NOT use it as a file path without checking it.
+- **Duplicate names:** part names are compared without regard to case. Consumers SHOULD reject archives that contain two parts whose names differ only in case.
+- **Original source:** the original source can be in any format (e.g. a word-processing document with macros). Consumers SHOULD treat it with the same care as any other file from the same origin.
+
+#### Content
+
+- **Rendering:** consumers that convert DocLang to other formats (e.g. HTML) SHOULD escape text content and SHOULD NOT copy markup from [`<custom>`](#custom) or from attribute values into the output without checking it.
+- **Language models:** text in a DocLang instance can contain instructions aimed at a language model that reads it (prompt injection). Consumers that pass DocLang to a language model SHOULD treat its content as data, not as instructions.
 
 <!--
 

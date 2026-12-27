@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doclang xmlns="https://www.doclang.ai/ns/v0">
+  <!-- cue blocks with and without times in one track; without times, an audio clip is the recording of its cue block -->
+  <track>
+    <bdiv/>
+    <chapter>Introduction</chapter>
+    <voice>John</voice>Hi Mary!
+    <bdiv/>
+    <seconds value="4"/>
+    <seconds value="6"/>
+    <audio><src uri="assets/clips/1.opus"/></audio>
+    <voice>Mary</voice>Hello John!
+    <bdiv/>
+    <frame><src uri="assets/slides/1.png"/></frame>
+    <audio><src uri="assets/clips/2.opus"/></audio>
+    <voice>John</voice>Let's look at the first slide.
+  </track>
+</doclang>

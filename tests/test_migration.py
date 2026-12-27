@@ -685,6 +685,220 @@ def test_layouts_migrate_alike(folder):
     assert all(d == documents[0] for d in documents)
 
 
+# --- tracks without times or out of order down to 0.10 ----------------------------------------------
+
+
+def _from_next(body: str):
+    from lxml import etree
+
+    from doclang.migration._steps import v0_11_to_0_10
+    from doclang.migration._tree import Changes
+
+    root, changes = etree.fromstring(f'<doclang xmlns="{NS}">{body}</doclang>'.encode()), Changes()
+    v0_11_to_0_10.migrate(root, changes)
+    xml = "".join(etree.tostring(c).decode() for c in root).replace(f' xmlns="{NS}"', "")
+    return xml, [(c["kind"], c["location"]) for c in changes.items]
+
+
+def test_cue_blocks_without_a_start_time_are_dropped():
+    body = '<track>\n<bdiv/>\nIntro.\n<bdiv/>\n<seconds value="2"/>\nHello.\n<bdiv/>\nBye.\n</track>'
+    xml, changes = _from_next(body)
+    assert xml == '<track>\n<bdiv/>\n<seconds value="2"/>\nHello.\n</track>'
+    assert changes == [("dropped", "/doclang/track/bdiv[1]"), ("dropped", "/doclang/track/bdiv[3]")]
+
+
+def test_track_without_times_is_dropped():
+    xml, changes = _from_next(f"<track><bdiv/><voice>A</voice>Hi.</track>{TRACK}")
+    assert xml == TRACK
+    assert changes == [("dropped", "/doclang/track[1]")]
+
+
+@pytest.mark.parametrize(
+    "track",
+    [
+        '<track><bdiv/><seconds value="5"/>b<bdiv/><seconds value="2"/>a</track>',
+        '<track><bdiv/><seconds value="2"/><chapter>A</chapter><bdiv/><seconds value="2"/><chapter>B</chapter></track>',
+        '<track><bdiv/><seconds value="5"/>b<bdiv/>c<bdiv/><seconds value="2"/>a</track>',
+        '<track><bdiv/><minutes value="1"/><seconds value="0"/>b<bdiv/><seconds value="59"/><msecs value="999"/>a</track>',
+    ],
+    ids=["cue blocks", "chapters", "after dropping a cue block", "units"],
+)
+def test_track_out_of_order_is_dropped(track):
+    assert _from_next(track) == ("", [("dropped", "/doclang/track")])
+
+
+def test_track_in_order_is_kept_as_is():
+    track = '<track><bdiv/><seconds value="59"/><msecs value="999"/>a<bdiv/><minutes value="1"/><seconds value="0"/>b</track>'
+    assert _from_next(track) == (track, [])
+
+
+def test_text_and_groups_with_text_level_content_in_a_transcript_are_unwrapped():
+    group = "<group><text>Hello <bold>you</bold></text><text>again.</text></group>"
+    xml, changes = _from_next(f'<track><bdiv/><seconds value="2"/><voice>A</voice>Well:{group}Bye.</track>')
+    assert xml == '<track><bdiv/><seconds value="2"/><voice>A</voice>Well: Hello <bold>you</bold> again. Bye.</track>'
+    assert changes == [("mapped", "/doclang/track/group")]
+
+
+def test_other_semantic_elements_in_a_transcript_are_dropped():
+    reasoning = '<group><label value="reasoning"/><text>Hmm.</text></group>'
+    body = (  # the formula is displayed: the turn has no raw text, so it is not part of a virtual <text>
+        f'<track><bdiv/><seconds value="2"/><voice>A</voice>{reasoning}<text>So:</text><formula>x = 1</formula>'
+        "<voice>B</voice>Yes.</track>"
+    )
+    xml, changes = _from_next(body)
+    assert xml == '<track><bdiv/><seconds value="2"/><voice>A</voice>So:<voice>B</voice>Yes.</track>'
+    assert changes == [
+        ("dropped", "/doclang/track/group"),
+        ("mapped", "/doclang/track/text"),
+        ("dropped", "/doclang/track/formula"),
+    ]
+
+
+def test_inline_formulas_and_code_in_a_transcript_are_replaced_by_their_source():
+    code = '<code><label value="Python"/><content>ap_sum(a, d, n)</content></code>'
+    body = (
+        f'<track><bdiv/><seconds value="2"/><voice>A</voice>The first <formula>n</formula> terms, see {code}.'
+        "<voice>B</voice><text>Let <formula>x = 1</formula>.</text></track>"
+    )
+    xml, changes = _from_next(body)
+    assert xml == (
+        '<track><bdiv/><seconds value="2"/><voice>A</voice>The first n terms, see ap_sum(a, d, n).'
+        "<voice>B</voice>Let x = 1.</track>"
+    )
+    assert changes == [
+        ("mapped", "/doclang/track/formula"),
+        ("mapped", "/doclang/track/code"),
+        ("mapped", "/doclang/track/text"),
+        ("mapped", "/doclang/track/text/formula"),
+    ]
+
+
+def test_element_heads_in_a_transcript_are_dropped():
+    body = (
+        '<track><label value="conversation"/><bdiv/><seconds value="2"/><voice>A</voice>'
+        '<label value="reasoning"/>Hmm.<voice>B</voice>Yes.</track>'
+    )
+    xml, changes = _from_next(body)
+    assert xml == (
+        '<track><label value="conversation"/><bdiv/><seconds value="2"/><voice>A</voice>Hmm.<voice>B</voice>Yes.</track>'
+    )
+    assert changes == [("dropped", "/doclang/track/label[2]")]
+
+
+def test_semantic_elements_in_a_transcript_migrate_to_a_valid_document(tmp_path):
+    body = (
+        '<track><bdiv/><seconds value="2"/><voice>A</voice><text>One.</text><formula>x</formula>'
+        "<list><ldiv/>item</list>That is it.</track>"
+    )
+    result = migrate(_doc(tmp_path, body, version="0.11"), to="0.10")  # validated against the target
+    assert "<voice>A</voice>One. x That is it.</track>" in result.xml  # the turn is a virtual <text>: x is inline
+
+
+# --- quadrilateral and off-page locations down to the newest release --------------------------------
+
+
+def _locations_down(body: str):
+    from lxml import etree
+
+    from doclang.migration._steps import v0_12_to_0_11
+    from doclang.migration._tree import Changes
+
+    root, changes = etree.fromstring(f'<doclang xmlns="{NS}">{body}</doclang>'.encode()), Changes()
+    v0_12_to_0_11.migrate(root, changes)
+    xml = "".join(etree.tostring(c).decode() for c in root).replace(f' xmlns="{NS}"', "")
+    return xml, [(c["kind"], c["location"]) for c in changes.items]
+
+
+def _locations(*values: object) -> str:
+    """``<location>`` elements: an int is a value, a pair is a value and its resolution."""
+    return "".join(
+        f'<location value="{v[0]}" resolution="{v[1]}"/>' if isinstance(v, tuple) else f'<location value="{v}"/>'
+        for v in values
+    )
+
+
+def test_quadrilateral_becomes_its_bounding_box():
+    xml, changes = _locations_down(f"<text>{_locations(40, 60, 200, 20, 220, 100, 60, 140)}Rotated.</text>")
+    assert xml == f"<text>{_locations(40, 20, 220, 140)}Rotated.</text>"
+    assert changes == [("mapped", "/doclang/text")]
+
+
+def test_quadrilateral_bounds_keep_the_resolution_of_their_corner():
+    xml, _ = _locations_down(f"<text>{_locations(10, 10, (9, 10), 10, 500, 500, 10, 500)}x</text>")
+    assert xml == f"<text>{_locations(10, 10, 500, 500)}x</text>"
+    xml, _ = _locations_down(f"<text>{_locations(10, 10, (9, 10), 10, 400, 500, 10, 500)}x</text>")
+    assert xml == f"<text>{_locations(10, 10, (9, 10), 500)}x</text>"  # 9/10 is now the rightmost x
+
+
+def test_off_page_values_are_moved_onto_the_page_edge():
+    head = '<head><default_resolution width="100" height="200"/></head>'
+    quad = _locations(20, 60, 80, 60, 110, 190, -12, 190)
+    box = _locations(-5, 150, (9, 10), 210)
+    xml, changes = _locations_down(f"{head}<text>{quad}a</text><text>{box}b</text>")
+    assert f"<text>{_locations(0, 60, 99, 190)}a</text>" in xml
+    assert f"<text>{_locations(0, 150, (9, 10), 199)}b</text>" in xml
+    assert changes == [
+        ("mapped", "/doclang/text[1]"),
+        ("mapped", "/doclang/text[1]/location[1]"),
+        ("mapped", "/doclang/text[1]/location[3]"),
+        ("mapped", "/doclang/text[2]/location[1]"),
+        ("mapped", "/doclang/text[2]/location[4]"),
+    ]
+
+
+def test_locations_on_the_page_are_kept_as_is():
+    box = _locations(0, 0, 511, 511)
+    assert _locations_down(f"<text>{box}x</text>") == (f"<text>{box}x</text>", [])
+
+
+def test_quadrilateral_migrates_to_a_valid_document(tmp_path):
+    body = f"<text>{_locations(20, 60, 400, 60, 530, 500, -12, 500)}Off the page.</text>"
+    result = migrate(_doc(tmp_path, body, version="0.12"), to="0.11")  # validated against the target
+    assert f"<text>{_locations(0, 60, 511, 500)}Off the page.</text>" in result.xml
+
+
+# --- surfaces down to the newest release ----------------------------------------------------------
+
+
+def test_surface_becomes_a_group():
+    box = _locations(10, 20, 30, 40)
+    xml, changes = _locations_down(f"<surface>{box}<surface><text>a</text></surface></surface>")
+    assert xml == f"<group>{box}<group><text>a</text></group></group>"
+    assert changes == [("mapped", "/doclang/surface"), ("mapped", "/doclang/surface/surface")]
+
+
+def test_surface_migrates_to_a_valid_document(tmp_path):
+    body = f"<surface>{_locations(20, 60, 400, 50, 420, 500, 10, 490)}<page_header>h</page_header></surface>"
+    result = migrate(_doc(tmp_path, body, version="0.12"), to="0.11")  # validated against the target
+    assert f"<group>{_locations(10, 50, 420, 500)}<page_header>h</page_header></group>" in result.xml
+
+
+# --- redactions down to the newest release --------------------------------------------------------
+
+
+def _from_head(body: str):
+    from lxml import etree
+
+    from doclang.migration._steps import from_next
+    from doclang.migration._tree import Changes
+
+    root, changes = etree.fromstring(f'<doclang xmlns="{NS}">{body}</doclang>'.encode()), Changes()
+    from_next.migrate(root, changes)
+    xml = "".join(etree.tostring(c).decode() for c in root).replace(f' xmlns="{NS}"', "")
+    return xml, [(c["kind"], c["location"]) for c in changes.items]
+
+
+def test_redaction_is_unwrapped():
+    xml, changes = _from_head("<text>a <redaction/> b <redaction>***</redaction></text>")
+    assert xml == "<text>a  b ***</text>"
+    assert changes == [("dropped", "/doclang/text/redaction[1]"), ("dropped", "/doclang/text/redaction[2]")]
+
+
+def test_redaction_migrates_to_a_valid_document(tmp_path):
+    result = migrate(_doc(tmp_path, "<text>Signed by <redaction>███</redaction>.</text>", version=None), to=NEWEST)
+    assert "<text>Signed by ███.</text>" in result.xml
+
+
 # --- semantic elements in <marker> down to 0.8 -----------------------------------------------------
 
 

@@ -9,8 +9,13 @@ from __future__ import annotations
 
 from lxml import etree
 
-from doclang.migration._tree import Changes
+from doclang.migration._tree import Changes, is_element, local_name, unwrap
 
 
 def migrate(root: etree._Element, changes: Changes) -> None:
-    """No rules yet."""
+    """A <redaction> has no equivalent in the target: it is unwrapped into its content."""
+    redactions = [e for e in root.iter() if is_element(e) and local_name(e) == "redaction"]
+    for redaction in redactions:
+        changes.record("dropped", redaction, "<redaction> has no equivalent in the target version and was unwrapped")
+    for redaction in redactions:
+        unwrap(redaction)

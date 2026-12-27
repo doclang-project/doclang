@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doclang xmlns="https://www.doclang.ai/ns/v0">
+  <surface>
+    <caption>A photographed screen showing a scanned page.</caption>
+    <text>Window title</text>
+    <surface>
+      <location value="120"/><location value="100"/>
+      <location value="400"/><location value="110"/>
+      <location value="395"/><location value="460"/>
+      <location value="115"/><location value="450"/>
+      <page_header>Scanned page header</page_header>
+      <text>Scanned page content.</text>
+    </surface>
+  </surface>
+</doclang>
