@@ -28,6 +28,55 @@ A status call returns a signed 32-bit integer. On failure, copy the string retur
 | `DCLG_OUT_OF_MEMORY` | The C++ implementation raised an allocation failure. |
 | `DCLG_INTERNAL_ERROR` | An unexpected exception or exhausted reference count prevented the operation. |
 
+## C++20 SDK
+
+The [public wrapper](../../include/doclang.hpp) uses the C ABI for every operation. Build once with Python disabled to install the shared library, C and C++ headers, release constants, CMake targets and pkg-config file.
+
+```sh
+cmake -S . -B build/native -DDOCLANG_BUILD_PYTHON=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build/native --config Release --parallel
+cmake --install build/native --config Release --prefix "$PWD/build/sdk"
+```
+
+Point the consuming project's `CMAKE_PREFIX_PATH` at the installed prefix. Keep the include, library and executable install directories relative to that prefix so the tree can move as a unit. On Windows, put the installed `bin` directory on `PATH` when running executables. On Unix, add the installed library's `pkgconfig` directory to `PKG_CONFIG_PATH` for `pkg-config --cflags --libs doclang`.
+
+```cmake
+find_package(Doclang CONFIG REQUIRED)
+target_link_libraries(reader PRIVATE Doclang::sdk)
+```
+
+Link C99 programs to `Doclang::c`. Both targets are also available through `add_subdirectory`. The SDK target supplies the C++20 requirement and links the C library. A versioned CMake request accepts compatible patches within the requested major and minor release.
+
+```cpp
+#include <doclang.hpp>
+#include <iostream>
+
+int main()
+{
+    doclang::Document document("<doclang><text>Hello</text></doclang>");
+    auto snapshot = document.xml();
+    auto alias = document;
+    alias.read_xml("<doclang/>");
+    std::cout << snapshot << '\n' << document.xml() << '\n';
+}
+```
+
+### Document ownership
+
+- Copies share a mutable handle. Serialize calls across aliases, including copies and destruction. A move transfers the reference and clears the source. A moved-from object supports destruction and reassignment. Reading it throws `doclang::InvalidArgument`.
+- `xml()` returns an owned string. In the example the original text survives in the snapshot, and the document now contains the empty root. The wrapper releases the intermediate C buffer even if constructing the string throws.
+- `Document::adopt` consumes one owned reference from the same compatible library and rejects null. `Document::adopt_optional` maps null to `std::nullopt`. A present, unloaded document has an empty XML string. Check the C status before adoption. A null result caused by an error must be handled as an error.
+- `get()` borrows the handle. To pass it to an owner that outlives this object, retain a separate reference first.
+- Malformed input clears the document and throws `doclang::InvalidXml`. The handle can be reused. `doclang::VersionMismatch` reports an incompatible library. Catch `doclang::Error` for DocLang statuses and read `status()` and `what()` for the code and copied diagnostic. Allocation failures raise `std::bad_alloc`.
+
+### Verify the installation
+
+With C++ tests enabled, run `ctest --test-dir build/native -C Release -L sdk --output-on-failure` for the [lifetime tests](../../tests/cpp/test_sdk.cpp). Use the [relocation test](../../tests/install/verify.cmake) to build the standalone [C](../../tests/install/document.c) and [C++](../../tests/install/document.cpp) consumers from an independent directory. It requires pkg-config on Unix.
+
+```sh
+cmake -DBUILD_DIR=build/native "-DWORK_DIR=${TMPDIR:-/tmp}" -P tests/install/verify.cmake
+```
+
 ## Reproduction and results
 
 The isolated build used a Git archive of `ee15c2f` with the already approved annotation changes from the working tree overlaid before building. Those changes affect the extension, stubs, record types, package tests and changelog. A plain checkout of this commit returns DataFrames. Use the modified baseline when comparing backends. The temporary checkout excluded the developer environment and reference repositories.

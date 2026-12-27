@@ -10,7 +10,8 @@
 | --- | --- | --- |
 | 1. Baseline | Completed and pushed in `b720b5b` | All eight annotation readers and queries return lists of typed dictionaries. The 292-entry ledger and 14 shared cases capture the migration baseline. All seven C++ tests passed. Pytest recorded 946 passes, 17 skips and 12 [known failures](../../docs/api/native.md#failures-to-track-before-switching). |
 | 2. Language-independent operations | Implemented and verified against step 1 in `afbce16` | The Python-disabled build passed all nine C++ tests. The rebuilt wheel reproduced the same 12 pytest failures with 946 passes and 17 skips. No new failure IDs. |
-| 3. Shared library | Implemented and tested on macOS | The C99 consumer and export check passed alongside all nine C++ tests. The Python wheel matched the baseline. Linux and Windows export checks run in CI. |
+| 3. Shared library | Implemented and tested on macOS in `ed731c9` | The C99 consumer and export check passed alongside all nine C++ tests. The Python wheel matched the baseline. Linux and Windows export checks run in CI. |
+| 4. C++ SDK and native installation | Implemented and tested on macOS | All 12 native tests passed. C99, C++20 and pkg-config consumers round-tripped the shared XML fixture after relocation. The wheel reproduced all 12 baseline failures. |
 
 Typer remains a base dependency until step 8. The SaxonC extra already exists.
 
@@ -123,9 +124,11 @@ The [C contract](../../docs/api/native.md#experimental-c-api) covers ABI 0, rele
 
 ### 4. Build the C++ SDK and prove installed consumption
 
-- [ ] Add `doclang_sdk` as an INTERFACE target linking `doclang_c`. Expose `Doclang::sdk` and `Doclang::c` in build and install trees. Install headers, library, relocatable CMake config/version and pkg-config metadata in native mode.
-- [ ] Implement checked adoption, copy/retain, move, assignment and nonthrowing destruction. Wrap buffers immediately, translate errors to typed exceptions and provide value results for optional data. Test self-assignment, moved-from destruction, exception cleanup and parent release.
-- [ ] **Exit** Compile standalone C and C++ examples against a relocated install prefix outside the checkout. Run both on the same fixture and verify no engine or Python include directories appear.
+- [x] Add `doclang_sdk` as an INTERFACE target linking `doclang_c`. Expose `Doclang::sdk` and `Doclang::c` in build and install trees. Install headers, library, relocatable CMake config/version and pkg-config metadata in native mode.
+- [x] Implement checked adoption, copy/retain, move, assignment and nonthrowing destruction. Wrap buffers immediately, translate errors to typed exceptions and provide value results for optional data. Test self-assignment, moved-from destruction, exception cleanup and parent release.
+- [x] **Exit** Compile standalone C and C++ examples against a relocated install prefix outside the checkout. Run both on the same fixture and verify no engine or Python include directories appear.
+
+The [SDK contract](../../docs/api/native.md#c20-sdk) describes the lifetime of aliases, owned XML snapshots, optional adoption and typed exceptions. [The standalone consumers](../../tests/install/CMakeLists.txt) build and run outside the checkout using a relocated prefix containing spaces. The macOS checks passed for the default layout and a custom include directory. The SDK tests also passed with AddressSanitizer and UndefinedBehaviorSanitizer on the C++ consumer. The wheel excludes native installation metadata and headers. Verify Linux and Windows in CI.
 
 ### 5. Complete native feature groups in order
 
@@ -185,18 +188,22 @@ uv run --no-sync pre-commit run --all-files
 cmake -S . -B build/native-tests -G Ninja -DDOCLANG_BUILD_PYTHON=OFF -DDOCLANG_BUILD_C_TESTS=ON -DDOCLANG_BUILD_CPP_TESTS=ON -DDOCLANG_BUILD_VALIDATION_TESTS=ON
 cmake --build build/native-tests --parallel
 ctest --test-dir build/native-tests -L capi --no-tests=error --output-on-failure
+ctest --test-dir build/native-tests -L sdk --no-tests=error --output-on-failure
 ctest --test-dir build/native-tests -L core --output-on-failure
 ctest --test-dir build/native-tests -L validation --output-on-failure
 ```
 
-The following are proposed execution commands once the corresponding targets, install tests and workspace exist. Register the new C and SDK tests under the existing native test switch. Use the actual install libdir on multilib systems and the DLL directory on Windows.
+Run the full native suite and the installed-consumer check below. The latter installs, moves and loads the SDK outside the repository. Unix requires pkg-config.
 
 ```sh
 ctest --test-dir build/native-tests --output-on-failure
+cmake -DBUILD_DIR=build/native-tests "-DWORK_DIR=${TMPDIR:-/tmp}" -P tests/install/verify.cmake
+```
+
+For the upcoming Rust workspace, use the actual installation library directory on multilib systems and add the DLL directory to PATH on Windows.
+
+```sh
 cmake --install build/native-tests --prefix "$PWD/build/sdk"
-cmake -S tests/install -B build/consumer -DCMAKE_PREFIX_PATH="$PWD/build/sdk"
-cmake --build build/consumer
-ctest --test-dir build/consumer --output-on-failure
 export DOCLANG_LIB_DIR="$PWD/build/sdk/lib"
 cargo test --manifest-path rust/Cargo.toml --workspace
 cargo fmt --manifest-path rust/Cargo.toml --all -- --check

@@ -93,6 +93,38 @@ elseif(UNIX)
   set_property(TARGET doclang_c APPEND PROPERTY LINK_DEPENDS "${exports}")
 endif()
 
+add_library(doclang_sdk INTERFACE)
+add_library(Doclang::sdk ALIAS doclang_sdk)
+target_compile_features(doclang_sdk INTERFACE cxx_std_20)
+target_link_libraries(doclang_sdk INTERFACE doclang_c)
+
+if(NOT DOCLANG_BUILD_PYTHON)
+  include(GNUInstallDirs)
+  include(CMakePackageConfigHelpers)
+  set_target_properties(doclang_c PROPERTIES EXPORT_NAME c)
+  set_target_properties(doclang_sdk PROPERTIES EXPORT_NAME sdk)
+  target_include_directories(doclang_c PUBLIC "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>")
+  install(TARGETS doclang_c doclang_sdk EXPORT DoclangTargets
+    RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+    LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+  install(FILES include/doclang.h include/doclang.hpp
+    "${CMAKE_CURRENT_BINARY_DIR}/include/doclang_version.h" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+
+  set(doclang_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/Doclang")
+  install(EXPORT DoclangTargets NAMESPACE Doclang:: DESTINATION "${doclang_cmake_dir}")
+  configure_package_config_file(cmake/DoclangConfig.cmake.in DoclangConfig.cmake
+    INSTALL_DESTINATION "${doclang_cmake_dir}")
+  write_basic_package_version_file(DoclangConfigVersion.cmake
+    VERSION "${PROJECT_VERSION}" COMPATIBILITY SameMinorVersion)
+  install(FILES "${CMAKE_CURRENT_BINARY_DIR}/DoclangConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/DoclangConfigVersion.cmake" DESTINATION "${doclang_cmake_dir}")
+
+  file(RELATIVE_PATH doclang_pc_prefix "${CMAKE_INSTALL_FULL_LIBDIR}/pkgconfig" "${CMAKE_INSTALL_PREFIX}")
+  configure_file(cmake/doclang.pc.in doclang.pc @ONLY)
+  install(FILES "${CMAKE_CURRENT_BINARY_DIR}/doclang.pc" DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
+endif()
+
 if(DOCLANG_BUILD_PYTHON)
   set(PYBIND11_FINDPYTHON ON)
   find_package(pybind11 CONFIG REQUIRED)
