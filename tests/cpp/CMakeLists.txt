@@ -19,6 +19,7 @@ endfunction()
 
 if(DOCLANG_BUILD_CPP_TESTS)
   add_sdk_test(test_sdk)
+  add_sdk_test(test_sdk_editing)
   add_sdk_test(test_sdk_traversal)
 
   foreach(name IN ITEMS test_document test_node test_elements test_records test_archive test_x_document test_traversal test_package_queries)

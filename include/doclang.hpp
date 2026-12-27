@@ -360,6 +360,150 @@ namespace doclang
       return { b.x0, b.y0, b.x1, b.y1 };
     }
   }
+
+  namespace detail
+  {
+    template <typename Create, typename... Args> dclg_node* make_node(Create create, Args... args)
+    {
+      dclg_node* out = nullptr;
+      check(create(args..., &out));
+      return out;
+    }
+  }
+  class Node
+  {
+  public:
+
+    static Node element(std::string_view name);
+    static Node element(ElementTag tag);
+    static Node from_xml(std::string_view xml);
+    static Node adopt(dclg_node* owned);
+    dclg_node* get() const noexcept;
+
+    /* attributes */
+    void set_attribute(AttributeName name, std::string_view value);
+    void remove_attribute(AttributeName name);
+    std::string name() const;
+    std::string to_xml() const;
+    void set_attribute(std::string_view name, std::string_view value);
+    void remove_attribute(std::string_view name);
+    void append_text(std::string_view text_value);
+    void append_child(const Node& content);
+    void prepend_child(const Node& content);
+    void insert_before(std::string_view xpath, const Node& content);
+    void insert_after(std::string_view xpath, const Node& content);
+
+  protected:
+
+    explicit Node(dclg_node* owned);
+
+  private:
+
+    std::shared_ptr<dclg_node> handle;
+  };
+
+  inline Node::Node(dclg_node* owned) : handle(owned, dclg_node_release)
+  {
+    if(!owned)
+      {
+        throw InvalidArgument(DCLG_INVALID_ARGUMENT, "cannot adopt null node");
+      }
+  }
+  inline Node Node::adopt(dclg_node* owned)
+  {
+    return Node(owned);
+  }
+  inline Node Node::element(ElementTag tag)
+  {
+    return element(xml_name(tag));
+  }
+  inline dclg_node* Node::get() const noexcept
+  {
+    return handle.get();
+  }
+  inline void Node::set_attribute(AttributeName key, std::string_view value)
+  {
+    set_attribute(xml_name(key), value);
+  }
+  inline void Node::remove_attribute(AttributeName key)
+  {
+    remove_attribute(xml_name(key));
+  }
+  class Text : public Node
+  {
+  public:
+
+    explicit Text(std::string_view text = "");
+  };
+  class Formula : public Node
+  {
+  public:
+
+    explicit Formula(std::string_view text = "");
+  };
+  class Heading : public Node
+  {
+  public:
+
+    explicit Heading(std::string_view text = "", std::size_t level = 1);
+  };
+  class Footnote : public Node
+  {
+  public:
+
+    explicit Footnote(std::string_view text = "");
+  };
+  class FieldRegion : public Node
+  {
+  public:
+
+    FieldRegion();
+  };
+  class FieldItem : public Node
+  {
+  public:
+
+    FieldItem();
+  };
+  class Picture : public Node
+  {
+  public:
+
+    explicit Picture(std::string_view src = "");
+    void set_src(std::string_view value);
+    void set_caption(std::string_view value);
+    void set_tabular(const Node& table);
+  };
+  class List : public Node
+  {
+  public:
+
+    explicit List(std::string_view kind = "unordered");
+    std::size_t item_count() const;
+    void append_item(const Node& content);
+    void insert_item(std::size_t index, const Node& content);
+    void append_item_text(std::string_view value);
+    void insert_item_text(std::size_t index, std::string_view value);
+    void append_to_item(std::size_t index, const Node& content);
+    void delete_item(std::size_t index);
+  };
+  class Table : public Node
+  {
+  public:
+
+    Table(std::size_t rows, std::size_t columns);
+    void set_caption(std::string_view value);
+    std::size_t row_count() const;
+    void insert_row(std::size_t index);
+    void delete_row(std::size_t index);
+    std::size_t column_count() const;
+    void insert_column(std::size_t index);
+    void delete_column(std::size_t index);
+    void append_to_cell(std::size_t row, std::size_t column, const Node& content);
+    void clear_cell(std::size_t row, std::size_t column);
+    void set_cell(std::size_t row, std::size_t column, const Node& content);
+  };
+
   // Copies retain the same mutable document. Serialize calls across all aliases.
   class Document
   {
@@ -380,6 +524,12 @@ namespace doclang
     /* XML */
     void read_xml(std::string_view xml);
     std::string xml() const;
+    /* editing */
+    std::string append_child(std::string_view xpath, const Node& content);
+    std::string prepend_child(std::string_view xpath, const Node& content);
+    std::string insert_before(std::string_view xpath, const Node& content);
+    std::string insert_after(std::string_view xpath, const Node& content);
+    void erase(std::string_view xpath);
     static Document empty();
     bool valid() const;
     std::optional<Version> version() const;
@@ -575,6 +725,203 @@ namespace doclang
                          v.has_bbox ? std::optional(detail::box(v.bbox)) : std::nullopt });
       }
     return rows;
+  }
+
+  inline Node Node::element(std::string_view name)
+  {
+    return adopt(detail::make_node(dclg_node_element, detail::span(name)));
+  }
+  inline Node Node::from_xml(std::string_view fragment)
+  {
+    return adopt(detail::make_node(dclg_node_from_xml, detail::span(fragment)));
+  }
+  inline Text::Text(std::string_view text)
+      : Node(detail::make_node(dclg_text_create, detail::span(text)))
+  {
+  }
+  inline Formula::Formula(std::string_view text)
+      : Node(detail::make_node(dclg_formula_create, detail::span(text)))
+  {
+  }
+  inline Heading::Heading(std::string_view text, std::size_t level)
+      : Node(detail::make_node(dclg_heading_create, detail::span(text), level))
+  {
+  }
+  inline Footnote::Footnote(std::string_view text)
+      : Node(detail::make_node(dclg_footnote_create, detail::span(text)))
+  {
+  }
+  inline FieldRegion::FieldRegion() : Node(detail::make_node(dclg_field_region_create))
+  {
+  }
+  inline FieldItem::FieldItem() : Node(detail::make_node(dclg_field_item_create))
+  {
+  }
+  inline Picture::Picture(std::string_view src)
+      : Node(detail::make_node(dclg_picture_create, detail::span(src)))
+  {
+  }
+  inline List::List(std::string_view kind)
+      : Node(detail::make_node(dclg_list_create, detail::span(kind)))
+  {
+  }
+  inline Table::Table(std::size_t rows, std::size_t columns)
+      : Node(detail::make_node(dclg_table_create, rows, columns))
+  {
+  }
+  inline std::string Node::name() const
+  {
+    dclg_buffer* out = nullptr;
+    detail::check(dclg_node_name(get(), &out));
+    return detail::string_result(out);
+  }
+  inline std::string Node::to_xml() const
+  {
+    dclg_buffer* out = nullptr;
+    detail::check(dclg_node_to_xml(get(), &out));
+    return detail::string_result(out);
+  }
+  inline void Node::set_attribute(std::string_view name, std::string_view value)
+  {
+    detail::check(dclg_node_set_attribute(get(), detail::span(name), detail::span(value)));
+  }
+  inline void Node::remove_attribute(std::string_view name)
+  {
+    detail::check(dclg_node_remove_attribute(get(), detail::span(name)));
+  }
+  inline void Node::append_text(std::string_view text_value)
+  {
+    detail::check(dclg_node_append_text(get(), detail::span(text_value)));
+  }
+  inline void Node::append_child(const Node& content)
+  {
+    detail::check(dclg_node_append_child(get(), content.get()));
+  }
+  inline std::string Document::append_child(std::string_view xpath, const Node& content)
+  {
+    dclg_buffer* out = nullptr;
+    detail::check(dclg_document_append_child(get(), detail::span(xpath), content.get(), &out));
+    return detail::string_result(out);
+  }
+  inline void Node::prepend_child(const Node& content)
+  {
+    detail::check(dclg_node_prepend_child(get(), content.get()));
+  }
+  inline std::string Document::prepend_child(std::string_view xpath, const Node& content)
+  {
+    dclg_buffer* out = nullptr;
+    detail::check(dclg_document_prepend_child(get(), detail::span(xpath), content.get(), &out));
+    return detail::string_result(out);
+  }
+  inline void Node::insert_before(std::string_view xpath, const Node& content)
+  {
+    detail::check(dclg_node_insert_before(get(), detail::span(xpath), content.get()));
+  }
+  inline std::string Document::insert_before(std::string_view xpath, const Node& content)
+  {
+    dclg_buffer* out = nullptr;
+    detail::check(dclg_document_insert_before(get(), detail::span(xpath), content.get(), &out));
+    return detail::string_result(out);
+  }
+  inline void Node::insert_after(std::string_view xpath, const Node& content)
+  {
+    detail::check(dclg_node_insert_after(get(), detail::span(xpath), content.get()));
+  }
+  inline std::string Document::insert_after(std::string_view xpath, const Node& content)
+  {
+    dclg_buffer* out = nullptr;
+    detail::check(dclg_document_insert_after(get(), detail::span(xpath), content.get(), &out));
+    return detail::string_result(out);
+  }
+  inline void Document::erase(std::string_view xpath)
+  {
+    detail::check(dclg_document_erase(get(), detail::span(xpath)));
+  }
+  inline void Picture::set_src(std::string_view value)
+  {
+    detail::check(dclg_picture_set_src(get(), detail::span(value)));
+  }
+  inline void Picture::set_caption(std::string_view value)
+  {
+    detail::check(dclg_picture_set_caption(get(), detail::span(value)));
+  }
+  inline void Picture::set_tabular(const Node& table)
+  {
+    detail::check(dclg_picture_set_tabular(get(), table.get()));
+  }
+  inline std::size_t List::item_count() const
+  {
+    size_t out = 0;
+    detail::check(dclg_list_item_count(get(), &out));
+    return out;
+  }
+  inline void List::append_item(const Node& content)
+  {
+    detail::check(dclg_list_append_item(get(), content.get()));
+  }
+  inline void List::insert_item(std::size_t index, const Node& content)
+  {
+    detail::check(dclg_list_insert_item(get(), index, content.get()));
+  }
+  inline void List::append_item_text(std::string_view value)
+  {
+    detail::check(dclg_list_append_item_text(get(), detail::span(value)));
+  }
+  inline void List::insert_item_text(std::size_t index, std::string_view value)
+  {
+    detail::check(dclg_list_insert_item_text(get(), index, detail::span(value)));
+  }
+  inline void List::append_to_item(std::size_t index, const Node& content)
+  {
+    detail::check(dclg_list_append_to_item(get(), index, content.get()));
+  }
+  inline void List::delete_item(std::size_t index)
+  {
+    detail::check(dclg_list_delete_item(get(), index));
+  }
+  inline void Table::set_caption(std::string_view value)
+  {
+    detail::check(dclg_table_set_caption(get(), detail::span(value)));
+  }
+  inline std::size_t Table::row_count() const
+  {
+    size_t out = 0;
+    detail::check(dclg_table_row_count(get(), &out));
+    return out;
+  }
+  inline void Table::insert_row(std::size_t index)
+  {
+    detail::check(dclg_table_insert_row(get(), index));
+  }
+  inline void Table::delete_row(std::size_t index)
+  {
+    detail::check(dclg_table_delete_row(get(), index));
+  }
+  inline std::size_t Table::column_count() const
+  {
+    size_t out = 0;
+    detail::check(dclg_table_column_count(get(), &out));
+    return out;
+  }
+  inline void Table::insert_column(std::size_t index)
+  {
+    detail::check(dclg_table_insert_column(get(), index));
+  }
+  inline void Table::delete_column(std::size_t index)
+  {
+    detail::check(dclg_table_delete_column(get(), index));
+  }
+  inline void Table::append_to_cell(std::size_t row, std::size_t column, const Node& content)
+  {
+    detail::check(dclg_table_append_to_cell(get(), row, column, content.get()));
+  }
+  inline void Table::clear_cell(std::size_t row, std::size_t column)
+  {
+    detail::check(dclg_table_clear_cell(get(), row, column));
+  }
+  inline void Table::set_cell(std::size_t row, std::size_t column, const Node& content)
+  {
+    detail::check(dclg_table_set_cell(get(), row, column, content.get()));
   }
 
 }

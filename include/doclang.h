@@ -221,6 +221,66 @@ extern "C"
   DCLG_API dclg_status dclg_nodes_get(const dclg_nodes* nodes, size_t index, dclg_node_view* out);
   DCLG_API void dclg_nodes_release(dclg_nodes* nodes);
 
+  typedef struct dclg_node dclg_node;
+  /* Detached nodes are copied on insertion. Typed operations require the matching constructor. */
+  DCLG_API dclg_status dclg_node_retain(dclg_node* value);
+  DCLG_API void dclg_node_release(dclg_node* value);
+  DCLG_API dclg_status dclg_node_element(dclg_span name, dclg_node** out);
+  DCLG_API dclg_status dclg_node_from_xml(dclg_span fragment, dclg_node** out);
+  DCLG_API dclg_status dclg_text_create(dclg_span text, dclg_node** out);
+  DCLG_API dclg_status dclg_formula_create(dclg_span text, dclg_node** out);
+  DCLG_API dclg_status dclg_heading_create(dclg_span text, size_t level, dclg_node** out);
+  DCLG_API dclg_status dclg_footnote_create(dclg_span text, dclg_node** out);
+  DCLG_API dclg_status dclg_field_region_create(dclg_node** out);
+  DCLG_API dclg_status dclg_field_item_create(dclg_node** out);
+  DCLG_API dclg_status dclg_picture_create(dclg_span src, dclg_node** out);
+  DCLG_API dclg_status dclg_list_create(dclg_span kind, dclg_node** out);
+  DCLG_API dclg_status dclg_table_create(size_t rows, size_t columns, dclg_node** out);
+  DCLG_API dclg_status dclg_node_name(const dclg_node* self, dclg_buffer** out);
+  DCLG_API dclg_status dclg_node_to_xml(const dclg_node* self, dclg_buffer** out);
+  DCLG_API dclg_status dclg_node_set_attribute(dclg_node* self, dclg_span name, dclg_span value);
+  DCLG_API dclg_status dclg_node_remove_attribute(dclg_node* self, dclg_span name);
+  DCLG_API dclg_status dclg_node_append_text(dclg_node* self, dclg_span text_value);
+  DCLG_API dclg_status dclg_node_append_child(dclg_node* self, const dclg_node* content);
+  DCLG_API dclg_status dclg_document_append_child(dclg_document* self, dclg_span xpath,
+                                                  const dclg_node* content, dclg_buffer** out);
+  DCLG_API dclg_status dclg_node_prepend_child(dclg_node* self, const dclg_node* content);
+  DCLG_API dclg_status dclg_document_prepend_child(dclg_document* self, dclg_span xpath,
+                                                   const dclg_node* content, dclg_buffer** out);
+  DCLG_API dclg_status dclg_node_insert_before(dclg_node* self, dclg_span xpath,
+                                               const dclg_node* content);
+  DCLG_API dclg_status dclg_document_insert_before(dclg_document* self, dclg_span xpath,
+                                                   const dclg_node* content, dclg_buffer** out);
+  DCLG_API dclg_status dclg_node_insert_after(dclg_node* self, dclg_span xpath,
+                                              const dclg_node* content);
+  DCLG_API dclg_status dclg_document_insert_after(dclg_document* self, dclg_span xpath,
+                                                  const dclg_node* content, dclg_buffer** out);
+  DCLG_API dclg_status dclg_document_erase(dclg_document* self, dclg_span xpath);
+  DCLG_API dclg_status dclg_picture_set_src(dclg_node* self, dclg_span value);
+  DCLG_API dclg_status dclg_picture_set_caption(dclg_node* self, dclg_span value);
+  DCLG_API dclg_status dclg_picture_set_tabular(dclg_node* self, const dclg_node* table);
+  DCLG_API dclg_status dclg_list_item_count(const dclg_node* self, size_t* out);
+  DCLG_API dclg_status dclg_list_append_item(dclg_node* self, const dclg_node* content);
+  DCLG_API dclg_status dclg_list_insert_item(dclg_node* self, size_t index,
+                                             const dclg_node* content);
+  DCLG_API dclg_status dclg_list_append_item_text(dclg_node* self, dclg_span value);
+  DCLG_API dclg_status dclg_list_insert_item_text(dclg_node* self, size_t index, dclg_span value);
+  DCLG_API dclg_status dclg_list_append_to_item(dclg_node* self, size_t index,
+                                                const dclg_node* content);
+  DCLG_API dclg_status dclg_list_delete_item(dclg_node* self, size_t index);
+  DCLG_API dclg_status dclg_table_set_caption(dclg_node* self, dclg_span value);
+  DCLG_API dclg_status dclg_table_row_count(const dclg_node* self, size_t* out);
+  DCLG_API dclg_status dclg_table_insert_row(dclg_node* self, size_t index);
+  DCLG_API dclg_status dclg_table_delete_row(dclg_node* self, size_t index);
+  DCLG_API dclg_status dclg_table_column_count(const dclg_node* self, size_t* out);
+  DCLG_API dclg_status dclg_table_insert_column(dclg_node* self, size_t index);
+  DCLG_API dclg_status dclg_table_delete_column(dclg_node* self, size_t index);
+  DCLG_API dclg_status dclg_table_append_to_cell(dclg_node* self, size_t row, size_t column,
+                                                 const dclg_node* content);
+  DCLG_API dclg_status dclg_table_clear_cell(dclg_node* self, size_t row, size_t column);
+  DCLG_API dclg_status dclg_table_set_cell(dclg_node* self, size_t row, size_t column,
+                                           const dclg_node* content);
+
 #ifdef __cplusplus
 }
 #endif

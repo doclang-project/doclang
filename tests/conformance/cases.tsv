@@ -18,3 +18,7 @@ version.overflow	empty	version_parse	{"text":"4294967296.0"}	invalid_argument	"v
 vocabulary.escaped	empty	xml_name	{"attribute":"class_"}	ok	"class"
 doc.unicode	text	iter_nodes	{"xml":"<doclang><text>β🙂B</text></doclang>","xpath":"/doclang[1]/text[1]","max_text_chars":2}	ok	{"text":"β🙂","truncated":true}
 cursor.end	text	advance_after_exhaustion	{}	ok	null
+edit.rejected	text	erase_root_then_next	{"xpath":"/doclang[1]"}	invalid_argument	{"unchanged":true,"next":"A"}
+list.bounds	empty	delete_item	{"items":["a"],"index":2}	out_of_range	{"unchanged":true}
+table.grid	empty	insert_then_delete_row_and_column	{"rows":2,"columns":2,"index":1}	ok	{"rows":2,"columns":2}
+node.invalid	empty	from_xml	{"fragment":"<a/><b/>"}	invalid_argument	"fragment"

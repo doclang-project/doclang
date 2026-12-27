@@ -87,6 +87,14 @@ Children preserve the list element. Item cursors expand list entries, optionally
 
 The [C probe](../../tests/c/test_traversal.c) and [SDK probe](../../tests/cpp/test_sdk_traversal.cpp) exercise the public handles. The vocabulary check uses the current engine inventory. The schema coverage discrepancy remains tracked in the baseline.
 
+## Detached nodes and document edits
+
+`dclg_node` owns an independent XML fragment. Use `dclg_node_element` for a named element and `dclg_node_from_xml` to parse one non-document element. Typed constructors create editable text, formula, heading, footnote, field region and item, picture, list and table nodes. C callers can convert a vocabulary ID to a name with `dclg_vocabulary_name`. The SDK accepts enum values directly. Typed list, picture and table operations check the constructor kind and reject mismatches. Release one reference per create or retain. Copies of an SDK node share the detached object.
+
+Append, prepend and relative insertion copy the supplied subtree. The inserted content survives later edits and destruction of the original. Document edits return the new one-based indexed path in an owned buffer. Paths to siblings can shift. The SDK exposes `Document::append_child`, `prepend_child`, `insert_before`, `insert_after` and `erase`. Successful edits invalidate all document cursors. A rejected root deletion preserves the tree and generation. A missing target is an out-of-range error. Inserting a sibling of the root or using a node as its own child is an argument error.
+
+List and grid indexes start at zero. Insertion at the current size appends. An ordinary cell mutation requires a simple rectangular grid. A table must retain at least one row and one column. Use `set_cell` to replace content and `append_to_cell` to keep earlier content. Clearing the original table after adding it to a picture leaves the copied table intact. See [C editing](../../tests/c/test_editing.c) and [SDK editing](../../tests/cpp/test_sdk_editing.cpp).
+
 ## Reproduction and results
 
 The isolated build used a Git archive of `ee15c2f` with the already approved annotation changes from the working tree overlaid before building. Those changes affect the extension, stubs, record types, package tests and changelog. A plain checkout of this commit returns DataFrames. Use the modified baseline when comparing backends. The temporary checkout excluded the developer environment and reference repositories.

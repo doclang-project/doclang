@@ -34,26 +34,12 @@ extern "C"
 
   dclg_status dclg_document_retain(dclg_document* document)
   {
-    return guarded([&]() -> dclg_status {
-      if(not document)
-        {
-          return fail(DCLG_INVALID_ARGUMENT, "document is required");
-        }
-      if(document->references == std::numeric_limits<std::size_t>::max())
-        {
-          return fail(DCLG_INTERNAL_ERROR, "document reference count exhausted");
-        }
-      ++document->references;
-      return DCLG_OK;
-    });
+    return retain(document);
   }
 
   void dclg_document_release(dclg_document* document)
   {
-    if(document and --document->references == 0)
-      {
-        delete document;
-      }
+    release(document);
   }
 
   dclg_status dclg_document_read_xml(dclg_document* document, const char* xml, size_t size)

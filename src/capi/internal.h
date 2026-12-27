@@ -143,6 +143,30 @@ namespace doclang::capi
   {
     return result(out, [&] { return new dclg_buffer{ operation() }; });
   }
+  template <typename T> dclg_status retain(T* handle) noexcept
+  {
+    return guarded([&]() -> dclg_status {
+      if(not handle)
+        {
+          return fail(DCLG_INVALID_ARGUMENT, "handle is required");
+        }
+      if(handle->references == std::numeric_limits<std::size_t>::max())
+        {
+          return fail(DCLG_INTERNAL_ERROR, "handle reference count exhausted");
+        }
+      ++handle->references;
+      return DCLG_OK;
+    });
+  }
+
+  template <typename T> void release(T* handle) noexcept
+  {
+    if(handle and --handle->references == 0)
+      {
+        delete handle;
+      }
+  }
+
 }
 
 #endif

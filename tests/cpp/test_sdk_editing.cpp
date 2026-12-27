@@ -1,0 +1,100 @@
+#include <doclang.hpp>
+#include "test_support.h"
+using namespace doclang;
+namespace
+{
+  void generic_nodes()
+  {
+    auto parent = Node::element(ElementTag::group);
+    auto fragment = Node::from_xml("<text>Y</text>");
+    parent.set_attribute(AttributeName::class_, "note");
+    parent.set_attribute("level", "1");
+    parent.remove_attribute("level");
+    CHECK(parent.to_xml().find("class=\"note\"") != std::string::npos);
+    parent.remove_attribute(AttributeName::class_);
+    parent.append_child(fragment);
+    parent.prepend_child(Text("B"));
+    parent.insert_before("/group[1]/text[1]", Text("A"));
+    parent.insert_after("/group[1]/text[2]", Text("C"));
+    CHECK(parent.name() == "group");
+    CHECK(parent.to_xml().find(">A<") < parent.to_xml().find(">B<"));
+    CHECK(parent.to_xml().find(">C<") < parent.to_xml().find(">Y<"));
+    CHECK_THROWS_AS(Node::from_xml("<a/><b/>"), InvalidArgument);
+    CHECK_THROWS_AS(Node::element("broken name"), InvalidArgument);
+    CHECK_THROWS_AS(Node::element("doclang"), InvalidArgument);
+    CHECK_THROWS_AS(fragment.append_text(std::string_view("A\0B", 3)), InvalidArgument);
+  }
+  void paths()
+  {
+    auto d = Document::empty();
+    auto parent = "/doclang[1]";
+    Text node("A");
+    auto a = d.append_child(parent, node);
+    CHECK(a == "/doclang[1]/text[1]");
+    auto cur = d.children();
+    CHECK_THROWS_AS(d.erase("/doclang[1]/text[2]"), OutOfRange);
+    CHECK(cur.next()->text == "A");
+    CHECK(d.insert_before(a, Text("0")) == a);
+    CHECK_THROWS_AS(cur.next(), StaleCursor);
+    CHECK(d.insert_after(a, Text("1")) == "/doclang[1]/text[2]");
+    CHECK(d.prepend_child(parent, Text("Z")) == a);
+    node.append_text("B");
+    CHECK(d.at("/doclang[1]/text[4]") == "A");
+    d.erase(a);
+    CHECK(d.at(a) == "0");
+    const auto saved = d.xml();
+    CHECK_THROWS_AS(d.insert_after(parent, node), InvalidArgument);
+    CHECK(d.xml() == saved);
+  }
+  void typed()
+  {
+    CHECK(Text("X").name() == "text");
+    CHECK(Heading("Title", 2).name() == "heading");
+    CHECK(Formula("x").name() == "formula");
+    CHECK(Footnote("note").name() == "footnote");
+    CHECK(FieldRegion().name() == "field_region");
+    CHECK(FieldItem().name() == "field_item");
+    CHECK_THROWS_AS(Heading("", 0), InvalidArgument);
+    CHECK_THROWS_AS(List("flat"), InvalidArgument);
+    CHECK_THROWS_AS(Table(0, 2), InvalidArgument);
+    CHECK_THROWS_AS(Table(SIZE_MAX, SIZE_MAX), InvalidArgument);
+    List list;
+    list.append_item_text("last");
+    list.insert_item(0, Text("first"));
+    list.append_to_item(0, Picture("a.png"));
+    list.append_item(Text("end"));
+    list.insert_item_text(1, "middle");
+    CHECK(list.item_count() == 4);
+    list.delete_item(0);
+    CHECK(list.item_count() == 3 and list.to_xml().find("first") == std::string::npos);
+    auto saved = list.to_xml();
+    CHECK_THROWS_AS(list.delete_item(10), OutOfRange);
+    CHECK(list.to_xml() == saved);
+    Table grid(2, 2);
+    grid.set_caption("Numbers");
+    grid.set_cell(0, 0, Text("value"));
+    grid.append_to_cell(0, 0, Text("unit"));
+    grid.insert_column(1);
+    grid.insert_row(1);
+    CHECK(grid.row_count() == 3 and grid.column_count() == 3);
+    grid.delete_row(1);
+    grid.delete_column(1);
+    CHECK(grid.row_count() == 2 and grid.column_count() == 2);
+    saved = grid.to_xml();
+    CHECK_THROWS_AS(grid.insert_column(3), OutOfRange);
+    CHECK(grid.to_xml() == saved);
+    Picture pic;
+    pic.set_caption("Chart");
+    pic.set_src("plot.png");
+    pic.set_tabular(grid);
+    grid.clear_cell(0, 0);
+    CHECK(pic.to_xml().find("unit") != std::string::npos);
+    CHECK(grid.to_xml().find("unit") == std::string::npos);
+    CHECK_THROWS_AS(pic.set_tabular(Text()), InvalidArgument);
+  }
+}
+int main()
+{
+  return test_support::run(
+      { { "generic", generic_nodes }, { "edits", paths }, { "typed", typed } });
+}
