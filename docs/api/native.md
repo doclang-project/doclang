@@ -103,7 +103,9 @@ Zero flags enable both validators. Combine the empty-namespace option with eithe
 
 Local scope omits context-dependent checks. Contextual validation stages the node on a private document copy at append, prepend, before or after. An unresolved target becomes a contextual issue. The operation leaves both originals and existing cursors intact. See [validation matrix](../../tests/conformance/validation.tsv), [C lifetime checks](../../tests/c/test_validation.c) and [SDK corpus tests](../../tests/cpp/test_sdk_validation.cpp).
 
-The adapter follows the native rules. The baseline has an assertion inventory gap, ten fixture differences and a vocabulary mismatch. The shared matrix covers the 27 existing rule pairs. Keep the outstanding schema and rule updates in the comparison when evaluating the new Python backend.
+The engine implements the 27 assertions in the bundled Schematron. The [shared matrix](../../tests/conformance/validation.tsv) supplies a passing and failing input for each assertion. Coordinates may lie beyond the page. Each consecutive run of four coordinates describes a box, and eight describe a strictly convex clockwise quadrilateral. Coordinates use the effective resolution of each axis. Track turns restart at a block divider or voice change. Untimed audio is valid, and a timed audio clip needs both endpoints.
+
+The C element codes for `redaction` and `surface` are 69 and 70. Python appends them at 68 and 69 because the C API reserves zero for an unknown name. Existing IDs retain their values.
 
 ## Package I/O and snapshots
 
@@ -155,7 +157,7 @@ uv pip install --python "$python" nanobind==3.1.0
 "$python" -I utils/compare_native_wheels.py --compare "$work"
 ```
 
-The comparison accepts matching known baseline failures by test ID and first diagnostic line. It checks every collected status and compares API results as JSON, including dictionary order, decompressed source bytes, XML traversal, validation results, vocabulary numbers, and unsigned hashes. The runtime ledger checks all 292 entries against both extensions. The shared annotation tests replay the query fixture in [cases.tsv](../../tests/conformance/cases.tsv).
+The comparison rejects test failures on either backend. It checks every collected status and compares API results as JSON, including dictionary order, decompressed source bytes, XML traversal, validation results, vocabulary numbers, and unsigned hashes. The runtime ledger checks all 294 entries against both extensions. The shared annotation tests replay the query fixture in [cases.tsv](../../tests/conformance/cases.tsv).
 
 [The reviewed snapshot](nanobind.pyi.txt) comes from nanobind.stubgen with private symbols enabled on Python 3.13. Run the stub checker with `--update` after reviewing changes. The checker also inspects the installed extension and compares the generated members and parameter names with the maintained type overlay. The overlay retains typed dictionaries for traversal, package issues and all eight annotation methods.
 
@@ -199,7 +201,7 @@ The baseline ran on macOS arm64 with CPython 3.13.18, pytest 8.4.2, AppleClang 2
 
 ### Failures to track before switching
 
-Compare exact node IDs and causes on each build. Keep all tests enabled. The schema assertion inventory, ten valid fixtures and vocabulary round trip require separate reconciliation against the merged schemas. A failed baseline gives no evidence that a later failure with a different diagnostic is acceptable.
+These historical failures were resolved during the step 9 review. The native engine adopted the current location and track rules, added surface head validation and completed the XSD vocabulary. Keep the original IDs below for historical comparisons. The wheel checks require passing tests on both backends.
 
 ```text
 tests/test_native_validation.py::test_native_matrix_covers_every_schema_assertion
@@ -234,7 +236,7 @@ Compared with the current pybind11 build, nanobind reduced wheel size by 38% and
 
 ## Reading the operation ledger
 
-[The TSV inventory](native-api.tsv) has 292 rows for the module's own functions, registered methods, constructors, properties, protocol helpers and enum members. Inherited operations use the defining class row. The package export column refers to the top-level symbol or owning class. The package additionally exports `DoclangXDocument` as an alias of `DocLangXDocument`. Preserve identity and Python inheritance. Exclude compiler internals, pickle plumbing and the pybind11 conduit from the SDK.
+[The TSV inventory](native-api.tsv) has 294 rows for the module's own functions, registered methods, constructors, properties, protocol helpers and enum members. Inherited operations use the defining class row. The package export column refers to the top-level symbol or owning class. The package additionally exports `DoclangXDocument` as an alias of `DocLangXDocument`. Preserve identity and Python inheritance. Exclude compiler internals, pickle plumbing and the pybind11 conduit from the SDK.
 
 Runtime signatures come from the built extension's registration docstrings and enum values. Stub entries come from the syntax tree of `doclang/_native.pyi`. Read the file as literal tab-separated text without CSV quoting. Overloads use a vertical bar with spaces. A candidate names the first matching test by attribute spelling or constructor call. Common names can match another type. Review the receiver and overload before counting a candidate as coverage. The 152 explicit gaps include individual enum values and generated protocol methods. They identify work for the shared suite. They do not imply the operation is broken.
 

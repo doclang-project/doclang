@@ -1,5 +1,6 @@
 """Targeted coverage for every native Schematron assertion."""
 
+from collections import Counter
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -18,126 +19,22 @@ def _xml(body):
     return f"<doclang {_NAMESPACE}>{body}</doclang>"
 
 
-_ASSERTIONS = [
-    ("list-structure", "<list><ldiv/></list>", "<list><text/><ldiv/></list>"),
-    ("table-structure", "<table><fcel/></table>", "<table><nl/></table>"),
-    (
-        "table-rectangular-grid",
-        "<table><fcel/><lcel/><nl/><fcel/><lcel/><nl/></table>",
-        "<table><fcel/><lcel/><nl/><fcel/><nl/></table>",
-    ),
-    ("element-head-placement", "<text><label/>Body</text>", "<text>Body<label/></text>"),
-    # containers: only their own head, before the first body element, is checked
-    (
-        "element-head-placement",
-        '<track><label/><bdiv/><seconds value="1"/>Hi<label/></track>',
-        '<track>Intro<label/><bdiv/><seconds value="1"/></track>',
-    ),
-    (
-        "xref-href-mutual-exclusivity",
-        '<text><xref thread_id="1"/></text><text><thread thread_id="1"/></text>',
-        '<text><xref thread_id="1"/><href uri="https://example.org"/></text><text><thread thread_id="1"/></text>',
-    ),
-    (
-        "xref-thread-defined",
-        '<text><xref thread_id="1"/></text><text><thread thread_id="1"/></text>',
-        '<text><xref thread_id="1"/></text>',
-    ),
-    (
-        "location-value-range",
-        '<text><location value="0" resolution="10"/><location value="0"/>'
-        '<location value="9" resolution="10"/><location value="9"/></text>',
-        '<text><location value="10" resolution="10"/><location value="0"/>'
-        '<location value="9" resolution="10"/><location value="9"/></text>',
-    ),
-    (
-        "location-block-order",
-        '<text><location value="10"/><location value="10"/><location value="50"/><location value="50"/></text>',
-        '<text><location value="100"/><location value="10"/><location value="50"/><location value="50"/></text>',
-    ),
-    (
-        "thread-host-type-consistency",
-        '<text><thread thread_id="1"/></text><text><thread thread_id="1"/></text>',
-        '<text><thread thread_id="1"/></text><picture><thread thread_id="1"/></picture>',
-    ),
-    (
-        "list-virtual-text-element-head",
-        "<list><ldiv/><label/>Body</list>",
-        "<list><ldiv/>Body<label/></list>",
-    ),
-    (
-        "table-virtual-text-element-head",
-        "<table><fcel/><label/>Body</table>",
-        "<table><fcel/>Body<label/></table>",
-    ),
-    ("field-heading-region", "<field_region><field_heading/></field_region>", "<field_heading/>"),
-    ("field-item-region", "<field_region><field_item/></field_region>", "<field_item/>"),
-    ("key-field-item", "<field_region><field_item><key/></field_item></field_region>", "<key/>"),
-    ("value-field-item", "<field_region><field_item><value/></field_item></field_region>", "<value/>"),
-    (
-        "field-item-own-key",
-        "<field_region><field_item><key/></field_item></field_region>",
-        "<field_region><field_item><key/><key/></field_item></field_region>",
-    ),
-    (
-        "picture-tabular-chart",
-        '<picture class="chart"><tabular/></picture>',
-        "<picture><tabular/></picture>",
-    ),
-    (
-        "picture-src-first",
-        "<picture><src/></picture>",
-        "<picture><text/><src/></picture>",
-    ),
-    (
-        "picture-tabular-after-src",
-        '<picture class="chart"><src/><tabular/></picture>',
-        '<picture class="chart"><src/><text/><tabular/></picture>',
-    ),
-    ("track-structure", '<track><bdiv/><seconds value="0"/></track>', '<track><seconds value="0"/></track>'),
-    (
-        "track-structure",
-        '<track><bdiv/><seconds value="0"/></track>',
-        '<track>stray<bdiv/><seconds value="0"/></track>',
-    ),
-    (
-        "track-cue-block",
-        '<track><bdiv/><seconds value="0"/></track>',
-        '<track><bdiv/><frame/><seconds value="0"/></track>',
-    ),
-    (
-        "track-cue-block",
-        '<track><bdiv/><seconds value="0"/></track>',
-        '<track><bdiv/>stray<seconds value="0"/></track>',
-    ),
-    (
-        "track-cue-block-timestamp-order",
-        '<track><bdiv/><seconds value="1"/><seconds value="2"/></track>',
-        '<track><bdiv/><seconds value="2"/><seconds value="1"/></track>',
-    ),
-    (
-        "track-cue-block-sequence",
-        '<track><bdiv/><seconds value="1"/><bdiv/><seconds value="2"/></track>',
-        '<track><bdiv/><seconds value="2"/><bdiv/><seconds value="1"/></track>',
-    ),
-    (
-        "track-chapter-strictly-increasing",
-        '<track><bdiv/><seconds value="1"/><chapter>A</chapter><bdiv/><seconds value="2"/><chapter>B</chapter></track>',
-        '<track><bdiv/><seconds value="1"/><chapter>A</chapter><bdiv/><seconds value="1"/><chapter>B</chapter></track>',
-    ),
-    (
-        "track-audio-requires-end",
-        '<track><bdiv/><seconds value="1"/><seconds value="2"/><audio/></track>',
-        '<track><bdiv/><seconds value="1"/><audio/></track>',
-    ),
-]
+# Replay the same assertion pairs as the C++ engine, SDK and Rust consumer.
+_MATRIX = Path(__file__).parent / "conformance" / "validation.tsv"
+_ASSERTIONS = [row.split("\t") for row in _MATRIX.read_text(encoding="utf-8").splitlines()[1:]]
 
 
 def test_native_matrix_covers_every_schema_assertion():
     schema = ElementTree.parse(_SCHEMA)
-    assertions = schema.findall(".//{http://purl.oclc.org/dsdl/schematron}assert")
     patterns = schema.findall(".//{http://purl.oclc.org/dsdl/schematron}pattern")
+    counts = {
+        pattern.attrib["id"]: len(pattern.findall(".//{http://purl.oclc.org/dsdl/schematron}assert"))
+        for pattern in patterns
+    }
     grouped = {
+        "location-block-size": "location-block",
+        "location-block-order": "location-block",
+        "location-block-convexity": "location-block",
         "field-heading-region": "field-structure-placement",
         "field-item-region": "field-structure-placement",
         "key-field-item": "field-structure-placement",
@@ -147,10 +44,7 @@ def test_native_matrix_covers_every_schema_assertion():
         "picture-src-first": "picture-body",
         "picture-tabular-after-src": "picture-body",
     }
-    assert len(assertions) == len(_ASSERTIONS) == 28
-    assert {pattern.get("id") for pattern in patterns} == {
-        grouped.get(assertion, assertion) for assertion, _, _ in _ASSERTIONS
-    }
+    assert Counter(grouped.get(rule, rule) for rule, _, _ in _ASSERTIONS) == counts
 
 
 @pytest.mark.parametrize(("assertion", "valid_body", "invalid_body"), _ASSERTIONS)
@@ -165,6 +59,28 @@ def test_native_assertion_has_passing_and_failing_case(assertion, valid_body, in
 def test_existing_valid_fixtures_pass_native_rules(path):
     allow_empty = path.stem in {"ok_no_namespace", "doclang_example"}
     assert _schematron_errors_xml(path.read_text(), allow_empty) == []
+
+
+@pytest.mark.parametrize("name", ["surface", "text"])
+def test_head_hosts_reject_late_properties(name):
+    issues = _schematron_errors_xml(_xml(f"<{name}>Body<label/></{name}>"))
+    assert [issue["assertion"] for issue in issues] == ["element-head-placement"]
+
+
+def test_location_runs_restart_after_a_separator():
+    box = '<location value="-1"/><location value="0"/><location value="12"/><location value="5"/>'
+    short = '<location value="1"/><location value="2"/>'
+    assert _schematron_errors_xml(_xml(f"<list><ldiv/>{box}One<ldiv/>{box}Two</list>")) == []
+    errors = _schematron_errors_xml(_xml(f"<list><ldiv/>{short}One<ldiv/>{short}Two</list>"))
+    assert [e["assertion"] for e in errors] == ["location-block-size", "location-block-size"]
+
+
+@pytest.mark.parametrize(
+    "path", sorted((_VALID_DIR.parent / "invalid").glob("*_location_*.dclg")), ids=lambda p: p.stem
+)
+def test_invalid_location_fixtures(path):
+    issues = _schematron_errors_xml(path.read_text(encoding="utf-8"))
+    assert any(issue["assertion"].startswith("location-block-") for issue in issues)
 
 
 def test_native_rules_resolve_prefixed_and_optional_empty_namespaces():

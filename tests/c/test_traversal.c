@@ -23,6 +23,10 @@ int main(void)
   CHECK(dclg_vocabulary_name(DCLG_ATTRIBUTE, id, &name) == DCLG_OK && !strcmp(name, "class"));
   CHECK(dclg_vocabulary_name(DCLG_ATTRIBUTE, UINT32_MAX, &name) == DCLG_INVALID_ARGUMENT
         && name == NULL);
+  CHECK(dclg_vocabulary_lookup(DCLG_ELEMENT, span("redaction"), &id) == DCLG_OK
+        && id == DCLG_ELEMENT_REDACTION);
+  CHECK(dclg_vocabulary_lookup(DCLG_ELEMENT, span("surface"), &id) == DCLG_OK
+        && id == DCLG_ELEMENT_SURFACE);
   CHECK(dclg_vocabulary_lookup(DCLG_ELEMENT, span("unknown"), &id) == DCLG_OK && id == 0);
   CHECK(dclg_document_empty(&doc) == DCLG_OK);
   CHECK(dclg_document_version(doc, &v, &present) == DCLG_OK && present && v.minor == 7);

@@ -57,10 +57,10 @@ namespace doclang::native
         = validate_doclang_xml(node.to_xml(), { .allow_empty_namespace = true });
     report.scope = "local";
     const std::set<std::string> contextual
-        = { "xref-thread-defined",  "thread-host-type-consistency",
-            "field-heading-region", "field-item-region",
-            "key-field-item",       "value-field-item",
-            "location-value-range", "location-block-order" };
+        = { "xref-thread-defined",      "thread-host-type-consistency",
+            "field-heading-region",     "field-item-region",
+            "key-field-item",           "value-field-item",
+            "location-block-convexity", "location-block-order" };
     std::erase_if(report.schematron_errors, [&](const validation_issue& issue) {
       return contextual.contains(issue.assertion);
     });

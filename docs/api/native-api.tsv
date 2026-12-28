@@ -256,6 +256,8 @@ ElementTag.value	enum=64	declared enum member	yes	gap: ElementTag.value
 ElementTag.voice	enum=65	declared enum member	yes	gap: ElementTag.voice
 ElementTag.xcel	enum=66	declared enum member	yes	gap: ElementTag.xcel
 ElementTag.xref	enum=67	declared enum member	yes	gap: ElementTag.xref
+ElementTag.redaction	enum=68	declared enum member	yes	test_native_vocabulary_version::test_vocabulary_covers_schema_elements_and_attributes
+ElementTag.surface	enum=69	declared enum member	yes	test_native_vocabulary_version::test_vocabulary_covers_schema_elements_and_attributes
 InsertionSite.after	after(sibling_xpath: str) -> InsertionSite	after(sibling_xpath: str) -> InsertionSite	yes	gap: InsertionSite.after
 InsertionSite.append_child	append_child(parent_xpath: str) -> InsertionSite	append_child(parent_xpath: str) -> InsertionSite	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
 InsertionSite.before	before(sibling_xpath: str) -> InsertionSite	before(sibling_xpath: str) -> InsertionSite	yes	gap: InsertionSite.before

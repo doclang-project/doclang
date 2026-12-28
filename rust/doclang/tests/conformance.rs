@@ -380,6 +380,15 @@ fn shared_cases() {
 }
 
 #[test]
+fn schema_element_codes_are_append_only() -> Result<()> {
+    for (name, id) in [("xref", 68), ("redaction", 69), ("surface", 70)] {
+        assert_eq!(Vocabulary::Element.lookup(name)?, Some(id));
+        assert_eq!(Vocabulary::Element.name(id)?, name);
+    }
+    Ok(())
+}
+
+#[test]
 fn shared_rules() -> Result<()> {
     let mut n = 0;
     for row in include_str!("../../../tests/conformance/validation.tsv")

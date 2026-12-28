@@ -32,6 +32,9 @@ def test_vocabulary_covers_schema_elements_and_attributes():
 
     assert element_tag_from_string("unknown") is None
     assert attribute_name_from_string("unknown") is None
+    assert int(ElementTag.xref) == 67
+    assert int(ElementTag.redaction) == 68
+    assert int(ElementTag.surface) == 69
     assert xml_name(ElementTag.table) == "table"
     assert xml_name(AttributeName.class_) == "class"
 

@@ -151,6 +151,8 @@ extern "C"
 #define DCLG_ELEMENT_VOICE 66
 #define DCLG_ELEMENT_XCEL 67
 #define DCLG_ELEMENT_XREF 68
+#define DCLG_ELEMENT_REDACTION 69
+#define DCLG_ELEMENT_SURFACE 70
   typedef uint32_t dclg_attribute_name;
 #define DCLG_ATTRIBUTE_CLASS 1
 #define DCLG_ATTRIBUTE_HEIGHT 2

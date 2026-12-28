@@ -74,6 +74,8 @@ namespace
     { DCLG_ELEMENT_VOICE, native::element_tag::voice },
     { DCLG_ELEMENT_XCEL, native::element_tag::xcel },
     { DCLG_ELEMENT_XREF, native::element_tag::xref },
+    { DCLG_ELEMENT_REDACTION, native::element_tag::redaction },
+    { DCLG_ELEMENT_SURFACE, native::element_tag::surface },
   };
   constexpr std::pair<uint32_t, native::attribute_name> attribute_name_codes[] = {
     { DCLG_ATTRIBUTE_CLASS, native::attribute_name::class_ },

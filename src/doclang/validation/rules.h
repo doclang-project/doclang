@@ -1,6 +1,7 @@
 #ifndef DOCLANG_NATIVE_VALIDATION_RULES_H_
 #define DOCLANG_NATIVE_VALIDATION_RULES_H_
 
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <limits>
@@ -325,6 +326,55 @@ namespace doclang::native
              + msecs;
     }
 
+    inline void validate_location_block(pugi::xml_node first, pugi::xml_node root,
+                                        bool accept_empty_namespace,
+                                        std::vector<validation_issue>& issues)
+    {
+      std::array<double, 8> coords{};
+      std::size_t count = 0;
+      for(auto node = first; named(node, "location", accept_empty_namespace);
+          node = next_element(node))
+        {
+          if(count < coords.size())
+            {
+              coords[count]
+                  = number(node.attribute("value").value())
+                    / coordinate_resolution(node, root, count % 2 == 0, accept_empty_namespace);
+            }
+          ++count;
+        }
+      if(count == 4)
+        {
+          if(not(coords[0] <= coords[2] and coords[1] <= coords[3]))
+            {
+              add(issues, "location-block-order", first,
+                  "A bounding box must have ordered normalized x and y coordinates.");
+            }
+          return;
+        }
+      if(count != 8)
+        {
+          add(issues, "location-block-size", first,
+              "A location block must contain four or eight coordinates.");
+          return;
+        }
+
+      // Page y increases downwards. Every turn, including the closing ones, must be positive.
+      for(std::size_t a = 0; a < coords.size(); a += 2)
+        {
+          const auto b = (a + 2) % coords.size();
+          const auto c = (b + 2) % coords.size();
+          const double turn = (coords[b] - coords[a]) * (coords[c + 1] - coords[b + 1])
+                              - (coords[b + 1] - coords[a + 1]) * (coords[c] - coords[b]);
+          if(not(turn > 0))
+            {
+              add(issues, "location-block-convexity", first,
+                  "Location corners must form a strictly convex clockwise quadrilateral.");
+              break;
+            }
+        }
+    }
+
     inline void validate_track(pugi::xml_node track, bool accept_empty_namespace,
                                std::vector<validation_issue>& issues)
     {
@@ -360,17 +410,11 @@ namespace doclang::native
             }
         }
 
-      bool have_previous_start = false;
-      bool have_previous_chapter = false;
-      double previous_start = 0;
-      double previous_chapter = 0;
       for(auto bdiv = first_bdiv; bdiv;)
         {
           pugi::xml_node next_bdiv;
           std::vector<pugi::xml_node> seconds;
-          std::vector<pugi::xml_node> chapters;
           bool audio = false;
-          bool seen_element = false;
           bool text_before_element = false;
           pugi::xml_node first_element;
           for(auto child = bdiv.next_sibling(); child; child = child.next_sibling())
@@ -382,68 +426,42 @@ namespace doclang::native
                 }
               if(child.type() == pugi::node_element)
                 {
-                  if(not seen_element)
+                  if(not first_element)
                     {
                       first_element = child;
-                      seen_element = true;
                     }
                   if(named(child, "seconds", accept_empty_namespace))
                     {
                       seconds.push_back(child);
                     }
-                  if(named(child, "chapter", accept_empty_namespace))
-                    {
-                      chapters.push_back(child);
-                    }
                   audio = audio or named(child, "audio", accept_empty_namespace);
                 }
               else if((child.type() == pugi::node_pcdata or child.type() == pugi::node_cdata)
-                      and not seen_element and not is_xml_whitespace(child.value()))
+                      and not first_element and not is_xml_whitespace(child.value()))
                 {
                   text_before_element = true;
                 }
             }
-          if(first_element and not named(first_element, "hours", accept_empty_namespace)
-             and not named(first_element, "minutes", accept_empty_namespace)
-             and not named(first_element, "seconds", accept_empty_namespace))
-            {
-              add(issues, "track-cue-block", bdiv,
-                  "A track cue block must begin with a start timestamp.");
-            }
-          if(text_before_element)
+          if(text_before_element
+             and (named(first_element, "hours", accept_empty_namespace)
+                  or named(first_element, "minutes", accept_empty_namespace)
+                  or named(first_element, "seconds", accept_empty_namespace)))
             {
               add(issues, "track-cue-block", bdiv,
                   "A track cue block must not contain text before its start timestamp.");
             }
-          const double start = timestamp_ms(seconds.empty() ? pugi::xml_node{} : seconds[0],
-                                            accept_empty_namespace);
-          if(seconds.size() == 2 and not(timestamp_ms(seconds[1], accept_empty_namespace) >= start))
+          if(seconds.size() == 2
+             and not(timestamp_ms(seconds[1], accept_empty_namespace)
+                     >= timestamp_ms(seconds[0], accept_empty_namespace)))
             {
               add(issues, "track-cue-block-timestamp-order", bdiv,
                   "A track cue block end time must not be earlier than its start time.");
             }
-          if(have_previous_start and not(start >= previous_start))
-            {
-              add(issues, "track-cue-block-sequence", bdiv,
-                  "Track cue blocks must appear in non-decreasing start-time order.");
-            }
-          if(audio and seconds.size() != 2)
+          if(audio and seconds.size() == 1)
             {
               add(issues, "track-audio-requires-end", bdiv,
-                  "A track cue block with audio must have an end time.");
+                  "A timed track cue block with audio must have an end time.");
             }
-          for(const auto chapter : chapters)
-            {
-              if(have_previous_chapter and not(start > previous_chapter))
-                {
-                  add(issues, "track-chapter-strictly-increasing", chapter,
-                      "Chapter boundaries must have strictly increasing start times.");
-                }
-              previous_chapter = start;
-              have_previous_chapter = true;
-            }
-          previous_start = start;
-          have_previous_start = true;
           bdiv = next_bdiv;
         }
     }
@@ -540,8 +558,8 @@ namespace doclang::native
         = { "text",         "heading",       "code",        "formula",  "caption", "description",
             "summary",      "page_header",   "page_footer", "footnote", "picture", "marker",
             "field_region", "field_heading", "field_item",  "key",      "value",   "list",
-            "table",        "index",         "group",       "track",    "voice",   "chapter",
-            "cover",        "frame",         "audio" };
+            "table",        "index",         "group",       "surface",  "track",   "voice",
+            "chapter",      "cover",         "frame",       "audio" };
     for(const auto node : nodes)
       {
         if(detail::namespace_uri(node) != detail::doclang_namespace
@@ -621,59 +639,14 @@ namespace doclang::native
           }
       }
 
-    // location-value-range and location-block-order
+    // Each run of consecutive location elements has its own coordinate axes.
     for(const auto node : nodes)
       {
-        if(detail::named(node, "location", accept_empty_namespace))
+        if(detail::named(node, "location", accept_empty_namespace)
+           and not detail::named(detail::previous_element(node), "location",
+                                 accept_empty_namespace))
           {
-            std::size_t index = 1;
-            for(auto previous = node.previous_sibling(); previous;
-                previous = previous.previous_sibling())
-              {
-                if(detail::named(previous, "location", accept_empty_namespace))
-                  {
-                    ++index;
-                  }
-              }
-            const bool x_axis = index % 2 == 1;
-            const double value = detail::number(node.attribute("value").value());
-            const double limit
-                = detail::coordinate_resolution(node, root, x_axis, accept_empty_namespace);
-            if(not(value >= 0 and value < limit))
-              {
-                detail::add(issues, "location-value-range", node,
-                            "Location value must satisfy 0 <= value < axis_limit.");
-              }
-          }
-
-        std::vector<pugi::xml_node> locations;
-        for(const auto child : node.children())
-          {
-            if(detail::named(child, "location", accept_empty_namespace))
-              {
-                locations.push_back(child);
-              }
-          }
-        if(locations.empty())
-          {
-            continue;
-          }
-
-        const double nan = std::numeric_limits<double>::quiet_NaN();
-        const auto normalized = [&](std::size_t i, bool x_axis) {
-          if(i >= locations.size())
-            {
-              return nan;
-            }
-          return detail::number(locations[i].attribute("value").value())
-                 / detail::coordinate_resolution(locations[i], root, x_axis,
-                                                 accept_empty_namespace);
-        };
-        if(not(normalized(0, true) <= normalized(2, true)
-               and normalized(1, false) <= normalized(3, false)))
-          {
-            detail::add(issues, "location-block-order", node,
-                        "Location block must satisfy x0_norm <= x1_norm and y0_norm <= y1_norm.");
+            detail::validate_location_block(node, root, accept_empty_namespace, issues);
           }
       }
 
@@ -699,9 +672,25 @@ namespace doclang::native
           }
       }
 
-    // Virtual text in lists and table cells.
+    // Virtual text in transcript turns, list items and table cells.
     for(const auto node : nodes)
       {
+        if((detail::named(node, "bdiv", accept_empty_namespace)
+            or detail::named(node, "voice", accept_empty_namespace))
+           and detail::named(node.parent(), "track", accept_empty_namespace))
+          {
+            auto stop = node.next_sibling();
+            while(stop and not detail::named(stop, "bdiv", accept_empty_namespace)
+                  and not detail::named(stop, "voice", accept_empty_namespace))
+              {
+                stop = stop.next_sibling();
+              }
+            if(detail::text_before_first_header(node.next_sibling(), stop, accept_empty_namespace))
+              {
+                detail::add(issues, "track-virtual-text-element-head", node,
+                            "Transcript turn properties must precede non-whitespace text.");
+              }
+          }
         if(detail::named(node, "ldiv", accept_empty_namespace)
            and detail::named(node.parent(), "list", accept_empty_namespace))
           {

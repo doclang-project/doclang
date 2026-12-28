@@ -12,7 +12,7 @@ namespace
     CHECK(not element_tag_from_string("unknown"));
     CHECK(xml_name(AttributeName::class_) == "class");
     CHECK(otsl_token_from_string("fc") == otsl_token_from_string("fcel"));
-    for(uint32_t id = 1; id <= 68; ++id)
+    for(uint32_t id = 1; id <= DCLG_ELEMENT_SURFACE; ++id)
       {
         const auto value = static_cast<ElementTag>(id);
         CHECK(element_tag_from_string(xml_name(value)) == value);

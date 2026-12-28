@@ -79,7 +79,9 @@ namespace doclang::native
     value,
     voice,
     xcel,
-    xref
+    xref,
+    redaction,
+    surface
   };
 
   // The schema's attribute names, plus the root namespace declaration.
@@ -180,7 +182,9 @@ namespace doclang::native
           { element_tag::value, "value" },
           { element_tag::voice, "voice" },
           { element_tag::xcel, "xcel" },
-          { element_tag::xref, "xref" } };
+          { element_tag::xref, "xref" },
+          { element_tag::redaction, "redaction" },
+          { element_tag::surface, "surface" } };
 
   inline constexpr std::pair<attribute_name, std::string_view> attribute_names[]
       = { { attribute_name::class_, "class" },        { attribute_name::height, "height" },

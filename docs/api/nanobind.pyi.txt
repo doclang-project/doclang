@@ -169,6 +169,10 @@ class ElementTag(enum.Enum):
 
     xref = 67
 
+    redaction = 68
+
+    surface = 69
+
     def __int__(self) -> int: ...
 
     def __index__(self) -> int: ...

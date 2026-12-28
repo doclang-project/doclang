@@ -220,6 +220,8 @@ namespace doclang
     voice = DCLG_ELEMENT_VOICE,
     xcel = DCLG_ELEMENT_XCEL,
     xref = DCLG_ELEMENT_XREF,
+    redaction = DCLG_ELEMENT_REDACTION,
+    surface = DCLG_ELEMENT_SURFACE,
   };
   inline std::optional<ElementTag> element_tag_from_string(std::string_view input)
   {

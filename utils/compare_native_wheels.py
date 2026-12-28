@@ -61,10 +61,9 @@ def outcomes(report: Path) -> dict[str, str]:
 
 def compare(folder: Path) -> None:
     baseline, candidate = (outcomes(folder / f"{tag}.xml") for tag in ("pybind11", "nanobind"))
-    known = (ROOT / "docs/api/native.md").read_text(encoding="utf-8")
     for test, status in baseline.items():
-        if status not in {"passed", "skipped"} and test.split("::")[1] not in known:
-            raise SystemExit(f"Unexpected baseline failure {test}: {status}")
+        if status not in {"passed", "skipped"}:
+            raise SystemExit(f"Baseline failure {test}: {status}")
     if baseline != candidate:
         raise SystemExit(
             {

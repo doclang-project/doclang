@@ -220,7 +220,9 @@ namespace
                                           std::pair{ "value", ElementTag::value },
                                           std::pair{ "voice", ElementTag::voice },
                                           std::pair{ "xcel", ElementTag::xcel },
-                                          std::pair{ "xref", ElementTag::xref } };
+                                          std::pair{ "xref", ElementTag::xref },
+                                          std::pair{ "redaction", ElementTag::redaction },
+                                          std::pair{ "surface", ElementTag::surface } };
   ElementTag to_sdk(PyElementTag value)
   {
     return ElementTag_values.at(static_cast<unsigned>(value)).second;
