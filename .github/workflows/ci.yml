@@ -153,7 +153,9 @@ jobs:
             Windows)
               deps="$VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin"
               delvewheel show --add-path "$deps" raw/*.whl
-              delvewheel repair --ignore-existing --add-path "$deps" -w repaired raw/*.whl
+              # The pybind11 module embeds the engine, so its import table omits the
+              # adjacent C runtime. Scan that DLL for dependencies on both backends.
+              delvewheel repair --ignore-existing --analyze-existing --add-path "$deps" -w repaired raw/*.whl
               delvewheel show repaired/*.whl ;;
           esac
       - name: Locate dumpbin for the installed export check
