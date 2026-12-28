@@ -35,4 +35,4 @@ execute_process(COMMAND "${CMAKE_COMMAND}" -S "${root}/example" -B "${root}/buil
 execute_process(COMMAND "${CMAKE_COMMAND}" --build "${root}/build" --config Release
   COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${root}/build" -C Release
-  --no-tests=error --output-on-failure COMMAND_ERROR_IS_FATAL ANY)
+  --no-tests=error --output-on-failure --timeout 60 COMMAND_ERROR_IS_FATAL ANY)

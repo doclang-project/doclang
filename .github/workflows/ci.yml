@@ -136,7 +136,10 @@ jobs:
         run: |
           mkdir package
           tar -xzf source/*.tar.gz -C package --strip-components=1
-          uv build --python "${{ matrix.python }}" --wheel --out-dir raw -Ccmake.define.DOCLANG_PYTHON_BINDING=${{ matrix.backend }} package
+          # MSBuild workers can still hold the directory when the wheel backend exits.
+          uv build --python "${{ matrix.python }}" --wheel --out-dir raw \
+            -Cbuild-dir="$RUNNER_TEMP/wheel-build" \
+            -Ccmake.define.DOCLANG_PYTHON_BINDING=${{ matrix.backend }} package
       - name: Inspect and repair dynamic dependencies
         working-directory: ${{ runner.temp }}
         run: |
@@ -194,6 +197,8 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           vcpkg install libxml2:x64-windows
+          # The relocated SDK and Rust consumers also need the XML runtime DLLs.
+          "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin" >> $env:GITHUB_PATH
           cmake -S . -B build/native-tests -A x64 -DDOCLANG_BUILD_PYTHON=OFF -DDOCLANG_BUILD_C_TESTS=ON "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
       - name: Build native tests
         run: cmake --build build/native-tests --config Release --parallel
