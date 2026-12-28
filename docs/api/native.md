@@ -1,6 +1,6 @@
 # Native API baseline
 
-This is the compatibility reference for step 1 of the [binding migration](../../.plans/planned/native-bindings.md). The operation inventory describes the default pybind11 extension. The C API, C++ SDK and [Rust crates](../../rust/README.md) below cover the experimental native interfaces.
+This is the compatibility reference for step 1 of the [binding migration](../../.plans/planned/native-bindings.md). The operation inventory describes the original pybind11 extension. The C API, C++ SDK and [Rust crates](../../rust/README.md) below cover the experimental native interfaces.
 
 ## Experimental C API
 
@@ -133,7 +133,7 @@ Cloning a document, package or detached node retains a shared reference. Cursors
 
 ## Comparing the Python bindings
 
-The default build uses pybind11. Set `DOCLANG_PYTHON_BINDING=nanobind` to build the SDK-backed extension. Both wheels export `doclang._native`. Use distinct build trees and install each wheel outside the checkout, since Python caches the first extension imported under that name. C and SDK builds with `DOCLANG_BUILD_PYTHON=OFF` skip both binding packages.
+Fresh builds default to nanobind, which uses the C++ SDK. Both wheels export `doclang._native`. To roll back, build with `uv build --wheel -Ccmake.define.DOCLANG_PYTHON_BINDING=pybind11` and reinstall the entire wheel so the module and shared library match. Use separate build directories because CMake caches the selector. Run each comparison in its own interpreter because Python caches the first loaded extension. C and SDK builds with `DOCLANG_BUILD_PYTHON=OFF` skip both binding packages.
 
 ```sh
 work=$(mktemp -d)
@@ -141,8 +141,11 @@ for backend in pybind11 nanobind; do
   export UV_PROJECT_ENVIRONMENT="$work/$backend/venv"
   uv sync --frozen --no-default-groups --group ci --no-install-project
   python="$UV_PROJECT_ENVIRONMENT/bin/python"
-  uv build --wheel --out-dir "$work/$backend" \
-    -Ccmake.define.DOCLANG_PYTHON_BINDING="$backend" -Cbuild-dir="$work/$backend/build"
+  if [ "$backend" = pybind11 ]; then
+    uv build --wheel --out-dir "$work/$backend" -Ccmake.define.DOCLANG_PYTHON_BINDING=pybind11
+  else
+    uv build --wheel --out-dir "$work/$backend"
+  fi
   uv pip install --python "$python" --no-deps "$work/$backend"/*.whl
   "$python" -I utils/compare_native_wheels.py --snapshot "$work/$backend.json"
   "$python" -I -m pytest --import-mode=importlib --junitxml="$work/$backend.xml" tests || test "$?" = 1
@@ -215,7 +218,19 @@ tests/test_native_vocabulary_version.py::test_vocabulary_covers_schema_elements_
 
 ### Performance reference
 
-Single local sample for trend comparison. A fresh process took 44.3 ms to import doclang. With `tests/data/valid/ok_caption_multiple.dclg` read into memory as XML, the median of five batches of 100 operations was 1.02 µs per document construction, 15.31 µs per `list(d)`, 33.10 µs per `d.validate()` and 2565 µs per `x.read_bytes(b) and x.write_bytes()` where `x = DocLangXDocument(d)` and `b = x.write_bytes()`. Process peak RSS was 37,126,144 bytes for the combined run. Repeat on the same host and compare equivalent release wheels in step 9. These measurements are descriptive and carry no CI thresholds.
+Single local sample for trend comparison. A fresh process took 44.3 ms to import doclang. With `tests/data/valid/ok_caption_multiple.dclg` read into memory as XML, the median of five batches of 100 operations was 1.02 µs per document construction, 15.31 µs per `list(d)`, 33.10 µs per `d.validate()` and 2565 µs per `x.read_bytes(b) and x.write_bytes()` where `x = DocLangXDocument(d)` and `b = x.write_bytes()`. Process peak RSS was 37,126,144 bytes for the combined run. These measurements are descriptive and carry no CI thresholds.
+
+### Default switch measurements
+
+We rebuilt the step 1 commit and both current backends on the same macOS arm64 host with CPython 3.13, Release builds and delocate. Each column shows the median across five fresh processes, except for the compressed wheel size. Each process used the XML and archive fixture above and measured five batches of 100 operations. Construction includes parsing the XML string. Peak RSS covers the combined workload.
+
+| Wheel | Import (ms) | Parse (µs) | Iterate (µs) | Validate (µs) | Archive (µs) | Peak RSS (bytes) | Wheel (bytes) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Step 1 `b720b5b` | 34.83 | 0.886 | 13.59 | 30.18 | 1449.5 | 36,405,248 | 567,721 |
+| Step 9 pybind11 | 35.48 | 0.864 | 13.63 | 28.50 | 1473.9 | 36,732,928 | 841,644 |
+| Step 9 nanobind | 36.42 | 0.689 | 11.84 | 31.23 | 1468.2 | 36,651,008 | 523,109 |
+
+Compared with the current pybind11 build, nanobind reduced wheel size by 38% and sped up parsing and iteration. Validation took 2.73 µs longer per call. Import took about 1 ms longer and archive time varied by less than 1%. We accepted the validation cost for this switch given the smaller distribution and faster traversal.
 
 ## Reading the operation ledger
 

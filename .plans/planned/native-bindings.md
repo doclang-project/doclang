@@ -15,7 +15,8 @@
 | 5. Native feature groups | 5a–5e | See the per-group verification below. |
 | 6. Parallel Python builds | Implemented and compared on macOS | Both wheels match the documented failure set. CI checks signatures and installed-wheel parity. |
 | 7. Rust consumers | Implemented and tested on macOS | [Safe and raw APIs](../../rust/README.md), installed SDK, shared fixtures, ABI checks and binding regeneration. |
-| 8. Release artifacts | Implemented and tested on macOS arm64, CI matrix pending | [Wheel results](../../docs/api/native.md#installed-wheel-checks) for both backends and all four dependency sets. |
+| 8. Release artifacts | Implemented and tested on macOS arm64, Linux and Windows checks pending | [Wheel results](../../docs/api/native.md#installed-wheel-checks) for both backends and all four dependency sets. |
+| 9. Switch and retirement | Nanobind is the default. Retirement awaits the full matrix. | [Benchmarks and wheel sizes](../../docs/api/native.md#default-switch-measurements) and [rollback command](../../docs/api/native.md#comparing-the-python-bindings). |
 
 The base installation requires lxml. Install `doclang[cli]` for Typer, `doclang[schematron-saxon]` for SaxonC or `doclang[cli,schematron-saxon]` for both.
 
@@ -164,7 +165,7 @@ The [SDK contract](../../docs/api/native.md#c20-sdk) describes the lifetime of a
 
 **6 verification** On macOS arm64 with CPython 3.13, both installed wheels ran 981 cases each. Both passed 952, skipped 17 and reproduced the 12 known failures. The new tests check the runtime inventory, vocabulary values, constructor modes, detached cursors, validation and typed annotation results. The normalized snapshots match. The vocabulary failure has the same TypeError with different binding-specific overload text. Both report the same schema assertion mismatch and the same ten invalid fixture outcomes. All 22 native tests passed. ASan and UBSan passed the two package consumers.
 
-**Build and drift checks** See the [wheel comparison commands](../../docs/api/native.md#comparing-the-python-bindings). The nanobind wheel loads its adjacent shared library through the SDK. The selector defaults to pybind11. The final switch and removal are scheduled in step 9. The build requirement alone did not change the dependency lock.
+**Build and drift checks** See the [wheel comparison commands](../../docs/api/native.md#comparing-the-python-bindings). The nanobind wheel loads its adjacent shared library through the SDK. The selector defaulted to pybind11 through step 8. The build requirement alone did not change the dependency lock.
 
 ### 7. Add Rust consumers
 
@@ -194,11 +195,16 @@ The host ABI probe matched 274 C and Rust constants and layout observations. Reg
 - [x] Extend `.github/workflows/ci.yml` with native install consumers, Rust, binding drift, ASan/UBSan and wheel smoke jobs. Retain both CTest labels. Configure both builds on Python 3.10–3.14 for Linux, macOS and Windows. Run installed imports from an unrelated directory with build paths removed.
 - [ ] **Exit** An installed wheel can parse, edit, validate, write and reopen an archive on each release platform. No dependency on the checkout, reference tree or a separately installed DocLang library. Verify a clean native build without Python or Cargo.
 
-**Step 8 verification** The manifest audit matched 322 archive files. The Python-disabled build from the unpacked archive passed all 22 tests in Release and again under ASan and UBSan. All three relocated consumers passed. Both repaired CPython 3.13 wheels passed the four [isolated installation checks](../../utils/check_wheel.py) on macOS arm64. Each wheel recorded 956 passes, 17 skips and the same 12 failing IDs as step 4. CI publishes the per-wheel reports. Review Linux, Windows and the remaining Python versions before marking the platform exit complete. The default remains pybind11 through this step.
+**Step 8 verification** The manifest audit matched 322 archive files. The Python-disabled build from the unpacked archive passed all 22 tests in Release and again under ASan and UBSan. All three relocated consumers passed. Both repaired CPython 3.13 wheels passed the four [isolated installation checks](../../utils/check_wheel.py) on macOS arm64. Each wheel recorded 956 passes, 17 skips and the same 12 failing IDs as step 4. CI publishes the per-wheel reports. Review Linux, Windows and the remaining Python versions before marking the platform exit complete. Step 8 used pybind11 by default.
 
 ### 9. Switch and retire the old path
 
-- [ ] Make nanobind the default in one reversible commit. Compare import time, XML parse/iteration, validation, archive round trips, peak memory and wheel size against step 1 on the same machine and inputs. Record regressions and their disposition.
+- [x] Make nanobind the default in one reversible commit. Compare import time, XML parse/iteration, validation, archive round trips, peak memory and wheel size against step 1 on the same machine and inputs. Record regressions and their disposition.
+
+**Switch verification** Fresh Release wheels from the same 322-file source archive selected nanobind by default and pybind11 on request. On macOS arm64 both passed all four dependency sets and the operation ledger. The [comparison](../../utils/compare_native_wheels.py) matched the API snapshots and all 987 outcomes, including the first diagnostic for each of the 12 known failures. Each run had 958 passes and 17 skips. The nanobind stub check passed. See the [same-host comparison](../../docs/api/native.md#default-switch-measurements) for the validation cost and wheel size savings.
+
+**Retirement gate** The step 8 CI run passed binding parity. Linux requested a wheel policy newer than auditwheel supported. Windows could not reopen the temporary SaxonC input. CI now selects the repair policy automatically, and the validator closes the input before SaxonC opens it. Verify those jobs and reconcile the [known schema failures](../../docs/api/native.md#failures-to-track-before-switching) before removing the fallback.
+
 - [ ] After the full matrix passes, remove `src/pybind/`, the temporary selector and pybind11 build dependency. Refresh lockfile, sdist lists, stub provenance, build instructions and C/C++/Python/Rust examples. Document ABI status and compatibility policy.
 - [ ] **Exit** A clean checkout passes the commands below and the installed-consumer checks. Review the ledger for missing operations. For subsequent changes require C, SDK, Python, Rust, documentation and shared tests in the same review.
 - [ ] **Rollback** Before removal, switch the build selector back and rebuild the baseline wheel. After removal, revert cleanup before reverting the default switch. Restore matching build metadata and release the last verified module/library pair together. Keep the shared test corpus for diagnosis.

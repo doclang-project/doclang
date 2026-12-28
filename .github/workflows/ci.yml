@@ -49,7 +49,11 @@ jobs:
             export UV_PROJECT_ENVIRONMENT="$work/venv"
             uv sync --frozen --no-default-groups --group ci --no-install-project
             python="$UV_PROJECT_ENVIRONMENT/bin/python"
-            uv build --wheel --out-dir "$work" -Ccmake.define.DOCLANG_PYTHON_BINDING="$backend" -Cbuild-dir="$work/build"
+            if [ "$backend" = pybind11 ]; then
+              uv build --wheel --out-dir "$work" -Ccmake.define.DOCLANG_PYTHON_BINDING=pybind11
+            else
+              uv build --wheel --out-dir "$work"
+            fi
             uv pip install --python "$python" --no-deps "$work"/*.whl
             "$python" -I utils/compare_native_wheels.py --snapshot "$RUNNER_TEMP/$backend.json"
             "$python" -I -m pytest --import-mode=importlib --junitxml="$RUNNER_TEMP/$backend.xml" tests || test "$?" = 1
@@ -140,8 +144,7 @@ jobs:
           case "$RUNNER_OS" in
             Linux)
               auditwheel show raw/*.whl
-              glibc=$(getconf GNU_LIBC_VERSION | cut -d' ' -f2 | tr . _)
-              auditwheel repair --plat "manylinux_${glibc}_$(uname -m)" -w repaired raw/*.whl
+              auditwheel repair --plat auto -w repaired raw/*.whl
               auditwheel show repaired/*.whl ;;
             macOS)
               delocate-listdeps --all raw/*.whl

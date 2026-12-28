@@ -133,7 +133,7 @@ if(NOT DOCLANG_BUILD_PYTHON)
 endif()
 
 if(DOCLANG_BUILD_PYTHON)
-  set(DOCLANG_PYTHON_BINDING "pybind11" CACHE STRING "Python binding backend")
+  set(DOCLANG_PYTHON_BINDING "nanobind" CACHE STRING "Python binding backend")
   set_property(CACHE DOCLANG_PYTHON_BINDING PROPERTY STRINGS pybind11 nanobind)
   if(DOCLANG_PYTHON_BINDING STREQUAL "pybind11")
     set(PYBIND11_FINDPYTHON ON)
