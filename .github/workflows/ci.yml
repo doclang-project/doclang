@@ -32,7 +32,7 @@ jobs:
       - name: Check style and run tests
         run: pre-commit run --all-files
 
-  binding-parity:
+  installed-api:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -42,25 +42,17 @@ jobs:
           enable-cache: true
       - name: Install build prerequisites
         run: sudo apt-get update && sudo apt-get install -y libxml2-dev ninja-build pkg-config
-      - name: Test both installed wheels and compare the binding API
+      - name: Test the installed Python API and check the reviewed stub
         run: |
-          for backend in pybind11 nanobind; do
-            work="$RUNNER_TEMP/$backend"
-            export UV_PROJECT_ENVIRONMENT="$work/venv"
-            uv sync --frozen --no-default-groups --group ci --no-install-project
-            python="$UV_PROJECT_ENVIRONMENT/bin/python"
-            if [ "$backend" = pybind11 ]; then
-              uv build --wheel --out-dir "$work" -Ccmake.define.DOCLANG_PYTHON_BINDING=pybind11
-            else
-              uv build --wheel --out-dir "$work"
-            fi
-            uv pip install --python "$python" --no-deps "$work"/*.whl
-            "$python" -I utils/compare_native_wheels.py --snapshot "$RUNNER_TEMP/$backend.json"
-            "$python" -I -m pytest --import-mode=importlib --junitxml="$RUNNER_TEMP/$backend.xml" tests || test "$?" = 1
-          done
+          work="$RUNNER_TEMP/installed"
+          export UV_PROJECT_ENVIRONMENT="$work/venv"
+          uv sync --frozen --no-default-groups --group ci --no-install-project
+          python="$UV_PROJECT_ENVIRONMENT/bin/python"
+          uv build --wheel --python "$python" --out-dir "$work"
+          uv pip install --python "$python" --no-deps "$work"/*.whl
           uv pip install --python "$python" nanobind==3.1.0
           "$python" -I utils/check_native_stubs.py
-          "$python" -I utils/compare_native_wheels.py --compare "$RUNNER_TEMP"
+          "$python" -I -m pytest --import-mode=importlib tests
 
   source-archive:
     runs-on: ubuntu-latest
@@ -101,7 +93,6 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
-        backend: [pybind11, nanobind]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -138,8 +129,7 @@ jobs:
           tar -xzf source/*.tar.gz -C package --strip-components=1
           # MSBuild workers can still hold the directory when the wheel backend exits.
           uv build --python "${{ matrix.python }}" --wheel --out-dir raw \
-            -Cbuild-dir="$RUNNER_TEMP/wheel-build" \
-            -Ccmake.define.DOCLANG_PYTHON_BINDING=${{ matrix.backend }} package
+            -Cbuild-dir="$RUNNER_TEMP/wheel-build" package
       - name: Inspect and repair dynamic dependencies
         working-directory: ${{ runner.temp }}
         run: |
@@ -156,8 +146,6 @@ jobs:
             Windows)
               deps="$VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin"
               delvewheel show --add-path "$deps" raw/*.whl
-              # The pybind11 module embeds the engine, so its import table omits the
-              # adjacent C runtime. Scan that DLL for dependencies on both backends.
               delvewheel repair --ignore-existing --analyze-existing --add-path "$deps" -w repaired raw/*.whl
               delvewheel show repaired/*.whl ;;
           esac
@@ -166,11 +154,11 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
       - name: Check all four dependency sets outside the build and source trees
         run: |
-          uv run --no-project --python "${{ matrix.python }}" python utils/check_wheel.py --backend ${{ matrix.backend }} --wheel "$RUNNER_TEMP"/repaired/*.whl --report wheel-results.json
+          uv run --no-project --python "${{ matrix.python }}" python utils/check_wheel.py --wheel "$RUNNER_TEMP"/repaired/*.whl --report wheel-results.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: wheel-results-${{ matrix.os }}-${{ matrix.python }}-${{ matrix.backend }}
+          name: wheel-results-${{ matrix.os }}-${{ matrix.python }}
           path: wheel-results.json
           if-no-files-found: error
 

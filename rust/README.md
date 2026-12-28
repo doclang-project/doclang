@@ -2,6 +2,8 @@
 
 The workspace consumes an installed shared DocLang library. `doclang-sys` provides the generated C declarations. `doclang` provides safe documents, traversal, detached nodes, validation, packages and annotation queries. Both crates are experimental path dependencies.
 
+Use the same SDK release for the [C99 program](../tests/install/document.c), [C++20 program](../tests/install/document.cpp) and Rust clients. The [Python wheel](../docs/api/native.md#building-the-python-extension) ships its own paired runtime.
+
 ## Build and run
 
 From the repository root, build the Python-disabled SDK as described in the [native installation guide](../docs/api/native.md#c20-sdk). Use the installation directory that contains the unversioned library or import library. Set the loader path in the shell that launches Cargo and any installed executable.

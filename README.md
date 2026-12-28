@@ -34,6 +34,8 @@ The commands below illustrate basic scenarios. For advanced installation and usa
 (minimal install, platform notes, custom Schematron backends, Python API), see the
 [toolkit README](https://github.com/doclang-project/doclang/blob/main/doclang/README.md).
 
+The [native API guide](docs/api/native.md) includes installation checks and examples for Python, C99, C++20 and Rust.
+
 ### Installation
 
 ```bash

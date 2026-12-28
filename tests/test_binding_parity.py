@@ -1,4 +1,4 @@
-"""Run against both installed extensions during the binding migration."""
+"""Compatibility checks for the SDK-backed Python extension."""
 
 import csv
 import json
@@ -16,10 +16,43 @@ from doclang import (
     DocLangXDocument,
     ElementTag,
     element_tag_from_string,
+    xml_name,
 )
 from doclang import _native as native
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_native_snapshot():
+    """Preserve the last matching outputs, including record order and full-width hashes."""
+    doc = DoclangDocument.empty()
+    doc.append_child("/doclang[1]", DoclangTextNode("É🙂"))
+    package = DocLangXDocument(doc, source=b"\0\xff", source_mimetype="application/pdf")
+    copy = DocLangXDocument()
+    assert copy.read_bytes(package.write_bytes())
+    source = copy.get_source()
+    assert source is not None
+    annotations = DocLangXDocument()
+    assert annotations.read_bytes((ROOT / "tests/conformance/annotations.dclx").read_bytes())
+    values = {
+        "version": repr(doc.version()),
+        "elements": {name: (int(tag), xml_name(tag)) for name, tag in ElementTag.__members__.items()},
+        "text": doc.at(xpath="/doclang[1]/text[1]"),
+        "nodes": doc.iter_nodes(),
+        "items": list(doc.iterate_items()),
+        "validation": doc.is_valid(),
+        "source": (source[0].hex(), source[1]),
+        "paths": sorted(copy.archive_paths()),
+        "overview": annotations.overview(),
+        "package": annotations.validate_package(),
+        "properties": annotations.properties(),
+        "instances": annotations.instances(),
+        "entities": annotations.entities(),
+        "relations": annotations.relations(),
+        "hash": package.hash("é🙂"),
+    }
+    expected = (ROOT / "tests/conformance/python-api.json").read_text(encoding="utf-8")
+    assert json.dumps(values, ensure_ascii=False, indent=2) + "\n" == expected
 
 
 def test_native_operation_ledger():

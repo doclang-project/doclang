@@ -365,9 +365,13 @@ Note that this approach does not cover Schematron validation rules.
 - [XSD 1.0 Specification](https://www.w3.org/TR/xmlschema-1/)
 - [ISO Schematron](http://schematron.com/)
 - [XPath 3.1 Specification](https://www.w3.org/TR/xpath-31/)
+
 # Native DCLX editing and package access
 
-The feature-branch native API exposes `DoclangDocument` for DocLang XML and
+The wheel bundles a nanobind module and the matching DocLang shared runtime.
+The [native build guide](../docs/api/native.md#building-the-python-extension) covers source builds and installed wheel checks.
+
+The Python API exposes `DoclangDocument` for DocLang XML and
 `DoclangXDocument` (also exported as `DocLangXDocument`) for DCLX packages.
 `DoclangXDocument.read_bytes()` and `write_bytes()` operate on complete DCLX
 archives in memory; `read()` and `write()` operate on files. Both read methods
@@ -391,7 +395,7 @@ copy = DoclangXDocument()
 limits = ArchiveLimits()
 assert copy.read_bytes(payload, limits)
 assert copy.get_part_text("context/source.json") == '{"kind":"example"}'
-assert copy.get(DocLangXDocumentRole.SUMMARY).at("/doclang[1]/text[1]") == "Short summary"
+assert copy.get(DocLangXDocumentRole.SUMMARY).at(xpath="/doclang[1]/text[1]") == "Short summary"
 assert copy.validate_package()["ok"]
 ```
 
@@ -406,6 +410,8 @@ DocLang headings with percent-encoded source XPaths in `href` fragments.
 Original source documents belong exclusively to `DocLangXDocument`:
 
 ```python
+from doclang import DoclangXDocument
+
 xml = '<doclang><text>Converted content</text></doclang>'
 package = DoclangXDocument(xml, source=b"original bytes", source_mimetype="application/pdf")
 assert package.get_source() == (b"original bytes", "application/pdf")

@@ -26,6 +26,12 @@ The `ci` group includes Typer for CLI tests and is inherited by `dev`. CI runs `
 - **`utils/`** — maintenance scripts (version sync, reference generation, DOCX export, release preparation)
 - **`tests/`** — pytest suite and fixture DocLang XML under `tests/data/`
 
+## Changing the native API
+
+See the [native build guide](docs/api/native.md) for C99 and C++20 consumers, installed wheels and Rust ABI checks. The Python module in `src/python/` uses the public C++ SDK. Keep the internal engine headers private to the engine and C adapter.
+
+For each public operation, review the C contract, C++ wrapper, Python implementation and type stub, Rust declarations and safe wrapper in the same change. Update the API ledger, documentation and [shared examples](tests/conformance/). Exercise the same cases through each affected consumer. Review generated bindings and stub snapshots before committing them.
+
 ## Checks and tests
 
 Run the full test suite:

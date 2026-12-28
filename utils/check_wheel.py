@@ -17,7 +17,6 @@ from importlib.metadata import distribution
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BACKENDS = ("pybind11", "nanobind")
 EXTRAS = {"base": "", "cli": "cli", "saxon": "schematron-saxon", "both": "cli,schematron-saxon"}
 
 
@@ -34,7 +33,7 @@ def check_metadata() -> None:
     files = {item.as_posix() for item in dist.files or []}
     license = next(name for name in files if name.endswith("/licenses/THIRD_PARTY_NOTICES.md"))
     notices = Path(dist.locate_file(license)).read_text(encoding="utf-8")
-    for component in ("LibXml2", "pugixml", "miniz", "pybind11", "nanobind", "robin-map"):
+    for component in ("LibXml2", "pugixml", "miniz", "nanobind", "robin-map"):
         assert component in notices, component
     assert not [item for item in files if item.endswith((".hpp", ".h", ".pc", ".cmake", ".lib", ".a"))]
 
@@ -57,12 +56,12 @@ def check_exports(library: Path) -> None:
     )
 
 
-def check_loader(backend: str) -> str:
+def check_loader() -> str:
     import doclang._native as native
 
     extension = Path(native.__file__).resolve()
     assert extension.is_relative_to(Path(sysconfig.get_path("platlib")).resolve()), extension
-    assert hasattr(native.DoclangDocument.at, "__nb_signature__") == (backend == "nanobind")
+    assert hasattr(native.DoclangDocument.at, "__nb_signature__")
     pattern = (
         "doclang*.dll" if os.name == "nt" else "libdoclang*.dylib" if sys.platform == "darwin" else "libdoclang*.so*"
     )
@@ -75,16 +74,14 @@ def check_loader(backend: str) -> str:
     assert handle.dclg_abi_version() == 0
     if sys.platform == "darwin":
         deps = subprocess.check_output(["otool", "-L", extension, library], text=True)
-        if backend == "nanobind":
-            assert "@loader_path/" in deps.split(str(library) + ":")[0], deps
+        assert "@loader_path/" in deps.split(str(library) + ":")[0], deps
         for line in deps.splitlines():
             if line.startswith("\t") and line.strip().split()[0] != f"@rpath/{library.name}":
                 assert line.strip().startswith(("@loader_path/", "/usr/lib/", "/System/Library/")), line
     elif sys.platform.startswith("linux"):
         deps = "".join(subprocess.check_output(["ldd", path], text=True) for path in (extension, library))
         assert "not found" not in deps, deps
-        if backend == "nanobind":
-            assert any("libdoclang" in line and str(library.parent) in line for line in deps.splitlines()), deps
+        assert any("libdoclang" in line and str(library.parent) in line for line in deps.splitlines()), deps
     else:
         # Import above must succeed before this explicit library load, even on Windows.
         deps = library.name
@@ -147,15 +144,15 @@ def check_optional(extras: str) -> None:
         assert "Traceback" not in help_result.stderr
 
 
-def smoke(backend: str, case: str) -> None:
+def smoke(case: str) -> None:
     check_metadata()
-    dependencies = check_loader(backend)
+    dependencies = check_loader()
     check_native()
     check_optional(EXTRAS[case])
-    print(f"{case}: {backend} {sys.version.split()[0]} passed\n{dependencies}")
+    print(f"{case}: nanobind {sys.version.split()[0]} passed\n{dependencies}")
 
 
-def matrix(wheel: Path, backend: str, report: Path) -> None:
+def matrix(wheel: Path, report: Path) -> None:
     wheel = wheel.resolve(strict=True)
     report = report.resolve()
     report.parent.mkdir(parents=True, exist_ok=True)
@@ -195,7 +192,7 @@ def matrix(wheel: Path, backend: str, report: Path) -> None:
                 "DOCLANG_LIB_DIR",
             ):
                 clean.pop(key, None)
-            cmd = [str(python), "-I", "-X", "utf8", "check_wheel.py", "--backend", backend, "--case", case]
+            cmd = [str(python), "-I", "-X", "utf8", "check_wheel.py", "--case", case]
             test = subprocess.run(cmd, cwd=work, env=clean, capture_output=True, encoding="utf-8")
             print(test.stdout, test.stderr, flush=True)
             results.append(
@@ -214,12 +211,11 @@ def matrix(wheel: Path, backend: str, report: Path) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backend", choices=BACKENDS, required=True)
     parser.add_argument("--case", choices=EXTRAS, default="base")
     parser.add_argument("--wheel", type=Path)
     parser.add_argument("--report", type=Path, default=Path("wheel-results.json"))
     args = parser.parse_args()
     if args.wheel:
-        matrix(args.wheel, args.backend, args.report)
+        matrix(args.wheel, args.report)
     else:
-        smoke(args.backend, args.case)
+        smoke(args.case)

@@ -1,6 +1,17 @@
-# Native API baseline
+# Native SDK and Python bindings
 
-This is the compatibility reference for step 1 of the [binding migration](../../.plans/planned/native-bindings.md). The operation inventory describes the original pybind11 extension. The C API, C++ SDK and [Rust crates](../../rust/README.md) below cover the experimental native interfaces.
+Python imports `doclang._native` from the wheel. The [nanobind adapter](../../src/python/native.cpp) calls the public C++20 API, which wraps the C99 ABI. The [Rust workspace](../../rust/README.md) links to that same ABI through generated declarations. Applications can install the [C and C++ SDK](#c20-sdk) separately.
+
+## Choose a consumer
+
+The [installation check](#verify-the-installation) builds the C and C++ examples against a relocated SDK and runs both on [the XML fixture](../../tests/install/sample.dclg). The standalone Cargo workflow is in [the Rust guide](../../rust/README.md#build-and-run).
+
+| Language | Entry point | Example |
+| --- | --- | --- |
+| Python | `pip install doclang` | [Edit an archive](../../doclang/README.md#native-dclx-editing-and-package-access) |
+| C99 | `find_package(Doclang CONFIG REQUIRED)` and `Doclang::c` | [Read XML and release the owned snapshot](../../tests/install/document.c) |
+| C++20 | `Doclang::sdk` and `<doclang.hpp>` | [Load a document and compare its XML](../../tests/install/document.cpp) |
+| Rust | `doclang` path dependency plus the installed library | [Read and write a package](../../rust/README.md) |
 
 ## Experimental C API
 
@@ -8,7 +19,7 @@ The public [C99 header](../../include/doclang.h) and its generated companion `do
 
 ### Compatibility and ownership
 
-Call `dclg_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &doc)` using the constants from the consumer's headers. The library checks those three values before allocating. ABI 0 is experimental. Patch releases within the same major and minor share a loader name. `dclg_abi_version()` only identifies the ABI generation. The release numbers describe the package and are independent of the XML version in a document.
+Call `dclg_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &doc)` using the constants from the consumer's headers. The library checks those three values before allocating. ABI 0 is experimental. Use the same ABI generation and major/minor release for the headers and loaded runtime. Rebuild native clients when those values change. New element names receive fresh codes without changing existing ones. Patch releases within the same major and minor share a loader name. `dclg_abi_version()` only identifies the ABI generation. The release numbers describe the package and are independent of the XML version in a document.
 
 - A successful create transfers one reference to an initially unloaded document. Retain once per additional owner. Release once per reference. A retained handle shares document changes. Serialize reads, writes, retain and release on a document across all aliases. Independent handles can be used by different threads.
 - Pass UTF-8 XML and its byte count to `dclg_document_read_xml`. The caller owns the input through the call. A null pointer with zero bytes denotes empty input, which fails parsing. A null pointer with a positive size is an argument error. Parsing uses the engine's XML loader. A successful load alone makes no claim about schema validity.
@@ -133,47 +144,45 @@ The [Rust workspace](../../rust/README.md) links the installed DocLang shared li
 
 Cloning a document, package or detached node retains a shared reference. Cursors retain the owner and reject subsequent edits. Snapshot records and validation issues own their text. Returned bytes borrow an independent buffer until it is dropped. See [the workspace guide](../../rust/README.md#build-and-run) for the build variable, loader paths and a safe round trip, and [the ABI probe](../../rust/check_abi.py) for the layout checks.
 
-## Comparing the Python bindings
+## Building the Python extension
 
-Fresh builds default to nanobind, which uses the C++ SDK. Both wheels export `doclang._native`. To roll back, build with `uv build --wheel -Ccmake.define.DOCLANG_PYTHON_BINDING=pybind11` and reinstall the entire wheel so the module and shared library match. Use separate build directories because CMake caches the selector. Run each comparison in its own interpreter because Python caches the first loaded extension. C and SDK builds with `DOCLANG_BUILD_PYTHON=OFF` skip both binding packages.
+Build with Python 3.10 or newer and a C++20 toolchain. The isolated build installs scikit-build-core and the pinned nanobind package. CMake resolves LibXml2 and uses installed targets or fetches the pinned pugixml and miniz sources. For SDK-only builds, set `DOCLANG_BUILD_PYTHON=OFF` to skip Python discovery.
 
 ```sh
 work=$(mktemp -d)
-for backend in pybind11 nanobind; do
-  export UV_PROJECT_ENVIRONMENT="$work/$backend/venv"
-  uv sync --frozen --no-default-groups --group ci --no-install-project
-  python="$UV_PROJECT_ENVIRONMENT/bin/python"
-  if [ "$backend" = pybind11 ]; then
-    uv build --wheel --out-dir "$work/$backend" -Ccmake.define.DOCLANG_PYTHON_BINDING=pybind11
-  else
-    uv build --wheel --out-dir "$work/$backend"
-  fi
-  uv pip install --python "$python" --no-deps "$work/$backend"/*.whl
-  "$python" -I utils/compare_native_wheels.py --snapshot "$work/$backend.json"
-  "$python" -I -m pytest --import-mode=importlib --junitxml="$work/$backend.xml" tests || test "$?" = 1
-done
+export UV_PROJECT_ENVIRONMENT="$work/venv"
+uv sync --frozen --no-default-groups --group ci --no-install-project --python 3.13
+python="$UV_PROJECT_ENVIRONMENT/bin/python"
+uv build --wheel --python "$python" --out-dir "$work"
+uv pip install --python "$python" --no-deps "$work"/*.whl
 uv pip install --python "$python" nanobind==3.1.0
 "$python" -I utils/check_native_stubs.py
-"$python" -I utils/compare_native_wheels.py --compare "$work"
+"$python" -I -m pytest --import-mode=importlib tests
 ```
 
-The comparison rejects test failures on either backend. It checks every collected status and compares API results as JSON, including dictionary order, decompressed source bytes, XML traversal, validation results, vocabulary numbers, and unsigned hashes. The runtime ledger checks all 294 entries against both extensions. The shared annotation tests replay the query fixture in [cases.tsv](../../tests/conformance/cases.tsv).
+The wheel installs the extension beside its matching shared library. Upgrade or roll back the complete wheel so the loader finds the matching runtime. The Python package import path stays `doclang._native`. Python enum members compare by equality and `int(member)` exposes the stable Python ordinal.
 
-[The reviewed snapshot](nanobind.pyi.txt) comes from nanobind.stubgen with private symbols enabled on Python 3.13. Run the stub checker with `--update` after reviewing changes. The checker also inspects the installed extension and compares the generated members and parameter names with the maintained type overlay. The overlay retains typed dictionaries for traversal, package issues and all eight annotation methods.
+The [maintained stub](../../doclang/_native.pyi) preserves overloads and typed annotation rows. The [reviewed stub snapshot](nanobind.pyi.txt) comes from nanobind 3.1.0 stubgen on CPython 3.13 with private symbols enabled. Compare the installed module with both files using the command above. After reviewing a deliberate API change, run the same command with `--update` to regenerate the snapshot and inspect the diff.
 
-Nanobind uses Python enum members. Compare members by equality and use `int(member)` for the stable Python ordinal. Pybind11 can return distinct objects for equal values. Hashes of enum objects and the wording of overload diagnostics can differ between binders. Keyword restrictions, SDK numeric IDs and the public package hash function have independent contracts. The Python adapter keeps false returns and document diagnostics on load failures. Setting both validation switches retains the baseline parse and DTD checks. The private XML helper raises `ValueError` on malformed input and uses the SDK's DTD rejection policy.
+The [operation ledger](native-api.tsv) checks 294 names including registered members, enum values and package exports. The [binding tests](../../tests/test_binding_parity.py) also compare observable values against the [last matching snapshot](../../tests/conformance/python-api.json) captured with both binders. That fixture preserves dictionary order, Unicode, integer hashes and source bytes. Review changes against the shared [operation corpus](../../tests/conformance/cases.tsv) before updating it.
+
+### Rolling back a release
+
+Reinstall the last verified wheel as a unit. The final dual-binding source revision was [the passing CI revision](https://github.com/doclang-project/doclang/actions/runs/52254519100). To rebuild that version, use a separate checkout of its exact commit and the matching build requirements. Verify the module and library together with the wheel checks below.
 
 ## Installed wheel checks
 
-Run `uv build --sdist` and `python utils/check_sdist.py dist/*.tar.gz` in a clean checkout. Build each wheel from the unpacked archive in a separate temporary directory. The [CI workflow](../../.github/workflows/ci.yml) uses auditwheel on Linux, delocate on macOS and delvewheel on Windows. Run the following once per repaired wheel, using the target Python interpreter and the corresponding build selector.
+Run `uv build --sdist` and `python utils/check_sdist.py dist/*.tar.gz` in a clean checkout. Unpack the source archive into an empty directory and build the wheel there. The [CI workflow](../../.github/workflows/ci.yml) uses auditwheel on Linux, delocate on macOS and delvewheel on Windows. Set `wheel` to the repaired file and run the following with the target Python interpreter.
 
 ```sh
-python utils/check_wheel.py --backend nanobind --wheel "$wheel" --report wheel-results.json
+python utils/check_wheel.py --wheel "$wheel" --report wheel-results.json
 ```
 
 The [wheel test](../../utils/check_wheel.py) requires uv, CMake and either nm or dumpbin. It creates four isolated environments and tests the installed library, annotation queries, UTF-8 edits, validation and archive round trips. The export check compares the installed runtime with the public C declarations. The SDK headers and build configuration ship separately. CI stores the dependency inspection and test output in each wheel's JSON report.
 
-Local results on macOS arm64 with CPython 3.13, using two repaired wheels built from the same source archive:
+The [last two-binding CI run](https://github.com/doclang-project/doclang/actions/runs/52254519100) passed every combination of CPython 3.10–3.14, operating system and adapter. Each of the 30 wheels passed four clean installations. The 15 nanobind jobs retain the same dependency, loader and round-trip checks.
+
+Pre-removal results on macOS arm64 with CPython 3.13, using two repaired wheels built from the same source archive:
 
 | Install | pybind11 | nanobind | CLI | Schematron |
 | --- | --- | --- | --- | --- |
@@ -182,9 +191,9 @@ Local results on macOS arm64 with CPython 3.13, using two repaired wheels built 
 | `doclang[schematron-saxon]` | Passed | Passed | Install guidance | Passed |
 | `doclang[cli,schematron-saxon]` | Passed | Passed | Help, XSD and full validation | Passed |
 
-Both wheels contained a single ABI-versioned runtime beside the extension. The nanobind extension loaded it through `@loader_path`. The baseline extension embeds the engine. Both builds used system LibXml2 and statically linked pugixml and miniz. Each full Python run passed 956 tests, skipped 17 and reproduced the [12 baseline failures](#failures-to-track-before-switching).
+Each historical wheel contained a single ABI-versioned runtime beside the extension. The nanobind extension loaded it through `@loader_path`. The historical extension embedded the engine. Both builds used system LibXml2 and statically linked pugixml and miniz. The step 8 suites reproduced the [historical failures](#failures-to-track-before-switching). The final two-backend run resolved all 12 failures.
 
-## Reproduction and results
+## Historical baseline
 
 The isolated build used a Git archive of `ee15c2f` with the already approved annotation changes from the working tree overlaid before building. Those changes affect the extension, stubs, record types, package tests and changelog. A plain checkout of this commit returns DataFrames. Use the modified baseline when comparing backends. The temporary checkout excluded the developer environment and reference repositories.
 
@@ -232,22 +241,20 @@ We rebuilt the step 1 commit and both current backends on the same macOS arm64 h
 | Step 9 pybind11 | 35.48 | 0.864 | 13.63 | 28.50 | 1473.9 | 36,732,928 | 841,644 |
 | Step 9 nanobind | 36.42 | 0.689 | 11.84 | 31.23 | 1468.2 | 36,651,008 | 523,109 |
 
-Compared with the current pybind11 build, nanobind reduced wheel size by 38% and sped up parsing and iteration. Validation took 2.73 µs longer per call. Import took about 1 ms longer and archive time varied by less than 1%. We accepted the validation cost for this switch given the smaller distribution and faster traversal.
+Compared with the step 9 pybind11 build, nanobind reduced wheel size by 38% and sped up parsing and iteration. Validation took 2.73 µs longer per call. Import took about 1 ms longer and archive time varied by less than 1%. We accepted the validation cost for this switch given the smaller distribution and faster traversal.
 
 ## Reading the operation ledger
 
 [The TSV inventory](native-api.tsv) has 294 rows for the module's own functions, registered methods, constructors, properties, protocol helpers and enum members. Inherited operations use the defining class row. The package export column refers to the top-level symbol or owning class. The package additionally exports `DoclangXDocument` as an alias of `DocLangXDocument`. Preserve identity and Python inheritance. Exclude compiler internals, pickle plumbing and the pybind11 conduit from the SDK.
 
-Runtime signatures come from the built extension's registration docstrings and enum values. Stub entries come from the syntax tree of `doclang/_native.pyi`. Read the file as literal tab-separated text without CSV quoting. Overloads use a vertical bar with spaces. A candidate names the first matching test by attribute spelling or constructor call. Common names can match another type. Review the receiver and overload before counting a candidate as coverage. The 152 explicit gaps include individual enum values and generated protocol methods. They identify work for the shared suite. They do not imply the operation is broken.
+Runtime signatures come from the built extension's registration docstrings and enum values. Stub entries come from the syntax tree of `doclang/_native.pyi`. Read the file as literal tab-separated text without CSV quoting. Overloads use a vertical bar with spaces. A candidate names the first matching test by attribute spelling or constructor call. Common names can match another type. Review the receiver and overload before counting a candidate as coverage. The 152 historical test-candidate gaps include individual enum values and generated protocol methods. They identify work for the shared suite. They do not imply the operation is broken.
 
-### Binding differences and decisions
+### Compatibility decisions
 
-- `src/pybind/doclang_module.cpp` registers private `_hash` without a stub and exposes the public static package hash operation. Preserve both during parity testing. Keep the private helper internal. The private iterator implements next and iteration. The stub exposes the iterator protocol to callers.
-- All four enum member sets match the stub. Snapshot integer values for comparison, including the escaped Python spelling `class_`. Review new schema spellings separately from the existing runtime inventory. Avoid automatically deriving permanent ABI numbers from C++ declaration order.
-- `xml_name` has three overloaded positional calls. The runtime rejects `value=` despite the stub's named parameter. Use positional calls in compatibility tests and mark the future stub argument positional-only. Keep the keyword-only XPath on `at`. Preserve the default lookup mode and the separate empty and XML constructors.
-- The XML Schematron helper accepts bytes and strings in practice. The generated runtime signature displays str. Preserve both inputs from the maintained stub. Python integer protocols in pybind11 signatures can be broader than the annotated int. Verify overflow, negative values and keyword spelling with representative calls before replacing casters.
-- Native list and dictionary returns carry less information in runtime signatures than the stub. Preserve the record definitions in `doclang/types.py`. The four annotation readers and four query methods return lists of independent dictionaries with native header order. Preserve large hashes as Python integers, native float precision and empty lists. Compare field names and values by operation.
-- Keep the public validator in `doclang/validation.py` working with the native validation report. Test the raised Python validation exception separately from the report and the optional SaxonC file validation path.
+- The module keeps the private hash helper and the public package hash function. The iterator follows Python's iterator protocol.
+- Preserve Python enum ordinals independently of C vocabulary codes. The two new XSD element names append to both lists. Keep the Python escape for `class_`.
+- Call `xml_name` with one positional value. Pass `xpath` by keyword to `at`. Test integer range errors and archive byte limits alongside ordinary calls.
+- The XML validation helper accepts strings and bytes. The maintained Python overlay gives traversal records, package diagnostics and annotation rows their typed dictionary fields. An empty query returns `[]`.
 
 ## Ownership and observable behavior
 

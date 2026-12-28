@@ -1,8 +1,8 @@
 # Refactor the DocLang native backend
 
-**Status** Proposed implementation sequence for `feat/add-cpp-backend` at `ee15c2f`. Reference checkout `.references/docling-pdf` at `97224a3`. Paths below are relative to the respective repository roots. The reference is design input only. Builds and tests must work from a clean DocLang checkout.
+**Status** All nine steps implemented. Historical reference checkout `.references/docling-pdf` at `97224a3`. Paths below are relative to the respective repository roots. The reference is design input only. Builds and tests run from a clean DocLang checkout.
 
-**Goal** Ship one native implementation that applications can use from C, C++, Python and Rust. Preserve the existing Python surface and document semantics. Keep the DocLang file format, schema evolution and Python-only functionality outside this migration. Treat the names and signatures below as design proposals until the contract review in step 1.
+**Goal** Ship one native implementation that applications can use from C, C++, Python and Rust. Preserve the existing Python surface and document semantics. Keep the DocLang file format, schema evolution and Python-only functionality outside this migration. The original design and historical measurements are preserved below. See the [native API guide](../../docs/api/native.md) for the current build and compatibility contract.
 
 ## Implementation status
 
@@ -15,19 +15,19 @@
 | 5. Native feature groups | 5a–5e | See the per-group verification below. |
 | 6. Parallel Python builds | Implemented and compared on macOS | Both wheels match the documented failure set. CI checks signatures and installed-wheel parity. |
 | 7. Rust consumers | Implemented and tested on macOS | [Safe and raw APIs](../../rust/README.md), installed SDK, shared fixtures, ABI checks and binding regeneration. |
-| 8. Release artifacts | Implemented and tested on macOS arm64, Linux and Windows checks pending | [Wheel results](../../docs/api/native.md#installed-wheel-checks) for both backends and all four dependency sets. |
-| 9. Switch and retirement | Nanobind is the default. Retirement awaits the full matrix. | [Benchmarks and wheel sizes](../../docs/api/native.md#default-switch-measurements) and [rollback command](../../docs/api/native.md#comparing-the-python-bindings). |
+| 8. Release artifacts | Verified on Linux, macOS and Windows | [Installed wheel checks](../../docs/api/native.md#installed-wheel-checks) on CPython 3.10–3.14 with both adapters and four dependency sets. |
+| 9. Switch and retirement | Nanobind is the sole Python binding | [Measurements](../../docs/api/native.md#default-switch-measurements), [build instructions](../../docs/api/native.md#building-the-python-extension) and [compatibility checks](../../tests/test_binding_parity.py). |
 
 The base installation requires lxml. Install `doclang[cli]` for Typer, `doclang[schematron-saxon]` for SaxonC or `doclang[cli,schematron-saxon]` for both.
 
-## 1. Reference implementation and current gaps
+## 1. Reference implementation and original gaps
 
 | Concern | docling-pdf evidence | DocLang today and proposed change |
 | --- | --- | --- |
 | Core | `CMakeLists.txt` defines an internal INTERFACE core and builds a SHARED library from `src/capi/docling_pdf.cpp`. | `doclang_native` is a C++20 INTERFACE target. Keep its header-based implementation private. Add a shared library even with Python disabled. |
 | Binary interface | `include/docling_pdf.h` defines C99 types, fixed-width status values, ABI version 0 and visibility macros. `src/capi/docling_pdf.cpp` catches exceptions. The ELF map and Darwin export list restrict symbols. | The extension and native tests consume implementation headers directly. Introduce one versioned `dclg_*` interface, including archive operations. |
 | Public C++ | `include/docling_pdf.hpp` wraps the C header, manages references and translates status codes. CMake installs an SDK INTERFACE target, package config and pkg-config metadata. | Add an installed SDK. Keep current white-box tests for the engine and add independent installed-header consumers. |
-| Python | `src/python/native.cpp` includes the SDK, registers `NB_MODULE` and translates errors. CMake links the SDK and installs the shared library beside the module. `pyproject.toml` pins nanobind 3.1.0. | `src/pybind/doclang_module.cpp` registers pybind11 types and links directly to the engine. Retain scikit-build-core and the import path. Replace the binding layer after feature parity. |
+| Python | `src/python/native.cpp` includes the SDK, registers `NB_MODULE` and translates errors. CMake links the SDK and installs the shared library beside the module. `pyproject.toml` pins nanobind 3.1.0. | `src/python/native.cpp` registers the nanobind module and links to `Doclang::sdk`. The selector was removed in step 9. |
 | Rust | `rust/docling-pdf-sys/{bindgen.sh,build.rs,src/bindings.rs}` commits generated declarations and links a specified library directory. `rust/docling-pdf/src/{handle,error}.rs` owns references and maps failures. | Add a raw crate and a safe crate linked to the same shared library. No Rust toolchain dependency for Python users. |
 | Verification | `tests/c`, `tests/cpp`, `tests/conformance`, `tests/install` and Rust integration tests exercise the public boundary. | Extend the existing native CTest and Python suites with shared cases, install tests and drift checks. |
 
@@ -143,7 +143,7 @@ The [SDK contract](../../docs/api/native.md#c20-sdk) describes the lifetime of a
 - [x] **5d** Add archive/source/part I/O, role documents, limits and package validation. Test malformed paths, compressed-size and expansion limits, stale annotations/sidecars, round trips and binary payloads with embedded zeros.
 - [x] **5e** Add record and query APIs. Keep the filter implementation shared. Test zero rows, null fields, large identifiers, Unicode and filter combinations.
 - [x] **Exit per group** Update C declarations, implementation, export lists, SDK, spec and shared cases together. Run C and SDK consumers under sanitizers.
-- [ ] **Cutover gate** Require complete coverage in both downstream wrappers before cutover.
+- [x] **Cutover gate** Require complete coverage in both downstream wrappers before cutover. See steps 6 and 7 for ledger, stub and installed-consumer verification.
 
 **5a verification** Both public traversal suites passed with AddressSanitizer and UndefinedBehaviorSanitizer. All 14 native tests passed. The SDK round-tripped every declared spelling and exercised invalidation, parent disposal, limits and Unicode truncation.
 
@@ -165,7 +165,7 @@ The [SDK contract](../../docs/api/native.md#c20-sdk) describes the lifetime of a
 
 **6 verification** On macOS arm64 with CPython 3.13, both installed wheels ran 981 cases each. Both passed 952, skipped 17 and reproduced the 12 known failures. The new tests check the runtime inventory, vocabulary values, constructor modes, detached cursors, validation and typed annotation results. The normalized snapshots match. The vocabulary failure has the same TypeError with different binding-specific overload text. Both report the same schema assertion mismatch and the same ten invalid fixture outcomes. All 22 native tests passed. ASan and UBSan passed the two package consumers.
 
-**Build and drift checks** See the [wheel comparison commands](../../docs/api/native.md#comparing-the-python-bindings). The nanobind wheel loads its adjacent shared library through the SDK. The selector defaulted to pybind11 through step 8. The build requirement alone did not change the dependency lock.
+**Build and drift checks** See the [installed extension checks](../../docs/api/native.md#building-the-python-extension). The nanobind wheel loads its adjacent shared library through the SDK. The selector defaulted to pybind11 through step 8. The build requirement alone did not change the dependency lock.
 
 ### 7. Add Rust consumers
 
@@ -193,25 +193,26 @@ The host ABI probe matched 274 C and Rust constants and layout observations. Reg
 - [x] Update scikit-build sdist includes for `include/`, `src/capi/`, `src/python/`, CMake templates, export controls, schema inputs and required licenses. Audit `MANIFEST.in` against the actual sdist. Rebuild a wheel from that sdist outside the source tree.
 - [x] In wheel mode install the shared library beside `_native` under `doclang/`. Use loader-relative paths on macOS and Linux and configure the Windows CI job to test DLL discovery. Check transitive LibXml2, miniz and pugixml dependencies, repair tools, bundled notices and symbol visibility. Keep native SDK installation separate from wheel contents.
 - [x] Extend `.github/workflows/ci.yml` with native install consumers, Rust, binding drift, ASan/UBSan and wheel smoke jobs. Retain both CTest labels. Configure both builds on Python 3.10–3.14 for Linux, macOS and Windows. Run installed imports from an unrelated directory with build paths removed.
-- [ ] **Exit** An installed wheel can parse, edit, validate, write and reopen an archive on each release platform. No dependency on the checkout, reference tree or a separately installed DocLang library. Verify a clean native build without Python or Cargo.
+- [x] **Exit** An installed wheel can parse, edit, validate, write and reopen an archive on each release platform. No dependency on the checkout, reference tree or a separately installed DocLang library. Verify a clean native build without Python or Cargo.
 
-**Step 8 verification** The manifest audit matched 322 archive files. The Python-disabled build from the unpacked archive passed all 22 tests in Release and again under ASan and UBSan. All three relocated consumers passed. Both repaired CPython 3.13 wheels passed the four [isolated installation checks](../../utils/check_wheel.py) on macOS arm64. Each wheel recorded 956 passes, 17 skips and the same 12 failing IDs as step 4. CI publishes the per-wheel reports. Review Linux, Windows and the remaining Python versions before marking the platform exit complete. Step 8 used pybind11 by default.
+**Step 8 verification** The manifest audit matched 322 archive files. The Python-disabled build from the unpacked archive passed all 22 tests in Release and again under ASan and UBSan. All three relocated consumers passed. Both repaired CPython 3.13 wheels passed the four [isolated installation checks](../../utils/check_wheel.py) on macOS arm64. Each wheel recorded 956 passes, 17 skips and the same 12 failing IDs as step 4. CI publishes the per-wheel reports. The full matrix passed during step 9. Step 8 used pybind11 by default.
 
 ### 9. Switch and retire the old path
 
 - [x] Make nanobind the default in one reversible commit. Compare import time, XML parse/iteration, validation, archive round trips, peak memory and wheel size against step 1 on the same machine and inputs. Record regressions and their disposition.
 
-**Switch verification** Fresh Release wheels from the same 322-file source archive selected nanobind by default and pybind11 on request. On macOS arm64 both passed all four dependency sets and the operation ledger. The [comparison](../../utils/compare_native_wheels.py) matched the API snapshots and all 987 outcomes, including the first diagnostic for each of the 12 known failures. Each run had 958 passes and 17 skips. The nanobind stub check passed. See the [same-host comparison](../../docs/api/native.md#default-switch-measurements) for the validation cost and wheel size savings.
+**Switch verification** Fresh Release wheels from the same 322-file source archive selected nanobind by default and pybind11 on request. On macOS arm64 both passed all four dependency sets and the operation ledger. The [API comparison](../../tests/test_binding_parity.py) matched the API snapshots and all 987 outcomes, including the first diagnostic for each of the 12 known failures. Each run had 958 passes and 17 skips. The nanobind stub check passed. See the [same-host comparison](../../docs/api/native.md#default-switch-measurements) for the validation cost and wheel size savings.
 
-**Retirement gate** Linux wheel repair now selects a supported policy. Windows closes the temporary SaxonC input before reopening it and inspects the bundled C runtime for dependencies even when the extension embeds the engine. The schema reconciliation added the two missing element names with stable IDs, replaced obsolete location and transcript rules, and aligned all 27 assertion pairs across the shared consumers. Both wheels passed 983 tests with 17 skips on macOS, resolving all 12 [historical failures](../../docs/api/native.md#failures-to-track-before-switching). All 22 native tests, the Rust workspace and 276 ABI probes passed. Verify the full CI matrix before dropping the fallback.
+**Retirement gate** Linux wheel repair now selects a supported policy. Windows closes the temporary SaxonC input before reopening it and inspects the bundled C runtime for dependencies even when the extension embeds the engine. The schema reconciliation added the two missing element names with stable IDs, replaced obsolete location and transcript rules, and aligned all 27 assertion pairs across the shared consumers. Both wheels passed 983 tests with 17 skips on macOS, resolving all 12 [historical failures](../../docs/api/native.md#failures-to-track-before-switching). All 22 native tests, the Rust workspace and 276 ABI probes passed. The [pre-removal matrix](https://github.com/doclang-project/doclang/actions/runs/52254519100) passed 40 of 40 jobs on `7379487`. All 30 wheel jobs ran four isolated installs across Linux, macOS and Windows, CPython 3.10–3.14 and both adapters. Retried jobs had been cancelled in the macOS runner queue.
 
-- [ ] After the full matrix passes, remove `src/pybind/`, the temporary selector and pybind11 build dependency. Refresh lockfile, sdist lists, stub provenance, build instructions and C/C++/Python/Rust examples. Document ABI status and compatibility policy.
-- [ ] **Exit** A clean checkout passes the commands below and the installed-consumer checks. Review the ledger for missing operations. For subsequent changes require C, SDK, Python, Rust, documentation and shared tests in the same review.
-- [ ] **Rollback** Before removal, switch the build selector back and rebuild the baseline wheel. After removal, revert cleanup before reverting the default switch. Restore matching build metadata and release the last verified module/library pair together. Keep the shared test corpus for diagnosis.
+- [x] Remove the legacy adapter, the CMake selector and the pybind11 requirement. Refresh archive manifests, license notices, stub provenance, [build instructions and consumer examples](../../docs/api/native.md#choose-a-consumer). Verify the lockfile and the experimental [ABI policy](../../docs/api/native.md#compatibility-and-ownership).
+- [x] **Exit** Tested a clean staged checkout and standalone consumers. The compatibility check resolved all 294 ledger entries, including package re-exports and enum values. All 260 signature and field names in the maintained Python stub have ledger entries. The 152 historical coverage notes include enum members and generated protocol methods. The ledger verifies availability and ordinal stability. A named test candidate still needs individual behavior review when changing an operation. Keep the engine, C header, SDK, Python, Rust, docs and shared tests in the same review for future public changes.
+- [x] **Rollback procedure** Revert the cleanup commit to restore the selector. From a clean tree, build the fallback with `uv build --wheel -Ccmake.define.DOCLANG_PYTHON_BINDING=pybind11`. Revert the default switch only if restoring the previous default is required. Ship the verified module and runtime together and keep the shared fixtures.
 
+**Final verification** In a separate clean checkout the frozen CI install, full pre-commit suite, native build with Python disabled, all 22 CTest cases, three relocated consumers and Rust checks passed. The Rust declarations regenerated byte for byte and the ABI probe matched 276 constants and layout observations. The 320-member sdist passed its manifest audit. A repaired CPython 3.13 wheel built solely from that archive passed 984 tests with 17 skips and the reviewed stub check. The Python API snapshot matches the last dual-binding results. The macOS arm64 wheel smoke suite passed all 20 environments on CPython 3.10–3.14. The build-only dependency removal required no change to `uv.lock`. Both the project and pre-commit versions of uv verified it.
 ## 5. Verification commands and conformance criteria
 
-Run from the repository root. The first block uses the existing CI configuration. Use a clean build directory for each backend and platform.
+Run from the repository root. The first block uses the existing CI configuration. Use a clean build directory for each platform.
 
 ```sh
 uv sync --frozen --no-default-groups --group ci

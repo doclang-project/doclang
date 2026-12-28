@@ -1,4 +1,4 @@
-"""Maintained types for both binding backends. See utils/check_native_stubs.py."""
+"""Public types for the nanobind extension. See utils/check_native_stubs.py."""
 
 from collections.abc import Iterator
 from enum import Enum

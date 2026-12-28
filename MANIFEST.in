@@ -5,7 +5,6 @@ graft include
 graft cmake
 graft src/capi
 graft src/doclang
-graft src/pybind
 graft src/python
 graft tests/c
 graft tests/cpp

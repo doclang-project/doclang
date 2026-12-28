@@ -1,5 +1,8 @@
 ## Unreleased
 
+* Python wheels now bundle the nanobind extension and its matching DocLang runtime. Source builds use nanobind through the C++ SDK. The build selector has been removed. Build the standalone SDK for C, C++ and Rust with `-DDOCLANG_BUILD_PYTHON=OFF`.
+* The native vocabulary now covers `redaction` and `surface`. The native validator follows the current Schematron rules for off-page coordinates, quadrilaterals and transcript turns.
+
 * **CLI installation change** — Typer is now optional. Install `pip install 'doclang[cli]'` for the console commands or `pip install 'doclang[cli,schematron-saxon]'` for the CLI with SaxonC. Existing Python-only applications can continue using `pip install doclang`.
 
 * **Breaking Python API change** — `DocLangXDocument.properties()`, `instances()`, `entities()`,
