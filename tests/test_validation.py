@@ -149,6 +149,33 @@ def test_schematron_temp_serialization_omits_doctype(tmp_path: Path):
     assert "<!ENTITY" not in rewritten
 
 
+@pytest.mark.parametrize("fail", [False, True])
+def test_saxon_input_closed_before_use_and_cleaned_up(fail: bool):
+    from doclang.backends import saxonche
+
+    with patch.object(saxonche, "_write_xml_without_dtd", wraps=_write_xml_without_dtd) as write:
+        transpile = saxonche._transpile_schematron_to_xslt
+
+        def inspect_input(schema: Path, *, verbose: bool) -> str:
+            stream = write.call_args.args[1]
+            assert stream.closed
+            assert Path(stream.name).read_bytes()
+            if fail:
+                raise RuntimeError("transpilation failed")
+            return transpile(schema, verbose=verbose)
+
+        with patch.object(saxonche, "_transpile_schematron_to_xslt", side_effect=inspect_input):
+            validator = saxonche.SaxoncheValidator()
+            xml = VALID_DIR / "ok_caption_multiple.dclg"
+            schema = SCHEMA_DIR / "doclang.sch"
+            if fail:
+                with pytest.raises(RuntimeError, match="transpilation failed"):
+                    validator.validate(xml, schema_path=schema)
+            else:
+                assert validator.validate(xml, schema_path=schema) == []
+        assert not Path(write.call_args.args[1].name).parent.exists()
+
+
 def test_schema_files_exist():
     """Test that required schema files are bundled with the package."""
     assert (SCHEMA_DIR / "doclang.xsd").exists(), f"XSD file not found under {SCHEMA_DIR}"

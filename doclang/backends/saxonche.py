@@ -145,11 +145,11 @@ class SaxoncheValidator:
         if allow_empty_namespace:
             xml_doc = _ensure_namespace(xml_doc)
 
-        with tempfile.NamedTemporaryFile(mode="wb", suffix=".xml", delete=True) as tmp:
-            # Never re-emit a DOCTYPE: Saxon would otherwise expand entities.
-            _write_xml_without_dtd(xml_doc, tmp)
-            tmp.flush()
-            tmp_xml_path = tmp.name
+        with tempfile.TemporaryDirectory() as folder:
+            tmp_xml_path = Path(folder) / "input.xml"
+            # Close before Saxon reopens the file on Windows. Never re-emit a DOCTYPE.
+            with tmp_xml_path.open("wb") as tmp:
+                _write_xml_without_dtd(xml_doc, tmp)
 
             with PySaxonProcessor(license=False) as proc:
                 if verbose:
@@ -170,7 +170,7 @@ class SaxoncheValidator:
                 if verbose:
                     print("Executing Schematron validation...")
 
-                result = xslt_executable.transform_to_string(source_file=tmp_xml_path)
+                result = xslt_executable.transform_to_string(source_file=str(tmp_xml_path))
 
                 if not result:
                     return []
