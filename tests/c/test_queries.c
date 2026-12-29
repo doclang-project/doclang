@@ -3,7 +3,7 @@
 int main(void)
 {
   const char* path = DOCLANG_SOURCE_DIR "/tests/conformance/annotations.dclx";
-  dclg_package* doc = NULL;
+  dclx_document* doc = NULL;
   dclg_overview info;
   dclg_instances* rows = NULL;
   dclg_instance_filter filter = { 0 };
@@ -12,24 +12,24 @@ int main(void)
   uint64_t hash = 0;
   CHECK(dclg_hash(span("FeSe"), &hash) == DCLG_OK && hash == UINT64_C(389609625538333940));
   CHECK(dclg_hash(span(""), NULL) == DCLG_INVALID_ARGUMENT);
-  CHECK(dclg_package_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &doc)
+  CHECK(dclx_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &doc)
         == DCLG_OK);
-  CHECK(dclg_package_read(doc, span(path), NULL) == DCLG_OK);
-  CHECK(dclg_package_overview(doc, &info) == DCLG_OK && info.valid && info.has_annotations);
+  CHECK(dclx_document_read(doc, span(path), NULL) == DCLG_OK);
+  CHECK(dclx_document_overview(doc, &info) == DCLG_OK && info.valid && info.has_annotations);
   CHECK(info.properties == 2 && info.entities == 1 && info.instances == 1 && info.relations == 1);
-  CHECK(dclg_package_table_coordinates(doc, span("/doclang[1]/table[1]/text()[2]"), &pos)
+  CHECK(dclx_document_table_coordinates(doc, span("/doclang[1]/table[1]/text()[2]"), &pos)
         == DCLG_OK);
   CHECK(pos.present && pos.row == 0 && pos.column == 1);
-  CHECK(dclg_package_table_coordinates(doc, span("/doclang[1]/text[1]"), &pos) == DCLG_OK
+  CHECK(dclx_document_table_coordinates(doc, span("/doclang[1]/text[1]"), &pos) == DCLG_OK
         && !pos.present);
-  CHECK(dclg_package_query_instances(doc, &filter, &rows) == DCLG_INVALID_ARGUMENT && !rows);
+  CHECK(dclx_document_query_instances(doc, &filter, &rows) == DCLG_INVALID_ARGUMENT && !rows);
   CHECK(dclg_instance_filter_init(sizeof(filter) - 1, &filter) == DCLG_INVALID_ARGUMENT);
   CHECK(dclg_instance_filter_init(sizeof(filter), &filter) == DCLG_OK);
   CHECK(filter.struct_size == sizeof(filter));
   filter.name.size = 1;
-  CHECK(dclg_package_query_instances(doc, &filter, &rows) == DCLG_INVALID_ARGUMENT && !rows);
+  CHECK(dclx_document_query_instances(doc, &filter, &rows) == DCLG_INVALID_ARGUMENT && !rows);
   filter.name = span("missing");
-  CHECK(dclg_package_query_instances(doc, &filter, &rows) == DCLG_OK
+  CHECK(dclx_document_query_instances(doc, &filter, &rows) == DCLG_OK
         && dclg_instances_size(rows) == 0);
   CHECK(dclg_instances_get(rows, 0, &row) == DCLG_OUT_OF_RANGE && !row.name.data);
   dclg_instances_release(rows);
@@ -43,7 +43,7 @@ int main(void)
   CHECK(dclg_instance_filter_init(sizeof(extended), &extended.base) == DCLG_OK);
   extended.base.struct_size = sizeof(extended);
   extended.base.entity_hash = hash;
-  CHECK(dclg_package_query_instances(doc, &extended.base, &rows) == DCLG_OK
+  CHECK(dclx_document_query_instances(doc, &extended.base, &rows) == DCLG_OK
         && dclg_instances_size(rows) == 1);
   dclg_document_release(doc);
   CHECK(dclg_buffer_size(info.source_path) == strlen(path));

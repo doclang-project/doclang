@@ -439,7 +439,7 @@ namespace doclang
     static InsertionSite before(std::string path);
     static InsertionSite after(std::string path);
   };
-  class Document;
+  class DoclangDocument;
 
   class Node
   {
@@ -460,8 +460,8 @@ namespace doclang
     /* validation */
     ValidationReport validate_local() const;
     std::pair<bool, std::string> is_valid() const;
-    ValidationReport validate_in(const Document& document, const InsertionSite& site) const;
-    std::pair<bool, std::string> is_valid_in(const Document& document,
+    ValidationReport validate_in(const DoclangDocument& document, const InsertionSite& site) const;
+    std::pair<bool, std::string> is_valid_in(const DoclangDocument& document,
                                              const InsertionSite& site) const;
 
     /* editing */
@@ -585,20 +585,20 @@ namespace doclang
   };
 
   // Copies retain the same mutable document. Serialize calls across all aliases.
-  class Document
+  class DoclangDocument
   {
   public:
 
-    Document();
-    explicit Document(std::string_view xml);
-    Document(const Document& other);
-    Document(Document&& other) noexcept;
-    Document& operator=(Document other) noexcept;
-    virtual ~Document() noexcept;
+    DoclangDocument();
+    explicit DoclangDocument(std::string_view xml);
+    DoclangDocument(const DoclangDocument& other);
+    DoclangDocument(DoclangDocument&& other) noexcept;
+    DoclangDocument& operator=(DoclangDocument other) noexcept;
+    virtual ~DoclangDocument() noexcept;
 
     /* C interoperability */
-    static Document adopt(dclg_document* owned);
-    static std::optional<Document> adopt_optional(dclg_document* owned);
+    static DoclangDocument adopt(dclg_document* owned);
+    static std::optional<DoclangDocument> adopt_optional(dclg_document* owned);
     dclg_document* get() const noexcept;
 
     /* XML */
@@ -614,7 +614,7 @@ namespace doclang
     std::string insert_before(std::string_view xpath, const Node& content);
     std::string insert_after(std::string_view xpath, const Node& content);
     void erase(std::string_view xpath);
-    static Document empty();
+    static DoclangDocument empty();
     bool valid() const;
     std::optional<Version> version() const;
     std::string last_error() const;
@@ -631,25 +631,25 @@ namespace doclang
 
   private:
 
-    explicit Document(dclg_document* owned);
+    explicit DoclangDocument(dclg_document* owned);
 
   private:
 
     dclg_document* handle;
   };
 
-  inline Document::Document() : handle(nullptr)
+  inline DoclangDocument::DoclangDocument() : handle(nullptr)
   {
     detail::check(
         dclg_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &handle));
   }
 
-  inline Document::Document(std::string_view xml) : Document()
+  inline DoclangDocument::DoclangDocument(std::string_view xml) : DoclangDocument()
   {
     read_xml(xml);
   }
 
-  inline Document::Document(dclg_document* owned) : handle(owned)
+  inline DoclangDocument::DoclangDocument(dclg_document* owned) : handle(owned)
   {
     if(not handle)
       {
@@ -657,12 +657,12 @@ namespace doclang
       }
   }
 
-  inline Document Document::adopt(dclg_document* owned)
+  inline DoclangDocument DoclangDocument::adopt(dclg_document* owned)
   {
-    return Document(owned);
+    return DoclangDocument(owned);
   }
 
-  inline std::optional<Document> Document::adopt_optional(dclg_document* owned)
+  inline std::optional<DoclangDocument> DoclangDocument::adopt_optional(dclg_document* owned)
   {
     if(not owned)
       {
@@ -671,12 +671,12 @@ namespace doclang
     return adopt(owned);
   }
 
-  inline dclg_document* Document::get() const noexcept
+  inline dclg_document* DoclangDocument::get() const noexcept
   {
     return handle;
   }
 
-  inline Document::Document(const Document& other) : handle(other.handle)
+  inline DoclangDocument::DoclangDocument(const DoclangDocument& other) : handle(other.handle)
   {
     if(handle)
       {
@@ -684,47 +684,47 @@ namespace doclang
       }
   }
 
-  inline Document::Document(Document&& other) noexcept
+  inline DoclangDocument::DoclangDocument(DoclangDocument&& other) noexcept
       : handle(std::exchange(other.handle, nullptr))
   {
   }
 
-  inline Document& Document::operator=(Document other) noexcept
+  inline DoclangDocument& DoclangDocument::operator=(DoclangDocument other) noexcept
   {
     std::swap(handle, other.handle);
     return *this;
   }
 
-  inline Document::~Document() noexcept
+  inline DoclangDocument::~DoclangDocument() noexcept
   {
     dclg_document_release(handle);
   }
 
-  inline void Document::read_xml(std::string_view xml)
+  inline void DoclangDocument::read_xml(std::string_view xml)
   {
     detail::check(dclg_document_read_xml(handle, xml.data(), xml.size()));
   }
 
-  inline std::string Document::xml() const
+  inline std::string DoclangDocument::xml() const
   {
     dclg_buffer* raw = nullptr;
     detail::check(dclg_document_xml(handle, &raw));
     return detail::string_result(raw);
   }
 
-  inline Document Document::empty()
+  inline DoclangDocument DoclangDocument::empty()
   {
     dclg_document* raw = nullptr;
     detail::check(dclg_document_empty(&raw));
     return adopt(raw);
   }
-  inline bool Document::valid() const
+  inline bool DoclangDocument::valid() const
   {
     uint8_t value = 0;
     detail::check(dclg_document_valid(handle, &value));
     return value != 0;
   }
-  inline std::optional<Version> Document::version() const
+  inline std::optional<Version> DoclangDocument::version() const
   {
     dclg_version v{};
     uint8_t present = 0;
@@ -735,19 +735,19 @@ namespace doclang
       }
     return Version{ v.major, v.minor };
   }
-  inline std::string Document::last_error() const
+  inline std::string DoclangDocument::last_error() const
   {
     dclg_buffer* raw = nullptr;
     detail::check(dclg_document_last_error(handle, &raw));
     return detail::string_result(raw);
   }
-  inline std::string Document::at(std::string_view xpath, std::string_view mode) const
+  inline std::string DoclangDocument::at(std::string_view xpath, std::string_view mode) const
   {
     dclg_buffer* raw = nullptr;
     detail::check(dclg_document_at(handle, detail::span(xpath), detail::span(mode), &raw));
     return detail::string_result(raw);
   }
-  inline std::optional<BoundingBox> Document::bounding_box(std::string_view xpath) const
+  inline std::optional<BoundingBox> DoclangDocument::bounding_box(std::string_view xpath) const
   {
     dclg_box b{};
     uint8_t present = 0;
@@ -758,7 +758,7 @@ namespace doclang
       }
     return detail::box(b);
   }
-  inline std::optional<std::size_t> Document::page_number(std::string_view xpath) const
+  inline std::optional<std::size_t> DoclangDocument::page_number(std::string_view xpath) const
   {
     std::size_t number = 0;
     uint8_t present = 0;
@@ -769,28 +769,28 @@ namespace doclang
       }
     return number;
   }
-  inline Cursor Document::children() const
+  inline Cursor DoclangDocument::children() const
   {
     dclg_cursor* raw = nullptr;
     detail::check(dclg_document_children(handle, &raw));
     return Cursor(raw);
   }
-  inline Cursor Document::iterate_items(std::optional<std::string_view> xpath) const
+  inline Cursor DoclangDocument::iterate_items(std::optional<std::string_view> xpath) const
   {
     dclg_cursor* raw = nullptr;
     const auto path = detail::span(xpath.value_or(""));
     detail::check(dclg_document_items(handle, xpath ? &path : nullptr, &raw));
     return Cursor(raw);
   }
-  inline Cursor Document::iterate_items_on_page(int page) const
+  inline Cursor DoclangDocument::iterate_items_on_page(int page) const
   {
     dclg_cursor* raw = nullptr;
     detail::check(dclg_document_items_on_page(handle, page, &raw));
     return Cursor(raw);
   }
-  inline std::vector<NodeRecord> Document::iter_nodes(std::optional<std::string_view> xpath,
-                                                      std::size_t limit,
-                                                      std::size_t max_text_chars) const
+  inline std::vector<NodeRecord> DoclangDocument::iter_nodes(std::optional<std::string_view> xpath,
+                                                             std::size_t limit,
+                                                             std::size_t max_text_chars) const
   {
     dclg_nodes* raw = nullptr;
     const auto path = detail::span(xpath.value_or(""));
@@ -881,7 +881,7 @@ namespace doclang
   {
     detail::check(dclg_node_append_child(get(), content.get()));
   }
-  inline std::string Document::append_child(std::string_view xpath, const Node& content)
+  inline std::string DoclangDocument::append_child(std::string_view xpath, const Node& content)
   {
     dclg_buffer* out = nullptr;
     detail::check(dclg_document_append_child(get(), detail::span(xpath), content.get(), &out));
@@ -891,7 +891,7 @@ namespace doclang
   {
     detail::check(dclg_node_prepend_child(get(), content.get()));
   }
-  inline std::string Document::prepend_child(std::string_view xpath, const Node& content)
+  inline std::string DoclangDocument::prepend_child(std::string_view xpath, const Node& content)
   {
     dclg_buffer* out = nullptr;
     detail::check(dclg_document_prepend_child(get(), detail::span(xpath), content.get(), &out));
@@ -901,7 +901,7 @@ namespace doclang
   {
     detail::check(dclg_node_insert_before(get(), detail::span(xpath), content.get()));
   }
-  inline std::string Document::insert_before(std::string_view xpath, const Node& content)
+  inline std::string DoclangDocument::insert_before(std::string_view xpath, const Node& content)
   {
     dclg_buffer* out = nullptr;
     detail::check(dclg_document_insert_before(get(), detail::span(xpath), content.get(), &out));
@@ -911,13 +911,13 @@ namespace doclang
   {
     detail::check(dclg_node_insert_after(get(), detail::span(xpath), content.get()));
   }
-  inline std::string Document::insert_after(std::string_view xpath, const Node& content)
+  inline std::string DoclangDocument::insert_after(std::string_view xpath, const Node& content)
   {
     dclg_buffer* out = nullptr;
     detail::check(dclg_document_insert_after(get(), detail::span(xpath), content.get(), &out));
     return detail::string_result(out);
   }
-  inline void Document::erase(std::string_view xpath)
+  inline void DoclangDocument::erase(std::string_view xpath)
   {
     detail::check(dclg_document_erase(get(), detail::span(xpath)));
   }
@@ -1076,17 +1076,18 @@ namespace doclang
     detail::check(dclg_validate_xml(detail::span(xml), detail::flags(options), &raw));
     return detail::report(raw);
   }
-  inline ValidationReport Document::validate(ValidationOptions options) const
+  inline ValidationReport DoclangDocument::validate(ValidationOptions options) const
   {
     dclg_report* raw = nullptr;
     detail::check(dclg_document_validate(handle, detail::flags(options), &raw));
     return detail::report(raw);
   }
-  inline std::pair<bool, std::string> Document::is_valid(ValidationOptions options) const
+  inline std::pair<bool, std::string> DoclangDocument::is_valid(ValidationOptions options) const
   {
     return validate(options).is_valid();
   }
-  inline std::vector<SchematronIssue> Document::schematron_errors(bool allow_empty_namespace) const
+  inline std::vector<SchematronIssue>
+  DoclangDocument::schematron_errors(bool allow_empty_namespace) const
   {
     return validate({ .allow_empty_namespace = allow_empty_namespace, .schematron_only = true })
         .schematron_errors;
@@ -1101,14 +1102,15 @@ namespace doclang
   {
     return validate_local().is_valid();
   }
-  inline ValidationReport Node::validate_in(const Document& doc, const InsertionSite& site) const
+  inline ValidationReport Node::validate_in(const DoclangDocument& doc,
+                                            const InsertionSite& site) const
   {
     dclg_report* raw = nullptr;
     detail::check(dclg_node_validate_in(get(), doc.get(), static_cast<uint32_t>(site.kind),
                                         detail::span(site.xpath), &raw));
     return detail::report(raw);
   }
-  inline std::pair<bool, std::string> Node::is_valid_in(const Document& doc,
+  inline std::pair<bool, std::string> Node::is_valid_in(const DoclangDocument& doc,
                                                         const InsertionSite& site) const
   {
     return validate_in(doc, site).is_valid();
@@ -1236,14 +1238,14 @@ namespace doclang
     std::uint64_t hash_j{};
   };
 
-  class Package : public Document
+  class DoclangXDocument : public DoclangDocument
   {
   public:
 
-    using Document::get;
-    Package();
-    explicit Package(std::string_view xml);
-    explicit Package(const Document& document);
+    using DoclangDocument::get;
+    DoclangXDocument();
+    explicit DoclangXDocument(std::string_view xml);
+    explicit DoclangXDocument(const DoclangDocument& document);
 
     /* loading and saving */
     void read(std::string_view path, const ArchiveLimits& limits = {});
@@ -1273,8 +1275,8 @@ namespace doclang
     void remove_part(std::string_view path);
 
     /* sidecars and package diagnostics */
-    void set(Role role, const Document& value);
-    std::optional<Document> get(Role role) const;
+    void set(Role role, const DoclangDocument& value);
+    std::optional<DoclangDocument> get(Role role) const;
     void clear(Role role);
     PackageReport validate_package() const;
 
@@ -1294,7 +1296,7 @@ namespace doclang
 
   private:
 
-    static Document create_package();
+    static DoclangDocument create_package();
     std::uint32_t stale_flags() const;
   };
 
@@ -1320,85 +1322,86 @@ namespace doclang
       return values;
     }
   }
-  inline Document Package::create_package()
+  inline DoclangDocument DoclangXDocument::create_package()
   {
-    dclg_package* raw = nullptr;
+    dclx_document* raw = nullptr;
     detail::check(
-        dclg_package_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &raw));
-    return Document::adopt(raw);
+        dclx_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &raw));
+    return DoclangDocument::adopt(raw);
   }
-  inline Package::Package() : Document(create_package())
+  inline DoclangXDocument::DoclangXDocument() : DoclangDocument(create_package())
   {
   }
-  inline Package::Package(std::string_view xml) : Package()
+  inline DoclangXDocument::DoclangXDocument(std::string_view xml) : DoclangXDocument()
   {
     read_xml(xml);
   }
-  inline Package::Package(const Document& doc) : Package(doc.xml())
+  inline DoclangXDocument::DoclangXDocument(const DoclangDocument& doc)
+      : DoclangXDocument(doc.xml())
   {
   }
-  inline void Package::read(std::string_view path, const ArchiveLimits& limits)
+  inline void DoclangXDocument::read(std::string_view path, const ArchiveLimits& limits)
   {
-    detail::check(dclg_package_read(get(), detail::span(path), &limits));
+    detail::check(dclx_document_read(get(), detail::span(path), &limits));
   }
-  inline void Package::read_bytes(std::string_view data, const ArchiveLimits& limits)
+  inline void DoclangXDocument::read_bytes(std::string_view data, const ArchiveLimits& limits)
   {
-    detail::check(dclg_package_read_bytes(get(), detail::span(data), &limits));
+    detail::check(dclx_document_read_bytes(get(), detail::span(data), &limits));
   }
-  inline void Package::write(std::string_view path, WriteOptions options)
+  inline void DoclangXDocument::write(std::string_view path, WriteOptions options)
   {
-    detail::check(dclg_package_write(get(), detail::span(path), detail::write_flags(options)));
+    detail::check(dclx_document_write(get(), detail::span(path), detail::write_flags(options)));
   }
-  inline std::string Package::write_bytes(WriteOptions options)
+  inline std::string DoclangXDocument::write_bytes(WriteOptions options)
   {
     dclg_buffer* raw = nullptr;
-    detail::check(dclg_package_write_bytes(get(), detail::write_flags(options), &raw));
+    detail::check(dclx_document_write_bytes(get(), detail::write_flags(options), &raw));
     return detail::string_result(raw);
   }
-  inline uint32_t Package::stale_flags() const
+  inline uint32_t DoclangXDocument::stale_flags() const
   {
     uint32_t flags = 0;
-    detail::check(dclg_package_stale(get(), &flags));
+    detail::check(dclx_document_stale(get(), &flags));
     return flags;
   }
-  inline bool Package::annotations_stale() const
+  inline bool DoclangXDocument::annotations_stale() const
   {
     return stale_flags() & DCLG_ALLOW_STALE_ANNOTATIONS;
   }
-  inline bool Package::sidecars_stale() const
+  inline bool DoclangXDocument::sidecars_stale() const
   {
     return stale_flags() & DCLG_ALLOW_STALE_SIDECARS;
   }
-  inline std::string Package::source_path() const
+  inline std::string DoclangXDocument::source_path() const
   {
     dclg_buffer* path = nullptr;
-    detail::check(dclg_package_source_path(get(), &path));
+    detail::check(dclx_document_source_path(get(), &path));
     return detail::string_result(path);
   }
-  inline bool Package::has_annotations() const
+  inline bool DoclangXDocument::has_annotations() const
   {
     uint8_t value = 0;
-    detail::check(dclg_package_has_annotations(get(), &value));
+    detail::check(dclx_document_has_annotations(get(), &value));
     return value != 0;
   }
-  inline bool Package::has_source() const
+  inline bool DoclangXDocument::has_source() const
   {
     uint8_t value = 0;
-    detail::check(dclg_package_has_source(get(), &value));
+    detail::check(dclx_document_has_source(get(), &value));
     return value != 0;
   }
-  inline bool Package::has_archive() const
+  inline bool DoclangXDocument::has_archive() const
   {
     uint8_t value = 0;
-    detail::check(dclg_package_has_archive(get(), &value));
+    detail::check(dclx_document_has_archive(get(), &value));
     return value != 0;
   }
 
-  inline std::optional<std::pair<std::string, std::string>> Package::get_source() const
+  inline std::optional<std::pair<std::string, std::string>> DoclangXDocument::get_source() const
   {
     dclg_buffer* data = nullptr;
     dclg_buffer* type = nullptr;
-    detail::check(dclg_package_get_source(get(), &data, &type));
+    detail::check(dclx_document_get_source(get(), &data, &type));
     if(!data)
       {
         return std::nullopt;
@@ -1407,40 +1410,40 @@ namespace doclang
     auto value = detail::string_result(data);
     return std::pair(std::move(value), detail::string_result(mime.release()));
   }
-  inline void Package::set_source(std::string_view data, std::string_view mimetype)
+  inline void DoclangXDocument::set_source(std::string_view data, std::string_view mimetype)
   {
-    detail::check(dclg_package_set_source(get(), detail::span(data), detail::span(mimetype)));
+    detail::check(dclx_document_set_source(get(), detail::span(data), detail::span(mimetype)));
   }
-  inline void Package::clear_source()
+  inline void DoclangXDocument::clear_source()
   {
-    detail::check(dclg_package_clear_source(get()));
+    detail::check(dclx_document_clear_source(get()));
   }
-  inline std::vector<std::string> Package::archive_paths() const
-  {
-    dclg_strings* raw = nullptr;
-    detail::check(dclg_package_archive_paths(get(), &raw));
-    return detail::names(raw);
-  }
-  inline std::vector<std::string> Package::annotation_paths()
+  inline std::vector<std::string> DoclangXDocument::archive_paths() const
   {
     dclg_strings* raw = nullptr;
-    detail::check(dclg_package_annotation_paths(&raw));
+    detail::check(dclx_document_archive_paths(get(), &raw));
     return detail::names(raw);
   }
-  inline std::optional<std::string> Package::get_part_bytes(std::string_view path) const
+  inline std::vector<std::string> DoclangXDocument::annotation_paths()
+  {
+    dclg_strings* raw = nullptr;
+    detail::check(dclx_document_annotation_paths(&raw));
+    return detail::names(raw);
+  }
+  inline std::optional<std::string> DoclangXDocument::get_part_bytes(std::string_view path) const
   {
     dclg_buffer* raw = nullptr;
-    detail::check(dclg_package_part(get(), detail::span(path), &raw));
+    detail::check(dclx_document_part(get(), detail::span(path), &raw));
     if(!raw)
       {
         return std::nullopt;
       }
     return detail::string_result(raw);
   }
-  inline std::optional<std::string> Package::get_part_text(std::string_view path) const
+  inline std::optional<std::string> DoclangXDocument::get_part_text(std::string_view path) const
   {
     dclg_buffer* raw = nullptr;
-    detail::check(dclg_package_part_text(get(), detail::span(path), &raw));
+    detail::check(dclx_document_part_text(get(), detail::span(path), &raw));
     if(!raw)
       {
         return std::nullopt;
@@ -1448,63 +1451,63 @@ namespace doclang
     return detail::string_result(raw);
   }
 
-  inline void Package::set_part_bytes(std::string_view path, std::string_view data,
-                                      std::string_view content_type)
+  inline void DoclangXDocument::set_part_bytes(std::string_view path, std::string_view data,
+                                               std::string_view content_type)
   {
-    detail::check(dclg_package_set_part(get(), detail::span(path), detail::span(data),
-                                        detail::span(content_type)));
+    detail::check(dclx_document_set_part(get(), detail::span(path), detail::span(data),
+                                         detail::span(content_type)));
   }
-  inline void Package::set_part_text(std::string_view path, std::string_view data,
-                                     std::string_view content_type)
+  inline void DoclangXDocument::set_part_text(std::string_view path, std::string_view data,
+                                              std::string_view content_type)
   {
     set_part_bytes(path, data, content_type);
   }
-  inline void Package::remove_part(std::string_view path)
+  inline void DoclangXDocument::remove_part(std::string_view path)
   {
-    detail::check(dclg_package_remove_part(get(), detail::span(path)));
+    detail::check(dclx_document_remove_part(get(), detail::span(path)));
   }
-  inline void Package::set(Role role, const Document& value)
+  inline void DoclangXDocument::set(Role role, const DoclangDocument& value)
   {
-    detail::check(dclg_package_set_role(get(), static_cast<uint32_t>(role), value.get()));
+    detail::check(dclx_document_set_role(get(), static_cast<uint32_t>(role), value.get()));
   }
-  inline std::optional<Document> Package::get(Role role) const
+  inline std::optional<DoclangDocument> DoclangXDocument::get(Role role) const
   {
     dclg_document* raw = nullptr;
-    detail::check(dclg_package_get_role(get(), static_cast<uint32_t>(role), &raw));
-    return Document::adopt_optional(raw);
+    detail::check(dclx_document_get_role(get(), static_cast<uint32_t>(role), &raw));
+    return DoclangDocument::adopt_optional(raw);
   }
-  inline void Package::clear(Role role)
+  inline void DoclangXDocument::clear(Role role)
   {
-    detail::check(dclg_package_clear_role(get(), static_cast<uint32_t>(role)));
+    detail::check(dclx_document_clear_role(get(), static_cast<uint32_t>(role)));
   }
-  inline PackageReport Package::validate_package() const
+  inline PackageReport DoclangXDocument::validate_package() const
   {
-    dclg_package_report* raw = nullptr;
-    detail::check(dclg_package_validate(get(), &raw));
-    detail::Owner<dclg_package_report, dclg_package_report_release> owner(raw);
+    dclx_document_report* raw = nullptr;
+    detail::check(dclx_document_validate(get(), &raw));
+    detail::Owner<dclx_document_report, dclx_document_report_release> owner(raw);
     PackageReport report;
-    const auto count = dclg_package_report_size(raw);
+    const auto count = dclx_document_report_size(raw);
     report.errors.reserve(count);
     for(size_t i = 0; i < count; ++i)
       {
-        dclg_package_issue issue{};
-        detail::check(dclg_package_report_get(raw, i, &issue));
+        dclx_document_issue issue{};
+        detail::check(dclx_document_report_get(raw, i, &issue));
         report.errors.push_back(
             { detail::copy(issue.code), detail::copy(issue.path), detail::copy(issue.message) });
       }
     return report;
   }
 
-  inline std::uint64_t Package::hash(std::string_view value)
+  inline std::uint64_t DoclangXDocument::hash(std::string_view value)
   {
     std::uint64_t out = 0;
     detail::check(dclg_hash(detail::span(value), &out));
     return out;
   }
-  inline PackageOverview Package::overview() const
+  inline PackageOverview DoclangXDocument::overview() const
   {
     dclg_overview data{};
-    detail::check(dclg_package_overview(get(), &data));
+    detail::check(dclx_document_overview(get(), &data));
     return { detail::string_result(data.source_path),
              data.valid != 0,
              data.has_archive != 0,
@@ -1519,10 +1522,10 @@ namespace doclang
              data.has_concepts != 0 };
   }
   inline std::optional<std::pair<std::size_t, std::size_t>>
-  Package::table_coordinates(std::string_view xpath) const
+  DoclangXDocument::table_coordinates(std::string_view xpath) const
   {
     dclg_table_position pos{};
-    detail::check(dclg_package_table_coordinates(get(), detail::span(xpath), &pos));
+    detail::check(dclx_document_table_coordinates(get(), detail::span(xpath), &pos));
     if(!pos.present)
       {
         return std::nullopt;
@@ -1546,19 +1549,20 @@ namespace doclang
       return rows;
     }
   }
-  inline std::vector<PropertyRecord> Package::properties() const
+  inline std::vector<PropertyRecord> DoclangXDocument::properties() const
   {
     dclg_properties* raw = nullptr;
-    detail::check(dclg_package_query_properties(get(), nullptr, &raw));
+    detail::check(dclx_document_query_properties(get(), nullptr, &raw));
     return detail::copy_records(raw);
   }
-  inline std::vector<PropertyRecord> Package::query_properties(const PropertyFilter& filter) const
+  inline std::vector<PropertyRecord>
+  DoclangXDocument::query_properties(const PropertyFilter& filter) const
   {
     const dclg_property_filter input{ sizeof(dclg_property_filter), detail::span(filter.type),
                                       detail::span(filter.label), detail::span(filter.xpath),
                                       filter.min_conf };
     dclg_properties* raw = nullptr;
-    detail::check(dclg_package_query_properties(get(), &input, &raw));
+    detail::check(dclx_document_query_properties(get(), &input, &raw));
     return detail::copy_records(raw);
   }
   namespace detail
@@ -1579,13 +1583,14 @@ namespace doclang
       return rows;
     }
   }
-  inline std::vector<InstanceRecord> Package::instances() const
+  inline std::vector<InstanceRecord> DoclangXDocument::instances() const
   {
     dclg_instances* raw = nullptr;
-    detail::check(dclg_package_query_instances(get(), nullptr, &raw));
+    detail::check(dclx_document_query_instances(get(), nullptr, &raw));
     return detail::copy_records(raw);
   }
-  inline std::vector<InstanceRecord> Package::query_instances(const InstanceFilter& filter) const
+  inline std::vector<InstanceRecord>
+  DoclangXDocument::query_instances(const InstanceFilter& filter) const
   {
     const dclg_instance_filter input{ sizeof(dclg_instance_filter),
                                       detail::span(filter.type),
@@ -1596,7 +1601,7 @@ namespace doclang
                                       filter.min_conf,
                                       filter.entity_hash };
     dclg_instances* raw = nullptr;
-    detail::check(dclg_package_query_instances(get(), &input, &raw));
+    detail::check(dclx_document_query_instances(get(), &input, &raw));
     return detail::copy_records(raw);
   }
   namespace detail
@@ -1616,19 +1621,20 @@ namespace doclang
       return rows;
     }
   }
-  inline std::vector<EntityRecord> Package::entities() const
+  inline std::vector<EntityRecord> DoclangXDocument::entities() const
   {
     dclg_entities* raw = nullptr;
-    detail::check(dclg_package_query_entities(get(), nullptr, &raw));
+    detail::check(dclx_document_query_entities(get(), nullptr, &raw));
     return detail::copy_records(raw);
   }
-  inline std::vector<EntityRecord> Package::query_entities(const EntityFilter& filter) const
+  inline std::vector<EntityRecord>
+  DoclangXDocument::query_entities(const EntityFilter& filter) const
   {
     const dclg_entity_filter input{ sizeof(dclg_entity_filter),         detail::span(filter.type),
                                     detail::span(filter.subtype),       detail::span(filter.name),
                                     detail::span(filter.name_contains), filter.min_count };
     dclg_entities* raw = nullptr;
-    detail::check(dclg_package_query_entities(get(), &input, &raw));
+    detail::check(dclx_document_query_entities(get(), &input, &raw));
     return detail::copy_records(raw);
   }
   namespace detail
@@ -1648,13 +1654,14 @@ namespace doclang
       return rows;
     }
   }
-  inline std::vector<RelationRecord> Package::relations() const
+  inline std::vector<RelationRecord> DoclangXDocument::relations() const
   {
     dclg_relations* raw = nullptr;
-    detail::check(dclg_package_query_relations(get(), nullptr, &raw));
+    detail::check(dclx_document_query_relations(get(), nullptr, &raw));
     return detail::copy_records(raw);
   }
-  inline std::vector<RelationRecord> Package::query_relations(const RelationFilter& filter) const
+  inline std::vector<RelationRecord>
+  DoclangXDocument::query_relations(const RelationFilter& filter) const
   {
     const dclg_relation_filter input{ sizeof(dclg_relation_filter),
                                       detail::span(filter.name),
@@ -1663,7 +1670,7 @@ namespace doclang
                                       filter.hash_i,
                                       filter.hash_j };
     dclg_relations* raw = nullptr;
-    detail::check(dclg_package_query_relations(get(), &input, &raw));
+    detail::check(dclx_document_query_relations(get(), &input, &raw));
     return detail::copy_records(raw);
   }
 

@@ -70,13 +70,13 @@ pub struct Source {
 #[derive(Clone, Debug)]
 pub struct Package(Document);
 impl Package {
-    pub(crate) fn ptr(&self) -> *mut sys::dclg_package {
+    pub(crate) fn ptr(&self) -> *mut sys::dclx_document {
         self.0.ptr()
     }
     pub fn new() -> Result<Self> {
         Ok(Self(Document(owned!(
             dclg_document_release,
-            dclg_package_create(
+            dclx_document_create(
                 sys::DCLG_ABI_VERSION,
                 sys::DCLG_VERSION_MAJOR,
                 sys::DCLG_VERSION_MINOR
@@ -102,7 +102,7 @@ impl Package {
     pub fn read(&mut self, path: &str, limits: Option<&ArchiveLimits>) -> Result<()> {
         let limits = limits.map(ArchiveLimits::raw);
         unsafe {
-            check(sys::dclg_package_read(
+            check(sys::dclx_document_read(
                 self.ptr(),
                 span(path),
                 optional(&limits),
@@ -112,7 +112,7 @@ impl Package {
     pub fn read_bytes(&mut self, data: &[u8], limits: Option<&ArchiveLimits>) -> Result<()> {
         let limits = limits.map(ArchiveLimits::raw);
         unsafe {
-            check(sys::dclg_package_read_bytes(
+            check(sys::dclx_document_read_bytes(
                 self.ptr(),
                 binary(data),
                 optional(&limits),
@@ -121,7 +121,7 @@ impl Package {
     }
     pub fn write(&mut self, path: &str, options: WriteOptions) -> Result<()> {
         unsafe {
-            check(sys::dclg_package_write(
+            check(sys::dclx_document_write(
                 self.ptr(),
                 span(path),
                 options.flags(),
@@ -132,31 +132,31 @@ impl Package {
     pub fn write_bytes(&mut self, options: WriteOptions) -> Result<Buffer> {
         Ok(Buffer(owned!(
             dclg_buffer_release,
-            dclg_package_write_bytes(self.ptr(), options.flags())
+            dclx_document_write_bytes(self.ptr(), options.flags())
         )))
     }
     pub fn annotations_stale(&self) -> Result<bool> {
-        Ok(output!(dclg_package_stale(self.ptr())) & sys::DCLG_ALLOW_STALE_ANNOTATIONS != 0)
+        Ok(output!(dclx_document_stale(self.ptr())) & sys::DCLG_ALLOW_STALE_ANNOTATIONS != 0)
     }
     pub fn sidecars_stale(&self) -> Result<bool> {
-        Ok(output!(dclg_package_stale(self.ptr())) & sys::DCLG_ALLOW_STALE_SIDECARS != 0)
+        Ok(output!(dclx_document_stale(self.ptr())) & sys::DCLG_ALLOW_STALE_SIDECARS != 0)
     }
     pub fn source_path(&self) -> Result<String> {
-        string!(dclg_package_source_path(self.ptr()))
+        string!(dclx_document_source_path(self.ptr()))
     }
     pub fn has_archive(&self) -> Result<bool> {
-        Ok(output!(dclg_package_has_archive(self.ptr())) != 0)
+        Ok(output!(dclx_document_has_archive(self.ptr())) != 0)
     }
     pub fn has_annotations(&self) -> Result<bool> {
-        Ok(output!(dclg_package_has_annotations(self.ptr())) != 0)
+        Ok(output!(dclx_document_has_annotations(self.ptr())) != 0)
     }
     pub fn has_source(&self) -> Result<bool> {
-        Ok(output!(dclg_package_has_source(self.ptr())) != 0)
+        Ok(output!(dclx_document_has_source(self.ptr())) != 0)
     }
     /// Absent source is None. A source containing zero bytes still has a MIME type.
     pub fn source(&self) -> Result<Option<Source>> {
         let mut raw = ptr::null_mut();
-        let mime = output!(dclg_package_get_source(self.ptr(), &mut raw));
+        let mime = output!(dclx_document_get_source(self.ptr(), &mut raw));
         if raw.is_null() && mime.is_null() {
             return Ok(None);
         }
@@ -172,7 +172,7 @@ impl Package {
     }
     pub fn set_source(&mut self, data: &[u8], mime: &str) -> Result<()> {
         unsafe {
-            check(sys::dclg_package_set_source(
+            check(sys::dclx_document_set_source(
                 self.ptr(),
                 binary(data),
                 span(mime),
@@ -180,10 +180,10 @@ impl Package {
         }
     }
     pub fn clear_source(&mut self) -> Result<()> {
-        unsafe { check(sys::dclg_package_clear_source(self.ptr())) }
+        unsafe { check(sys::dclx_document_clear_source(self.ptr())) }
     }
     pub fn part(&self, path: &str) -> Result<Option<Buffer>> {
-        let p = output!(dclg_package_part(self.ptr(), span(path)));
+        let p = output!(dclx_document_part(self.ptr(), span(path)));
         if p.is_null() {
             return Ok(None);
         }
@@ -192,7 +192,7 @@ impl Package {
         })))
     }
     pub fn part_text(&self, path: &str) -> Result<Option<String>> {
-        let p = output!(dclg_package_part_text(self.ptr(), span(path)));
+        let p = output!(dclx_document_part_text(self.ptr(), span(path)));
         if p.is_null() {
             return Ok(None);
         }
@@ -201,7 +201,7 @@ impl Package {
     }
     pub fn set_part(&mut self, path: &str, data: &[u8], mime: &str) -> Result<()> {
         unsafe {
-            check(sys::dclg_package_set_part(
+            check(sys::dclx_document_set_part(
                 self.ptr(),
                 span(path),
                 binary(data),
@@ -210,23 +210,23 @@ impl Package {
         }
     }
     pub fn remove_part(&mut self, path: &str) -> Result<()> {
-        unsafe { check(sys::dclg_package_remove_part(self.ptr(), span(path))) }
+        unsafe { check(sys::dclx_document_remove_part(self.ptr(), span(path))) }
     }
     pub fn archive_paths(&self) -> Result<Vec<String>> {
         paths(owned!(
             dclg_strings_release,
-            dclg_package_archive_paths(self.ptr())
+            dclx_document_archive_paths(self.ptr())
         ))
     }
     pub fn annotation_paths() -> Result<Vec<String>> {
         paths(owned!(
             dclg_strings_release,
-            dclg_package_annotation_paths()
+            dclx_document_annotation_paths()
         ))
     }
     pub fn set_role(&mut self, role: Role, value: &Document) -> Result<()> {
         unsafe {
-            check(sys::dclg_package_set_role(
+            check(sys::dclx_document_set_role(
                 self.ptr(),
                 role as u32,
                 value.ptr(),
@@ -234,7 +234,7 @@ impl Package {
         }
     }
     pub fn get_role(&self, role: Role) -> Result<Option<Document>> {
-        let p = output!(dclg_package_get_role(self.ptr(), role as u32));
+        let p = output!(dclx_document_get_role(self.ptr(), role as u32));
         if p.is_null() {
             return Ok(None);
         }
@@ -243,6 +243,6 @@ impl Package {
         })))
     }
     pub fn clear_role(&mut self, role: Role) -> Result<()> {
-        unsafe { check(sys::dclg_package_clear_role(self.ptr(), role as u32)) }
+        unsafe { check(sys::dclx_document_clear_role(self.ptr(), role as u32)) }
     }
 }

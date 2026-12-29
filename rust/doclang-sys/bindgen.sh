@@ -8,6 +8,6 @@ if [ "$(bindgen --version)" != "bindgen 0.72.1" ]; then
 fi
 bindgen "$DOCLANG_INCLUDE_DIR/doclang.h" \
   --rust-target 1.82 --rust-edition 2021 \
-  --allowlist-function 'dclg_.*' --allowlist-type 'dclg_.*' --allowlist-var 'DCLG_.*' \
+  --allowlist-function 'dcl[gx]_.*' --allowlist-type 'dcl[gx]_.*' --allowlist-var 'DCLG_.*' \
   --no-layout-tests --no-doc-comments --formatter rustfmt \
   --output src/bindings.rs -- -I"$DOCLANG_INCLUDE_DIR"

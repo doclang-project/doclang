@@ -18,7 +18,7 @@ python -m pip install /path/to/dist/doclang-*.whl
 
 The wheel includes the native runtime. Annotation queries return lists of dictionaries.
 
-The [document bindings](../../src/python/native.cpp#L366) expose the XML API. The [package bindings](../../src/python/native.cpp#L650) extend it with archive operations. The API links below point to the typed signatures.
+The [document bindings](../../src/python/native.cpp#L366) expose the XML API. The [package bindings](../../src/python/native.cpp#L653) extend it with archive operations. The API links below point to the typed signatures.
 
 ## Create and edit XML
 
@@ -111,7 +111,7 @@ The [file reader](../../src/doclang/io/reader.h#L55) selects the format by exten
 
 ## Edit companion documents
 
-All four roles use the [DCLG validation rules](../../src/doclang/annotations.h#L37) with empty namespaces allowed. A failed replacement leaves the previous role in place. The [Python setter](../../src/python/native.cpp#L769) reports rejected content through its boolean result.
+All four roles use the [DCLG validation rules](../../src/doclang/annotations.h#L37) with empty namespaces allowed. A failed replacement leaves the previous role in place. The [Python setter](../../src/python/native.cpp#L777) reports rejected content through its boolean result.
 
 Each role holds one DCLG document. Read a detached copy, edit it, then set the role again to replace the stored value. Clearing a role removes that companion. The following paths are relative to `annotations/`. See the [role validators](../../src/doclang/annotations.h#L65).
 

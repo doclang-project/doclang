@@ -22,7 +22,7 @@ pub struct PackageIssue {
 }
 impl Package {
     pub fn overview(&self) -> Result<Overview> {
-        let info = output!(dclg_package_overview(self.ptr()));
+        let info = output!(dclx_document_overview(self.ptr()));
         let path = Buffer(unsafe { Owned::adopt(info.source_path, sys::dclg_buffer_release)? });
         Ok(Overview {
             source_path: path.as_str()?.to_owned(),
@@ -42,13 +42,13 @@ impl Package {
     /// Returns every issue. An empty list means that the package passed validation.
     pub fn validate_package(&self) -> Result<Vec<PackageIssue>> {
         let report = owned!(
-            dclg_package_report_release,
-            dclg_package_validate(self.ptr())
+            dclx_document_report_release,
+            dclx_document_validate(self.ptr())
         );
-        let n = unsafe { sys::dclg_package_report_size(report.ptr()) };
+        let n = unsafe { sys::dclx_document_report_size(report.ptr()) };
         (0..n)
             .map(|i| {
-                let issue = output!(dclg_package_report_get(report.ptr(), i));
+                let issue = output!(dclx_document_report_get(report.ptr(), i));
                 unsafe {
                     Ok(PackageIssue {
                         code: text(issue.code)?,
@@ -60,7 +60,7 @@ impl Package {
             .collect()
     }
     pub fn table_coordinates(&self, xpath: &str) -> Result<Option<(usize, usize)>> {
-        let pos = output!(dclg_package_table_coordinates(self.ptr(), span(xpath)));
+        let pos = output!(dclx_document_table_coordinates(self.ptr(), span(xpath)));
         Ok((pos.present != 0).then_some((pos.row, pos.column)))
     }
     pub fn hash(input: &str) -> Result<u64> {
@@ -102,7 +102,7 @@ impl Package {
     ) -> Result<Vec<PropertyRecord>> {
         let snapshot = owned!(
             dclg_properties_release,
-            dclg_package_query_properties(self.ptr(), optional(&filter))
+            dclx_document_query_properties(self.ptr(), optional(&filter))
         );
         let n = unsafe { sys::dclg_properties_size(snapshot.ptr()) };
         (0..n)
@@ -167,7 +167,7 @@ impl Package {
     ) -> Result<Vec<InstanceRecord>> {
         let snapshot = owned!(
             dclg_instances_release,
-            dclg_package_query_instances(self.ptr(), optional(&filter))
+            dclx_document_query_instances(self.ptr(), optional(&filter))
         );
         let n = unsafe { sys::dclg_instances_size(snapshot.ptr()) };
         (0..n)
@@ -229,7 +229,7 @@ impl Package {
     ) -> Result<Vec<EntityRecord>> {
         let snapshot = owned!(
             dclg_entities_release,
-            dclg_package_query_entities(self.ptr(), optional(&filter))
+            dclx_document_query_entities(self.ptr(), optional(&filter))
         );
         let n = unsafe { sys::dclg_entities_size(snapshot.ptr()) };
         (0..n)
@@ -285,7 +285,7 @@ impl Package {
     ) -> Result<Vec<RelationRecord>> {
         let snapshot = owned!(
             dclg_relations_release,
-            dclg_package_query_relations(self.ptr(), optional(&filter))
+            dclx_document_query_relations(self.ptr(), optional(&filter))
         );
         let n = unsafe { sys::dclg_relations_size(snapshot.ptr()) };
         (0..n)

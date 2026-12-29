@@ -18,8 +18,8 @@ namespace
   }
   void parts()
   {
-    Document original(contents);
-    Package p(original);
+    DoclangDocument original(contents);
+    DoclangXDocument p(original);
     original.append_child("/doclang[1]", Text("outside"));
     CHECK(p.xml() == contents);
     const std::string binary("A\0B", 3);
@@ -33,7 +33,7 @@ namespace
     CHECK_THROWS_AS(p.set_part_text("annotations/bad", "Bad", "text/plain"), InvalidArgument);
     CHECK_THROWS_AS(p.remove_part("_rels/.rels"), InvalidArgument);
     CHECK_THROWS_AS(p.set_source("B", "invalid"), InvalidArgument);
-    Package restored;
+    DoclangXDocument restored;
     restored.read_bytes(p.write_bytes());
     CHECK(restored.source_path().empty());
     CHECK(restored.get_source()->first == binary);
@@ -44,7 +44,7 @@ namespace
     CHECK(not restored.get_part_bytes("assets/missing"));
     CHECK(restored.has_archive());
     CHECK(std::ranges::count(restored.archive_paths(), "assets/note.txt") == 1);
-    CHECK(!Package::annotation_paths().empty());
+    CHECK(!DoclangXDocument::annotation_paths().empty());
     restored.remove_part("assets/note.txt");
     CHECK(!restored.get_part_bytes("assets/note.txt"));
     restored.read_xml(contents);
@@ -60,7 +60,7 @@ namespace
   }
   void limits()
   {
-    Package d;
+    DoclangXDocument d;
     for(auto path : { "unsafe.dclx", "duplicate.dclx", "embedded-zero.dclx" })
       {
         CHECK_THROWS_AS(d.read_bytes(zip_file(path)), InvalidPackage);
@@ -97,13 +97,13 @@ namespace
   }
   void roles()
   {
-    Package p(contents);
-    Document summary("<doclang><text>Summary</text></doclang>");
+    DoclangXDocument p(contents);
+    DoclangDocument summary("<doclang><text>Summary</text></doclang>");
     p.set(Role::summary, summary);
-    const auto toc = Document(
+    const auto toc = DoclangDocument(
         "<doclang><heading><href uri='#%2Fdoclang%5B1%5D%2Ftext%5B1%5D'/>Body</heading></doclang>");
     p.set(Role::table_of_contents, toc);
-    p.set(Role::concepts, Document("<doclang><heading>Terms</heading></doclang>"));
+    p.set(Role::concepts, DoclangDocument("<doclang><heading>Terms</heading></doclang>"));
     p.set(Role::references, summary);
     summary.read_xml("<doclang><text>Not a heading</text></doclang>");
     auto detached = p.get(Role::summary);
@@ -111,7 +111,7 @@ namespace
     CHECK(p.get(Role::summary)->at("/doclang[1]/text[1]") == "Summary");
     CHECK_THROWS_AS(p.set(Role::table_of_contents, summary), InvalidXml);
     CHECK(p.get(Role::table_of_contents).has_value());
-    Document alias = p;
+    DoclangDocument alias = p;
     alias.append_child("/doclang[1]", Text("edit"));
     CHECK(p.sidecars_stale() and !p.annotations_stale());
     CHECK_THROWS_AS(p.write_bytes(), StalePackage);
@@ -120,7 +120,7 @@ namespace
     CHECK(p.sidecars_stale());
     auto archive = p.write_bytes({ .allow_stale_sidecars = true });
     CHECK(!p.sidecars_stale());
-    Package other;
+    DoclangXDocument other;
     other.read_bytes(archive);
     for(auto role : { Role::summary, Role::references, Role::concepts, Role::table_of_contents })
       {
@@ -140,9 +140,9 @@ namespace
           / ("doclang-sdk-"
              + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())
              + ".dclx");
-    Package original(contents);
+    DoclangXDocument original(contents);
     original.write(path.string());
-    Package restored;
+    DoclangXDocument restored;
     restored.read(path.string());
     CHECK(restored.source_path() == path.string());
     CHECK(restored.at("/doclang[1]/text[1]") == "Body");

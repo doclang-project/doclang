@@ -122,8 +122,8 @@ namespace
     return nb::make_tuple(*item->xpath, row, item->page, item->bbox);
   }
 
-  nb::list nodes(const Document& doc, std::optional<std::string_view> xpath, std::size_t limit,
-                 std::size_t max_text_chars)
+  nb::list nodes(const DoclangDocument& doc, std::optional<std::string_view> xpath,
+                 std::size_t limit, std::size_t max_text_chars)
   {
     return rows(doc.iter_nodes(xpath, limit, max_text_chars), [](const NodeRecord& v) {
       nb::dict row;
@@ -319,7 +319,7 @@ namespace
         .def(nb::self <= nb::self)
         .def(nb::self > nb::self)
         .def(nb::self >= nb::self);
-    m.def("_hash", &Package::hash);
+    m.def("_hash", &DoclangXDocument::hash);
     bind_enum<PyElementTag>(m, "ElementTag", ElementTag_values, "element_tag_from_string",
                             &element_tag_from_string);
     bind_enum<PyAttributeName>(m, "AttributeName", AttributeName_values,
@@ -329,7 +329,7 @@ namespace
     register_enum<PyRole>(m, "DocLangXDocumentRole", Role_values);
   }
 
-  ValidationReport validate(const Document& doc, bool allow_empty_namespace, bool xsd_only,
+  ValidationReport validate(const DoclangDocument& doc, bool allow_empty_namespace, bool xsd_only,
                             bool schematron_only)
   {
     if(xsd_only && schematron_only)
@@ -363,54 +363,56 @@ namespace
             "__iter__", [](Cursor& c) -> Cursor& { return c; }, nb::rv_policy::reference)
         .def("__next__", &next_item);
 
-    nb::class_<Document>(m, "DoclangDocument")
+    nb::class_<DoclangDocument>(m, "DoclangDocument")
         .def(nb::init<>())
         .def(
             "__init__",
-            [](Document* self, std::string_view xml) {
-              Document doc;
+            [](DoclangDocument* self, std::string_view xml) {
+              DoclangDocument doc;
               succeeded([&] { doc.read_xml(xml); });
-              new(self) Document(std::move(doc));
+              new(self) DoclangDocument(std::move(doc));
             },
             "dclg"_a)
-        .def_static("empty", &Document::empty)
+        .def_static("empty", &DoclangDocument::empty)
         .def(
             "read_xml",
-            [](Document& doc, std::string_view xml) {
+            [](DoclangDocument& doc, std::string_view xml) {
               return succeeded([&] { doc.read_xml(xml); });
             },
             "dclg"_a)
-        .def("append_child", &Document::append_child, "parent_xpath"_a, "node"_a)
-        .def("prepend_child", &Document::prepend_child, "parent_xpath"_a, "node"_a)
-        .def("insert_before", &Document::insert_before, "sibling_xpath"_a, "node"_a)
-        .def("insert_after", &Document::insert_after, "sibling_xpath"_a, "node"_a)
-        .def("delete", &Document::erase, "xpath"_a)
+        .def("append_child", &DoclangDocument::append_child, "parent_xpath"_a, "node"_a)
+        .def("prepend_child", &DoclangDocument::prepend_child, "parent_xpath"_a, "node"_a)
+        .def("insert_before", &DoclangDocument::insert_before, "sibling_xpath"_a, "node"_a)
+        .def("insert_after", &DoclangDocument::insert_after, "sibling_xpath"_a, "node"_a)
+        .def("delete", &DoclangDocument::erase, "xpath"_a)
         .def("validate", &validate, "allow_empty_namespace"_a = false, "xsd_only"_a = false,
              "schematron_only"_a = false)
         .def(
             "is_valid",
-            [](const Document& doc, bool ns, bool xsd, bool sch) {
+            [](const DoclangDocument& doc, bool ns, bool xsd, bool sch) {
               return validate(doc, ns, xsd, sch).is_valid();
             },
             "allow_empty_namespace"_a = false, "xsd_only"_a = false, "schematron_only"_a = false)
-        .def("valid", &Document::valid)
-        .def("version", &Document::version)
-        .def("xml", &Document::xml)
-        .def("last_error", &Document::last_error)
-        .def("at", &Document::at, nb::kw_only(), "xpath"_a, "mode"_a = "auto")
+        .def("valid", &DoclangDocument::valid)
+        .def("version", &DoclangDocument::version)
+        .def("xml", &DoclangDocument::xml)
+        .def("last_error", &DoclangDocument::last_error)
+        .def("at", &DoclangDocument::at, nb::kw_only(), "xpath"_a, "mode"_a = "auto")
         .def(
             "bounding_box",
-            [](const Document& doc, std::string_view path) { return box(doc.bounding_box(path)); },
+            [](const DoclangDocument& doc, std::string_view path) {
+              return box(doc.bounding_box(path));
+            },
             "xpath"_a)
-        .def("page_number", &Document::page_number, "xpath"_a)
-        .def("iterate_items", &Document::iterate_items, "xpath"_a = nb::none())
-        .def("iterate_items_on_page", &Document::iterate_items_on_page, "page_no"_a)
+        .def("page_number", &DoclangDocument::page_number, "xpath"_a)
+        .def("iterate_items", &DoclangDocument::iterate_items, "xpath"_a = nb::none())
+        .def("iterate_items_on_page", &DoclangDocument::iterate_items_on_page, "page_no"_a)
         .def("iter_nodes", &nodes, "xpath"_a = nb::none(), "limit"_a = 1000,
              "max_text_chars"_a = 65536)
-        .def("__iter__", &Document::children)
+        .def("__iter__", &DoclangDocument::children)
         .def(
             "schematron_errors",
-            [](const Document& doc, bool ns) {
+            [](const DoclangDocument& doc, bool ns) {
               if(!doc.valid())
                 {
                   throw nb::value_error("cannot validate an invalid DocLang document");
@@ -576,29 +578,29 @@ namespace
     return rows(records, [](const auto& value) { return record(value); });
   }
 
-  void bind_queries(nb::class_<Package, Document>& cls)
+  void bind_queries(nb::class_<DoclangXDocument, DoclangDocument>& cls)
   {
-    cls.def("properties", [](const Package& p) { return properties(p.properties()); })
+    cls.def("properties", [](const DoclangXDocument& p) { return properties(p.properties()); })
         .def(
             "query_properties",
-            [](const Package& p, std::string type, std::string label, std::string xpath,
+            [](const DoclangXDocument& p, std::string type, std::string label, std::string xpath,
                float min_conf) {
               return properties(p.query_properties({ type, label, xpath, min_conf }));
             },
             "type"_a = "", "label"_a = "", "xpath"_a = "", "min_conf"_a = 0.0f);
-    cls.def("entities", [](const Package& p) { return entities(p.entities()); })
+    cls.def("entities", [](const DoclangXDocument& p) { return entities(p.entities()); })
         .def(
             "query_entities",
-            [](const Package& p, std::string type, std::string subtype, std::string name,
+            [](const DoclangXDocument& p, std::string type, std::string subtype, std::string name,
                std::string name_contains, std::size_t min_count) {
               return entities(p.query_entities({ type, subtype, name, name_contains, min_count }));
             },
             "type"_a = "", "subtype"_a = "", "name"_a = "", "name_contains"_a = "",
             "min_count"_a = 0);
-    cls.def("instances", [](const Package& p) { return instances(p.instances()); })
+    cls.def("instances", [](const DoclangXDocument& p) { return instances(p.instances()); })
         .def(
             "query_instances",
-            [](const Package& p, std::string type, std::string subtype, std::string name,
+            [](const DoclangXDocument& p, std::string type, std::string subtype, std::string name,
                std::string name_contains, std::string xpath, float min_conf,
                std::uint64_t entity_hash) {
               return instances(p.query_instances(
@@ -606,11 +608,11 @@ namespace
             },
             "type"_a = "", "subtype"_a = "", "name"_a = "", "name_contains"_a = "", "xpath"_a = "",
             "min_conf"_a = 0.0f, "entity_hash"_a = 0);
-    cls.def("relations", [](const Package& p) { return relations(p.relations()); })
+    cls.def("relations", [](const DoclangXDocument& p) { return relations(p.relations()); })
         .def(
             "query_relations",
-            [](const Package& p, std::string name, std::string name_contains, float min_conf,
-               std::uint64_t hash_i, std::uint64_t hash_j) {
+            [](const DoclangXDocument& p, std::string name, std::string name_contains,
+               float min_conf, std::uint64_t hash_i, std::uint64_t hash_j) {
               return relations(
                   p.query_relations({ name, name_contains, min_conf, hash_i, hash_j }));
             },
@@ -620,13 +622,14 @@ namespace
 
   using Source = std::optional<nb::bytes>;
   using Mime = std::optional<std::string>;
-  Package make_package(std::optional<std::string_view> xml, Source source, const Mime& mime)
+  DoclangXDocument make_package(std::optional<std::string_view> xml, Source source,
+                                const Mime& mime)
   {
     if(source.has_value() != mime.has_value())
       {
         throw nb::value_error("source and source_mimetype must be supplied together");
       }
-    Package pkg;
+    DoclangXDocument pkg;
     if(source)
       {
         pkg.set_source(bytes(*source), *mime);
@@ -647,28 +650,29 @@ namespace
         .def_rw("max_entry_bytes", &ArchiveLimits::max_entry_bytes)
         .def_rw("max_total_bytes", &ArchiveLimits::max_total_bytes)
         .def_rw("max_compression_ratio", &ArchiveLimits::max_compression_ratio);
-    nb::class_<Package, Document> cls(m, "DocLangXDocument");
+    nb::class_<DoclangXDocument, DoclangDocument> cls(m, "DocLangXDocument");
     cls.def(
            "__init__",
-           [](Package* self, Source source, const Mime& mime) {
-             new(self) Package(make_package(std::nullopt, source, mime));
+           [](DoclangXDocument* self, Source source, const Mime& mime) {
+             new(self) DoclangXDocument(make_package(std::nullopt, source, mime));
            },
            nb::kw_only(), "source"_a = nb::none(), "source_mimetype"_a = nb::none())
         .def(
             "__init__",
-            [](Package* self, std::string_view xml, Source source, const Mime& mime) {
-              new(self) Package(make_package(xml, source, mime));
+            [](DoclangXDocument* self, std::string_view xml, Source source, const Mime& mime) {
+              new(self) DoclangXDocument(make_package(xml, source, mime));
             },
             "xml"_a, nb::kw_only(), "source"_a = nb::none(), "source_mimetype"_a = nb::none())
         .def(
             "__init__",
-            [](Package* self, const Document& doc, Source source, const Mime& mime) {
-              new(self) Package(make_package(doc.xml(), source, mime));
+            [](DoclangXDocument* self, const DoclangDocument& doc, Source source,
+               const Mime& mime) {
+              new(self) DoclangXDocument(make_package(doc.xml(), source, mime));
             },
             "dclg"_a, nb::kw_only(), "source"_a = nb::none(), "source_mimetype"_a = nb::none())
-        .def("has_source", &Package::has_source)
+        .def("has_source", &DoclangXDocument::has_source)
         .def("get_source",
-             [](const Package& p) -> nb::object {
+             [](const DoclangXDocument& p) -> nb::object {
                auto source = p.get_source();
                if(!source)
                  {
@@ -678,49 +682,51 @@ namespace
              })
         .def(
             "set_source",
-            [](Package& p, nb::bytes data, std::string_view mime) {
+            [](DoclangXDocument& p, nb::bytes data, std::string_view mime) {
               p.set_source(bytes(data), mime);
             },
             "data"_a, "mimetype"_a)
-        .def("clear_source", &Package::clear_source)
-        .def_static("hash", &Package::hash, "text"_a)
+        .def("clear_source", &DoclangXDocument::clear_source)
+        .def_static("hash", &DoclangXDocument::hash, "text"_a)
         .def(
             "read",
-            [](Package& p, std::string_view path, const ArchiveLimits& limits) {
+            [](DoclangXDocument& p, std::string_view path, const ArchiveLimits& limits) {
               return succeeded([&] { p.read(path, limits); });
             },
             "path"_a, "limits"_a = ArchiveLimits{})
         .def(
             "read_bytes",
-            [](Package& p, nb::bytes data, const ArchiveLimits& limits) {
+            [](DoclangXDocument& p, nb::bytes data, const ArchiveLimits& limits) {
               return succeeded([&] { p.read_bytes(bytes(data), limits); });
             },
             "data"_a, "limits"_a = ArchiveLimits{})
         .def(
             "read_xml",
-            [](Package& p, std::string_view xml) { return succeeded([&] { p.read_xml(xml); }); },
+            [](DoclangXDocument& p, std::string_view xml) {
+              return succeeded([&] { p.read_xml(xml); });
+            },
             "xml"_a)
         .def(
             "write",
-            [](Package& p, std::string_view path, bool annotations, bool sidecars) {
+            [](DoclangXDocument& p, std::string_view path, bool annotations, bool sidecars) {
               return succeeded([&] { p.write(path, { annotations, sidecars }); });
             },
             "path"_a, "allow_stale_annotations"_a = false, "allow_stale_sidecars"_a = false)
         .def(
             "write_bytes",
-            [](Package& p, bool annotations, bool sidecars) {
+            [](DoclangXDocument& p, bool annotations, bool sidecars) {
               return binary(p.write_bytes({ annotations, sidecars }));
             },
             "allow_stale_annotations"_a = false, "allow_stale_sidecars"_a = false)
-        .def("annotations_stale", &Package::annotations_stale)
-        .def("sidecars_stale", &Package::sidecars_stale)
-        .def("has_archive", &Package::has_archive)
-        .def("has_annotations", &Package::has_annotations)
-        .def("source_path", &Package::source_path)
-        .def("archive_paths", &Package::archive_paths)
+        .def("annotations_stale", &DoclangXDocument::annotations_stale)
+        .def("sidecars_stale", &DoclangXDocument::sidecars_stale)
+        .def("has_archive", &DoclangXDocument::has_archive)
+        .def("has_annotations", &DoclangXDocument::has_annotations)
+        .def("source_path", &DoclangXDocument::source_path)
+        .def("archive_paths", &DoclangXDocument::archive_paths)
         .def(
             "get_part_bytes",
-            [](const Package& p, std::string_view path) -> nb::object {
+            [](const DoclangXDocument& p, std::string_view path) -> nb::object {
               const auto part = p.get_part_bytes(path);
               if(!part)
                 {
@@ -731,7 +737,7 @@ namespace
             "path"_a)
         .def(
             "get_part_text",
-            [](const Package& p, std::string_view path) -> nb::object {
+            [](const DoclangXDocument& p, std::string_view path) -> nb::object {
               auto data = p.get_part_bytes(path);
               if(!data)
                 {
@@ -742,14 +748,15 @@ namespace
             "path"_a)
         .def(
             "set_part_bytes",
-            [](Package& p, std::string_view path, nb::bytes data, std::string_view type) {
+            [](DoclangXDocument& p, std::string_view path, nb::bytes data, std::string_view type) {
               p.set_part_bytes(path, bytes(data), type);
             },
             "path"_a, "data"_a, "content_type"_a)
-        .def("set_part_text", &Package::set_part_text, "path"_a, "data"_a, "content_type"_a)
-        .def("remove_part", &Package::remove_part, "path"_a)
+        .def("set_part_text", &DoclangXDocument::set_part_text, "path"_a, "data"_a,
+             "content_type"_a)
+        .def("remove_part", &DoclangXDocument::remove_part, "path"_a)
         .def("validate_package",
-             [](const Package& p) {
+             [](const DoclangXDocument& p) {
                const auto report = p.validate_package();
                auto errors = rows(report.errors, [](const PackageIssue& e) {
                  nb::dict row;
@@ -763,19 +770,21 @@ namespace
                row["errors"] = errors;
                return row;
              })
-        .def("annotation_paths", [](const Package&) { return Package::annotation_paths(); })
+        .def("annotation_paths",
+             [](const DoclangXDocument&) { return DoclangXDocument::annotation_paths(); })
         .def(
             "set",
-            [](Package& p, PyRole role, const Document& value) {
+            [](DoclangXDocument& p, PyRole role, const DoclangDocument& value) {
               return succeeded([&] { p.set(to_sdk(role), value); });
             },
             "role"_a, "document"_a)
         .def(
-            "get", [](const Package& p, PyRole role) { return p.get(to_sdk(role)); }, "role"_a)
+            "get", [](const DoclangXDocument& p, PyRole role) { return p.get(to_sdk(role)); },
+            "role"_a)
         .def(
-            "clear", [](Package& p, PyRole role) { p.clear(to_sdk(role)); }, "role"_a)
+            "clear", [](DoclangXDocument& p, PyRole role) { p.clear(to_sdk(role)); }, "role"_a)
         .def("overview",
-             [](const Package& p) {
+             [](const DoclangXDocument& p) {
                const auto v = p.overview();
                nb::dict row;
                row["valid"] = v.valid;
@@ -792,7 +801,7 @@ namespace
                row["has_concepts"] = v.has_concepts;
                return row;
              })
-        .def("table_coordinates", &Package::table_coordinates, "xpath"_a);
+        .def("table_coordinates", &DoclangXDocument::table_coordinates, "xpath"_a);
     bind_queries(cls);
   }
 }

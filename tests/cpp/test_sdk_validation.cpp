@@ -28,8 +28,8 @@ namespace
   }
   void document()
   {
-    auto d
-        = Document(xml("<heading level='0'>Bad</heading><text><xref thread_id='1'/>Body</text>"));
+    auto d = DoclangDocument(
+        xml("<heading level='0'>Bad</heading><text><xref thread_id='1'/>Body</text>"));
     auto report = d.validate();
     CHECK(!report.ok() and report.scope == "document");
     CHECK(!report.xsd_errors.empty() and !report.schematron_errors.empty());
@@ -50,7 +50,7 @@ namespace
   }
   void detached()
   {
-    auto doc = Document::empty();
+    auto doc = DoclangDocument::empty();
     const auto before = doc.xml();
     FieldItem item;
     CHECK(item.validate_local().scope == "local");
@@ -94,7 +94,7 @@ namespace
                 CHECK(!raw.ok() and !raw.xsd_errors.empty() and raw.xsd_errors.front().line == 4);
                 invalid_checked = true;
               }
-            Document parsed;
+            DoclangDocument parsed;
             try
               {
                 parsed.read_xml(data);

@@ -26,7 +26,7 @@ namespace
   }
   void paths()
   {
-    auto d = Document::empty();
+    auto d = DoclangDocument::empty();
     auto parent = "/doclang[1]";
     Text node("A");
     auto a = d.append_child(parent, node);

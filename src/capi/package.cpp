@@ -14,14 +14,14 @@ struct dclg_strings
   std::vector<std::string> names;
 };
 
-struct dclg_package_report
+struct dclx_document_report
 {
   native::package_report result;
 };
 
 namespace doclang::capi
 {
-  native::package_document& package_of(const dclg_package* handle)
+  native::package_document& package_of(const dclx_document* handle)
   {
     auto& ptr = required(handle).package;
     if(!ptr)
@@ -116,7 +116,7 @@ namespace
       }
     return DCLG_OK;
   }
-  dclg_status get_part(const dclg_package* pkg, dclg_span path, dclg_buffer** out, bool utf8)
+  dclg_status get_part(const dclx_document* pkg, dclg_span path, dclg_buffer** out, bool utf8)
   {
     return result(out, [&]() -> dclg_buffer* {
       auto part = package_of(pkg).get_part_bytes(std::string(text(path)));
@@ -151,7 +151,8 @@ namespace
 
 extern "C"
 {
-  dclg_status dclg_package_create(uint32_t abi, uint32_t major, uint32_t minor, dclg_package** out)
+  dclg_status dclx_document_create(uint32_t abi, uint32_t major, uint32_t minor,
+                                   dclx_document** out)
   {
     return guarded([&]() -> dclg_status {
       auto& slot = output(out);
@@ -177,8 +178,8 @@ extern "C"
                         defaults.max_total_bytes,    defaults.max_compression_ratio };
     });
   }
-  dclg_status dclg_package_read(dclg_package* pkg, dclg_span path,
-                                const dclg_archive_limits* bounds)
+  dclg_status dclx_document_read(dclx_document* pkg, dclg_span path,
+                                 const dclg_archive_limits* bounds)
   {
     return guarded([&]() -> dclg_status {
       auto& doc = package_of(pkg);
@@ -189,8 +190,8 @@ extern "C"
       return DCLG_OK;
     });
   }
-  dclg_status dclg_package_read_bytes(dclg_package* pkg, dclg_span archive,
-                                      const dclg_archive_limits* bounds)
+  dclg_status dclx_document_read_bytes(dclx_document* pkg, dclg_span archive,
+                                       const dclg_archive_limits* bounds)
   {
     return guarded([&]() -> dclg_status {
       auto& doc = package_of(pkg);
@@ -201,7 +202,7 @@ extern "C"
       return DCLG_OK;
     });
   }
-  dclg_status dclg_package_write(dclg_package* pkg, dclg_span path, uint32_t flags)
+  dclg_status dclx_document_write(dclx_document* pkg, dclg_span path, uint32_t flags)
   {
     return guarded([&]() -> dclg_status {
       auto& doc = package_of(pkg);
@@ -218,7 +219,7 @@ extern "C"
       return DCLG_OK;
     });
   }
-  dclg_status dclg_package_write_bytes(dclg_package* pkg, uint32_t flags, dclg_buffer** out)
+  dclg_status dclx_document_write_bytes(dclx_document* pkg, uint32_t flags, dclg_buffer** out)
   {
     return guarded([&]() -> dclg_status {
       auto& slot = output(out);
@@ -236,29 +237,29 @@ extern "C"
       return DCLG_OK;
     });
   }
-  dclg_status dclg_package_stale(const dclg_package* pkg, uint32_t* out)
+  dclg_status dclx_document_stale(const dclx_document* pkg, uint32_t* out)
   {
     return result(out, [&] { return stale(package_of(pkg)); });
   }
-  dclg_status dclg_package_source_path(const dclg_package* pkg, dclg_buffer** out)
+  dclg_status dclx_document_source_path(const dclx_document* pkg, dclg_buffer** out)
   {
     return buffer_result(out, [&] { return native::package_source_path(package_of(pkg)); });
   }
-  dclg_status dclg_package_has_archive(const dclg_package* pkg, uint8_t* out)
+  dclg_status dclx_document_has_archive(const dclx_document* pkg, uint8_t* out)
   {
     return result(out, [&] { return package_of(pkg).has_archive(); });
   }
-  dclg_status dclg_package_has_annotations(const dclg_package* pkg, uint8_t* out)
+  dclg_status dclx_document_has_annotations(const dclx_document* pkg, uint8_t* out)
   {
     return result(out, [&] { return package_of(pkg).has_annotations(); });
   }
-  dclg_status dclg_package_has_source(const dclg_package* pkg, uint8_t* out)
+  dclg_status dclx_document_has_source(const dclx_document* pkg, uint8_t* out)
   {
     return result(out, [&] { return package_of(pkg).has_source(); });
   }
 
-  dclg_status dclg_package_get_source(const dclg_package* pkg, dclg_buffer** data,
-                                      dclg_buffer** mimetype)
+  dclg_status dclx_document_get_source(const dclx_document* pkg, dclg_buffer** data,
+                                       dclg_buffer** mimetype)
   {
     return call([&] {
       if(data)
@@ -281,7 +282,7 @@ extern "C"
         }
     });
   }
-  dclg_status dclg_package_set_source(dclg_package* pkg, dclg_span data, dclg_span mimetype)
+  dclg_status dclx_document_set_source(dclx_document* pkg, dclg_span data, dclg_span mimetype)
   {
     return guarded([&]() -> dclg_status {
       auto& doc = package_of(pkg);
@@ -292,31 +293,31 @@ extern "C"
       return DCLG_OK;
     });
   }
-  dclg_status dclg_package_clear_source(dclg_package* pkg)
+  dclg_status dclx_document_clear_source(dclx_document* pkg)
   {
     return call([&] { package_of(pkg).clear_source(); });
   }
-  dclg_status dclg_package_part(const dclg_package* pkg, dclg_span path, dclg_buffer** out)
+  dclg_status dclx_document_part(const dclx_document* pkg, dclg_span path, dclg_buffer** out)
   {
     return get_part(pkg, path, out, false);
   }
-  dclg_status dclg_package_part_text(const dclg_package* pkg, dclg_span path, dclg_buffer** out)
+  dclg_status dclx_document_part_text(const dclx_document* pkg, dclg_span path, dclg_buffer** out)
   {
     return get_part(pkg, path, out, true);
   }
-  dclg_status dclg_package_set_part(dclg_package* pkg, dclg_span path, dclg_span data,
-                                    dclg_span content_type)
+  dclg_status dclx_document_set_part(dclx_document* pkg, dclg_span path, dclg_span data,
+                                     dclg_span content_type)
   {
     return call([&] {
       package_of(pkg).set_part_bytes(std::string(text(path)), binary(data),
                                      std::string(text(content_type)));
     });
   }
-  dclg_status dclg_package_remove_part(dclg_package* pkg, dclg_span path)
+  dclg_status dclx_document_remove_part(dclx_document* pkg, dclg_span path)
   {
     return call([&] { package_of(pkg).remove_part(std::string(text(path))); });
   }
-  dclg_status dclg_package_set_role(dclg_package* pkg, uint32_t role, const dclg_document* value)
+  dclg_status dclx_document_set_role(dclx_document* pkg, uint32_t role, const dclg_document* value)
   {
     return guarded([&]() -> dclg_status {
       auto& doc = package_of(pkg);
@@ -327,7 +328,7 @@ extern "C"
       return DCLG_OK;
     });
   }
-  dclg_status dclg_package_get_role(const dclg_package* pkg, uint32_t role, dclg_document** out)
+  dclg_status dclx_document_get_role(const dclx_document* pkg, uint32_t role, dclg_document** out)
   {
     return result(out, [&]() -> dclg_document* {
       auto copy = package_of(pkg).snapshot(role_of(role));
@@ -338,16 +339,16 @@ extern "C"
       return new dclg_document{ std::move(copy) };
     });
   }
-  dclg_status dclg_package_clear_role(dclg_package* pkg, uint32_t role)
+  dclg_status dclx_document_clear_role(dclx_document* pkg, uint32_t role)
   {
     return call([&] { package_of(pkg).clear_role(role_of(role)); });
   }
 
-  dclg_status dclg_package_archive_paths(const dclg_package* pkg, dclg_strings** out)
+  dclg_status dclx_document_archive_paths(const dclx_document* pkg, dclg_strings** out)
   {
     return result(out, [&] { return new dclg_strings{ package_of(pkg).archive_paths() }; });
   }
-  dclg_status dclg_package_annotation_paths(dclg_strings** out)
+  dclg_status dclx_document_annotation_paths(dclg_strings** out)
   {
     return result(out,
                   [] { return new dclg_strings{ native::package_document::annotation_paths() }; });
@@ -365,20 +366,20 @@ extern "C"
     delete strings;
   }
 
-  dclg_status dclg_package_validate(const dclg_package* pkg, dclg_package_report** out)
+  dclg_status dclx_document_validate(const dclx_document* pkg, dclx_document_report** out)
   {
     return result(out, [&] {
       const auto& doc = package_of(pkg);
-      return new dclg_package_report{ native::validate_package(doc, doc.annotations_stale(),
-                                                               doc.sidecars_stale()) };
+      return new dclx_document_report{ native::validate_package(doc, doc.annotations_stale(),
+                                                                doc.sidecars_stale()) };
     });
   }
-  size_t dclg_package_report_size(const dclg_package_report* report)
+  size_t dclx_document_report_size(const dclx_document_report* report)
   {
     return report ? report->result.errors.size() : 0;
   }
-  dclg_status dclg_package_report_get(const dclg_package_report* report, size_t index,
-                                      dclg_package_issue* out)
+  dclg_status dclx_document_report_get(const dclx_document_report* report, size_t index,
+                                       dclx_document_issue* out)
   {
     return call([&] {
       auto& issue = output(out);
@@ -386,7 +387,7 @@ extern "C"
       issue = { view(error.code), view(error.path), view(error.message) };
     });
   }
-  void dclg_package_report_release(dclg_package_report* report)
+  void dclx_document_report_release(dclx_document_report* report)
   {
     delete report;
   }

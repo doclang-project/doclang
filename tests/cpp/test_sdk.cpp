@@ -6,11 +6,11 @@
 #include <type_traits>
 #include <utility>
 
-using doclang::Document;
+using doclang::DoclangDocument;
 
-static_assert(std::is_nothrow_move_constructible_v<Document>);
-static_assert(std::is_nothrow_move_assignable_v<Document>);
-static_assert(std::is_nothrow_destructible_v<Document>);
+static_assert(std::is_nothrow_move_constructible_v<DoclangDocument>);
+static_assert(std::is_nothrow_move_assignable_v<DoclangDocument>);
+static_assert(std::is_nothrow_destructible_v<DoclangDocument>);
 
 namespace
 {
@@ -18,11 +18,11 @@ namespace
   {
     std::string before;
     {
-      Document survivor;
+      DoclangDocument survivor;
       {
-        Document original("<doclang><text>First</text></doclang>");
+        DoclangDocument original("<doclang><text>First</text></doclang>");
         before = original.xml();
-        Document alias(original);
+        DoclangDocument alias(original);
         survivor = alias;
         alias.read_xml("<doclang><text>Second</text></doclang>");
         CHECK(original.xml() == alias.xml());
@@ -35,17 +35,17 @@ namespace
 
   void assignment_and_move()
   {
-    Document first("<doclang/>");
+    DoclangDocument first("<doclang/>");
     auto* handle = first.get();
     auto& self = first;
     first = self;
     CHECK(first.get() == handle);
     first = std::move(self);
     CHECK(first.get() == handle);
-    Document moved(std::move(first));
+    DoclangDocument moved(std::move(first));
     CHECK(first.get() == nullptr);
     CHECK_THROWS_AS(first.xml(), doclang::InvalidArgument);
-    Document last;
+    DoclangDocument last;
     last = std::move(moved);
     CHECK(moved.get() == nullptr);
     CHECK(last.get() == handle);
@@ -55,16 +55,16 @@ namespace
 
   void adopt_and_release()
   {
-    CHECK_THROWS_AS(Document::adopt(nullptr), doclang::InvalidArgument);
-    CHECK(not Document::adopt_optional(nullptr).has_value());
+    CHECK_THROWS_AS(DoclangDocument::adopt(nullptr), doclang::InvalidArgument);
+    CHECK(not DoclangDocument::adopt_optional(nullptr).has_value());
     dclg_document* owned = nullptr;
     CHECK(dclg_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &owned)
           == DCLG_OK);
-    auto value = Document::adopt_optional(owned);
+    auto value = DoclangDocument::adopt_optional(owned);
     CHECK(value.has_value());
     CHECK(value->xml().empty());
     CHECK(dclg_document_retain(value->get()) == DCLG_OK);
-    auto alias = Document::adopt(value->get());
+    auto alias = DoclangDocument::adopt(value->get());
     value.reset();
     alias.read_xml("<doclang/>");
     CHECK(alias.xml() == "<doclang/>");
@@ -72,8 +72,8 @@ namespace
 
   void diagnostics_and_recovery()
   {
-    CHECK_THROWS_AS(Document("<doclang>"), doclang::InvalidXml);
-    Document doc("<doclang/>");
+    CHECK_THROWS_AS(DoclangDocument("<doclang>"), doclang::InvalidXml);
+    DoclangDocument doc("<doclang/>");
     try
       {
         doc.read_xml("<doclang><text>");

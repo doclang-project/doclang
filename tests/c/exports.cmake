@@ -1,7 +1,7 @@
 # Compare the linked library to the public declarations, independently of linker lists.
 file(STRINGS "${HEADER}" declarations REGEX "^[ \t]*DCLG_API ")
 foreach(declaration IN LISTS declarations)
-  if(NOT declaration MATCHES "(dclg_[a-z0-9_]+)\\(")
+  if(NOT declaration MATCHES "(dcl[gx]_[a-z0-9_]+)\\(")
     message(FATAL_ERROR "Unrecognized export declaration: ${declaration}")
   endif()
   list(APPEND expected "${CMAKE_MATCH_1}")

@@ -27,12 +27,12 @@ def probes() -> tuple[str, str]:
 
     for name in re.findall(r"pub const (DCLG_\w+):", declarations):
         emit(name, name, name)
-    for name, target in re.findall(r"pub type (dclg_\w+) = (\w+);", declarations):
-        if target.startswith("dclg_"):
+    for name, target in re.findall(r"pub type (dcl[gx]_\w+) = (\w+);", declarations):
+        if target.startswith(("dclg_", "dclx_")):
             continue  # aliases to opaque handles have no size
         emit(name, f"sizeof({name})", f"size_of::<{name}>()")
         emit(name + ".align", f"_Alignof({name})", f"align_of::<{name}>()")
-    for name, fields in re.findall(r"pub struct (dclg_\w+) \{([^}]+)\}", declarations):
+    for name, fields in re.findall(r"pub struct (dcl[gx]_\w+) \{([^}]+)\}", declarations):
         if "_unused" in fields:
             continue  # opaque types have no public C layout
         emit(name, f"sizeof({name})", f"size_of::<{name}>()")

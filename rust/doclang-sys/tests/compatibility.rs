@@ -14,8 +14,8 @@ fn refuses_incompatible_consumers() {
             let status = dclg_document_create(abi, major, minor, &mut doc);
             assert_eq!(status, DCLG_VERSION_MISMATCH as i32);
             assert!(doc.is_null());
-            let mut package = ptr::NonNull::<dclg_package>::dangling().as_ptr();
-            let status = dclg_package_create(abi, major, minor, &mut package);
+            let mut package = ptr::NonNull::<dclx_document>::dangling().as_ptr();
+            let status = dclx_document_create(abi, major, minor, &mut package);
             assert_eq!(status, DCLG_VERSION_MISMATCH as i32);
             assert!(package.is_null());
         }

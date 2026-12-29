@@ -27,8 +27,8 @@ extern "C"
   {
     return result(out, [&] { return native::dclg_document::hash(bytes(input)); });
   }
-  dclg_status dclg_package_table_coordinates(dclg_package* doc, dclg_span xpath,
-                                             dclg_table_position* out)
+  dclg_status dclx_document_table_coordinates(dclx_document* doc, dclg_span xpath,
+                                              dclg_table_position* out)
   {
     return call([&] {
       auto& row = output(out);
@@ -38,7 +38,7 @@ extern "C"
         }
     });
   }
-  dclg_status dclg_package_overview(const dclg_package* doc, dclg_overview* out)
+  dclg_status dclx_document_overview(const dclx_document* doc, dclg_overview* out)
   {
     return call([&] {
       auto& slot = output(out);
@@ -78,9 +78,9 @@ extern "C"
     std::vector<native::base_property> rows;
   };
 
-  dclg_status dclg_package_query_properties(const dclg_package* handle,
-                                            const dclg_property_filter* filter,
-                                            dclg_properties** out)
+  dclg_status dclx_document_query_properties(const dclx_document* handle,
+                                             const dclg_property_filter* filter,
+                                             dclg_properties** out)
   {
     return result(out, [&] {
       auto& doc = package_of(handle);
@@ -120,8 +120,9 @@ extern "C"
     std::vector<native::base_instance> rows;
   };
 
-  dclg_status dclg_package_query_instances(const dclg_package* handle,
-                                           const dclg_instance_filter* filter, dclg_instances** out)
+  dclg_status dclx_document_query_instances(const dclx_document* handle,
+                                            const dclg_instance_filter* filter,
+                                            dclg_instances** out)
   {
     return result(out, [&] {
       auto& doc = package_of(handle);
@@ -164,8 +165,8 @@ extern "C"
     std::vector<native::base_entity> rows;
   };
 
-  dclg_status dclg_package_query_entities(const dclg_package* handle,
-                                          const dclg_entity_filter* filter, dclg_entities** out)
+  dclg_status dclx_document_query_entities(const dclx_document* handle,
+                                           const dclg_entity_filter* filter, dclg_entities** out)
   {
     return result(out, [&] {
       auto& doc = package_of(handle);
@@ -205,8 +206,9 @@ extern "C"
     std::vector<native::base_relation> rows;
   };
 
-  dclg_status dclg_package_query_relations(const dclg_package* handle,
-                                           const dclg_relation_filter* filter, dclg_relations** out)
+  dclg_status dclx_document_query_relations(const dclx_document* handle,
+                                            const dclg_relation_filter* filter,
+                                            dclg_relations** out)
   {
     return result(out, [&] {
       auto& doc = package_of(handle);

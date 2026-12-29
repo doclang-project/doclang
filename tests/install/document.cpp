@@ -17,6 +17,6 @@ int main(int argc, char** argv)
       return EXIT_FAILURE;
     }
   const std::string xml(std::istreambuf_iterator<char>{ input }, std::istreambuf_iterator<char>{});
-  const doclang::Document document(xml);
+  const doclang::DoclangDocument document(xml);
   return document.xml() == xml ? EXIT_SUCCESS : EXIT_FAILURE;
 }

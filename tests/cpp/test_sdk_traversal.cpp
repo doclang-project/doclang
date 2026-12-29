@@ -30,10 +30,10 @@ namespace
   }
   void lookup()
   {
-    auto doc = Document::empty();
+    auto doc = DoclangDocument::empty();
     CHECK(doc.valid());
     CHECK(doc.version() == Version::parse("0.7"));
-    CHECK(not Document{}.version());
+    CHECK(not DoclangDocument{}.version());
     doc.read_xml(
         "<doclang><text><location value='1'/><location value='2.5'/><location value='3'/><location "
         "value='4'/>A</text><page_break/><text>β🙂B</text></doclang>");
@@ -56,13 +56,14 @@ namespace
   }
   void lifetime()
   {
-    auto cursor = Document("<doclang><list><ldiv/>One<ldiv/>Two</list></doclang>").iterate_items();
+    auto cursor
+        = DoclangDocument("<doclang><list><ldiv/>One<ldiv/>Two</list></doclang>").iterate_items();
     auto one = cursor.next();
     auto two = cursor.next();
     CHECK(not cursor.next() and not cursor.next());
     CHECK(one and one->text == "One" and one->xpath == "/doclang[1]/list[1]/ldiv[1]");
     CHECK(two and two->text == "Two");
-    Document owner("<doclang><text>A</text></doclang>");
+    DoclangDocument owner("<doclang><text>A</text></doclang>");
     auto stale = owner.children();
     auto record = stale.next();
     owner.read_xml("<doclang/>");

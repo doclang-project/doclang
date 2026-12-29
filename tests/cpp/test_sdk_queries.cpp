@@ -4,9 +4,9 @@
 using namespace doclang;
 namespace
 {
-  Package sample()
+  DoclangXDocument sample()
   {
-    Package package;
+    DoclangXDocument package;
     package.read(test_support::fixture("../conformance/annotations.dclx").string());
     return package;
   }
@@ -17,9 +17,9 @@ namespace
     CHECK(summary.valid && summary.has_archive && summary.has_annotations);
     CHECK(summary.source_path == p.source_path() && !summary.has_summary);
     CHECK(p.properties().size() == 2 && p.entities().size() == 1);
-    const auto hash = Package::hash("FeSe");
+    const auto hash = DoclangXDocument::hash("FeSe");
     CHECK(hash == UINT64_C(389609625538333940));
-    CHECK(Package::hash(std::string_view("A\0B", 3)) != Package::hash("A"));
+    CHECK(DoclangXDocument::hash(std::string_view("A\0B", 3)) != DoclangXDocument::hash("A"));
     CHECK(p.query_properties({ .type = "topic", .label = "材料", .min_conf = 0.6f }).size() == 1);
     CHECK(p.query_properties({ .label = "材料", .min_conf = 0.7f }).empty());
     CHECK(p.query_entities({ .name_contains = "Fe", .min_count = 1 }).at(0).ehash == hash);
@@ -50,12 +50,12 @@ namespace
   void stale()
   {
     auto p = sample();
-    p.set(Role::summary, Document("<doclang><text>Summary</text></doclang>"));
+    p.set(Role::summary, DoclangDocument("<doclang><text>Summary</text></doclang>"));
     p.append_child("/doclang[1]", Text("edit"));
     CHECK(p.annotations_stale() && p.sidecars_stale());
     CHECK_THROWS_AS(p.write_bytes({ .allow_stale_sidecars = true }), StalePackage);
     CHECK_THROWS_AS(p.write_bytes({ .allow_stale_annotations = true }), StalePackage);
-    Package restored;
+    DoclangXDocument restored;
     restored.read_bytes(
         p.write_bytes({ .allow_stale_annotations = true, .allow_stale_sidecars = true }));
     CHECK(restored.overview().has_summary);
