@@ -36,20 +36,20 @@ cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets --locked 
 ## Safe API
 
 ```rust
-use doclang::{Document, Node, Package, Result, WriteOptions};
+use doclang::{DoclangDocument, DoclangXDocument, Node, Result, WriteOptions};
 
 fn main() -> Result<()> {
-    let doc = Document::empty()?;
+    let doc = DoclangDocument::empty()?;
     let path = doc.append_child("/doclang[1]", &Node::text("Hello")?)?;
     assert_eq!(doc.at(&path, "text")?, "Hello");
     for entry in doc.children()? {
         println!("{}", entry?.text);
     }
 
-    let mut package = Package::from_document(&doc)?;
+    let mut package = DoclangXDocument::from_document(&doc)?;
     package.set_source(b"A\0B", "application/pdf")?;
     let archive = package.write_bytes(WriteOptions::default())?;
-    let mut copy = Package::new()?;
+    let mut copy = DoclangXDocument::new()?;
     copy.read_bytes(archive.as_bytes(), None)?;
     assert_eq!(copy.source()?.unwrap().data.as_bytes(), b"A\0B");
     Ok(())
@@ -57,7 +57,7 @@ fn main() -> Result<()> {
 ```
 
 - Clone retains a shared document or node. Edits through any alias invalidate open cursors. Each cursor retains the document, returns owned items and stops after exhaustion or a terminal error. Native handles stay on the creating thread. Owned record strings and diagnostics can outlive their source.
-- `Package::from_document` snapshots XML. `Package::document` borrows the live package document. Role reads produce independent copies. Archive writes reject stale annotations and sidecars until their respective write options permit reuse.
+- `DoclangXDocument::from_document` snapshots XML. `DoclangXDocument::document` borrows the live package document. Role reads produce independent copies. Archive writes reject stale annotations and sidecars until their respective write options permit reuse.
 - `Buffer::as_bytes` borrows the buffer. `Buffer::as_str` checks UTF-8. Source files and parts retain arbitrary bytes. Missing optional values use `None`. A failed operation has an `ErrorKind`, the original numeric status and a copied diagnostic. A negative validation report is a successful call.
 - An unfiltered query returns a vector of typed owned records. Use the corresponding filter with `..Default::default()` for a subset. Hashes and offsets use `u64`.
 

@@ -1,8 +1,8 @@
 use super::*;
 
 #[derive(Debug)]
-pub struct Document(pub(crate) Owned<sys::dclg_document>);
-impl Clone for Document {
+pub struct DoclangDocument(pub(crate) Owned<sys::dclg_document>);
+impl Clone for DoclangDocument {
     fn clone(&self) -> Self {
         // Retain before constructing an alias. Clone cannot return a refcount overflow.
         unsafe {
@@ -81,7 +81,7 @@ impl Iterator for Cursor {
 }
 impl std::iter::FusedIterator for Cursor {}
 
-impl Document {
+impl DoclangDocument {
     pub(crate) fn ptr(&self) -> *mut sys::dclg_document {
         self.0.ptr()
     }

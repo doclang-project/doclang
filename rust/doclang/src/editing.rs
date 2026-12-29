@@ -210,7 +210,7 @@ impl Node {
         }
     }
 }
-impl Document {
+impl DoclangDocument {
     pub fn append_child(&self, xpath: &str, content: &Node) -> Result<String> {
         string!(dclg_document_append_child(
             self.ptr(),

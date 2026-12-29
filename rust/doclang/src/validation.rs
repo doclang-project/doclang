@@ -80,7 +80,7 @@ pub fn validate_xml(xml: &[u8], options: ValidationOptions) -> Result<Validation
         dclg_validate_xml(binary(xml), options.flags())
     ))
 }
-impl Document {
+impl DoclangDocument {
     pub fn validate(&self, options: ValidationOptions) -> Result<ValidationReport> {
         report(owned!(
             dclg_report_release,
@@ -97,7 +97,7 @@ impl Node {
     }
     pub fn validate_in(
         &self,
-        doc: &Document,
+        doc: &DoclangDocument,
         site: Insertion,
         xpath: &str,
     ) -> Result<ValidationReport> {

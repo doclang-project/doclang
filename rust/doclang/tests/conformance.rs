@@ -20,19 +20,19 @@ fn number(v: &Value, key: &str) -> usize {
 fn string<'a>(v: &'a Value, key: &str) -> &'a str {
     v[key].as_str().unwrap()
 }
-fn summary(value: &str) -> Result<Document> {
-    let doc = Document::empty()?;
+fn summary(value: &str) -> Result<DoclangDocument> {
+    let doc = DoclangDocument::empty()?;
     doc.append_child(ROOT, &Node::text(value)?)?;
     Ok(doc)
 }
 
 fn run(fixture_name: &str, op: &str, args: &Value, expected: &Value) -> Result<Value> {
     let mut doc = if fixture_name == "text" {
-        Document::from_xml(BODY)?
+        DoclangDocument::from_xml(BODY)?
     } else {
-        Document::empty()?
+        DoclangDocument::empty()?
     };
-    let mut pkg = Package::new()?;
+    let mut pkg = DoclangXDocument::new()?;
     if fixture_name.ends_with(".dclx") {
         let mut limits = ArchiveLimits::native_defaults()?;
         if args.get("max_compression_ratio").is_some() {
@@ -169,7 +169,7 @@ fn run(fixture_name: &str, op: &str, args: &Value, expected: &Value) -> Result<V
             json!(Vocabulary::Attribute.name(id)?)
         }
         "source_roundtrip" => {
-            let mut package = Package::from_document(&doc)?;
+            let mut package = DoclangXDocument::from_document(&doc)?;
             let data = string(args, "hex")
                 .as_bytes()
                 .chunks_exact(2)
@@ -190,9 +190,9 @@ fn run(fixture_name: &str, op: &str, args: &Value, expected: &Value) -> Result<V
                 .join("");
             json!({"hex":encoded,"mime":source.mimetype})
         }
-        "hash" => json!(Package::hash(string(args, "text"))?),
+        "hash" => json!(DoclangXDocument::hash(string(args, "text"))?),
         "wrap_then_edit_original" => {
-            let copy = Package::from_document(&doc)?;
+            let copy = DoclangXDocument::from_document(&doc)?;
             doc.append_child(ROOT, &Node::text(string(args, "text"))?)?;
             json!(copy.document().children()?.count())
         }
@@ -217,7 +217,7 @@ fn run(fixture_name: &str, op: &str, args: &Value, expected: &Value) -> Result<V
             json!(copy.at("/doclang[1]/text[1]", "text")?)
         }
         "edit_then_write" => {
-            let mut p = Package::from_xml(BODY)?;
+            let mut p = DoclangXDocument::from_xml(BODY)?;
             p.set_role(Role::Summary, &summary("Summary")?)?;
             p.document().append_child(ROOT, &Node::text("edit")?)?;
             p.write_bytes(WriteOptions {

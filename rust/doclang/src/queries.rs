@@ -20,7 +20,7 @@ pub struct PackageIssue {
     pub path: String,
     pub message: String,
 }
-impl Package {
+impl DoclangXDocument {
     pub fn overview(&self) -> Result<Overview> {
         let info = output!(dclx_document_overview(self.ptr()));
         let path = Buffer(unsafe { Owned::adopt(info.source_path, sys::dclg_buffer_release)? });
@@ -83,7 +83,7 @@ pub struct PropertyRecord {
     pub label: String,
     pub confidence: f32,
 }
-impl Package {
+impl DoclangXDocument {
     pub fn properties(&self) -> Result<Vec<PropertyRecord>> {
         self.select_properties(None)
     }
@@ -145,7 +145,7 @@ pub struct InstanceRecord {
     pub name: String,
     pub original: String,
 }
-impl Package {
+impl DoclangXDocument {
     pub fn instances(&self) -> Result<Vec<InstanceRecord>> {
         self.select_instances(None)
     }
@@ -209,7 +209,7 @@ pub struct EntityRecord {
     pub ehash: u64,
     pub count: u32,
 }
-impl Package {
+impl DoclangXDocument {
     pub fn entities(&self) -> Result<Vec<EntityRecord>> {
         self.select_entities(None)
     }
@@ -265,7 +265,7 @@ pub struct RelationRecord {
     pub hash_i: u64,
     pub hash_j: u64,
 }
-impl Package {
+impl DoclangXDocument {
     pub fn relations(&self) -> Result<Vec<RelationRecord>> {
         self.select_relations(None)
     }
@@ -316,7 +316,7 @@ impl PropertyRecord {
     }
 }
 
-impl Package {
+impl DoclangXDocument {
     /// Replace the table with a copy of these rows. An empty slice clears it.
     pub fn set_properties(&mut self, rows: &[PropertyRecord]) -> Result<()> {
         let views: Vec<_> = rows.iter().map(PropertyRecord::view).collect();
@@ -367,7 +367,7 @@ impl InstanceRecord {
     }
 }
 
-impl Package {
+impl DoclangXDocument {
     /// Replace the table with a copy of these rows. An empty slice clears it.
     pub fn set_instances(&mut self, rows: &[InstanceRecord]) -> Result<()> {
         let views: Vec<_> = rows.iter().map(InstanceRecord::view).collect();
@@ -413,7 +413,7 @@ impl EntityRecord {
     }
 }
 
-impl Package {
+impl DoclangXDocument {
     /// Replace the table with a copy of these rows. An empty slice clears it.
     pub fn set_entities(&mut self, rows: &[EntityRecord]) -> Result<()> {
         let views: Vec<_> = rows.iter().map(EntityRecord::view).collect();
@@ -458,7 +458,7 @@ impl RelationRecord {
     }
 }
 
-impl Package {
+impl DoclangXDocument {
     /// Replace the table with a copy of these rows. An empty slice clears it.
     pub fn set_relations(&mut self, rows: &[RelationRecord]) -> Result<()> {
         let views: Vec<_> = rows.iter().map(RelationRecord::view).collect();

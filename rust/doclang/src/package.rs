@@ -66,15 +66,15 @@ pub struct Source {
     pub data: Buffer,
     pub mimetype: String,
 }
-/// Package handles retain the same document on clone. Use a byte round trip for an independent copy.
+/// Cloning a `DoclangXDocument` retains the same document. Use a byte round trip for an independent copy.
 #[derive(Clone, Debug)]
-pub struct Package(Document);
-impl Package {
+pub struct DoclangXDocument(DoclangDocument);
+impl DoclangXDocument {
     pub(crate) fn ptr(&self) -> *mut sys::dclx_document {
         self.0.ptr()
     }
     pub fn new() -> Result<Self> {
-        Ok(Self(Document(owned!(
+        Ok(Self(DoclangDocument(owned!(
             dclg_document_release,
             dclx_document_create(
                 sys::DCLG_ABI_VERSION,
@@ -89,11 +89,11 @@ impl Package {
         Ok(package)
     }
     /// Copies the current XML. The package starts without source, roles or parts.
-    pub fn from_document(doc: &Document) -> Result<Self> {
+    pub fn from_document(doc: &DoclangDocument) -> Result<Self> {
         Self::from_xml(&doc.xml()?)
     }
     /// An alias for traversal, validation and editing. Mutations affect package staleness.
-    pub fn document(&self) -> &Document {
+    pub fn document(&self) -> &DoclangDocument {
         &self.0
     }
     pub fn read_xml(&mut self, xml: &str) -> Result<()> {
@@ -224,7 +224,7 @@ impl Package {
             dclx_document_annotation_paths()
         ))
     }
-    pub fn set_role(&mut self, role: Role, value: &Document) -> Result<()> {
+    pub fn set_role(&mut self, role: Role, value: &DoclangDocument) -> Result<()> {
         unsafe {
             check(sys::dclx_document_set_role(
                 self.ptr(),
@@ -233,12 +233,12 @@ impl Package {
             ))
         }
     }
-    pub fn get_role(&self, role: Role) -> Result<Option<Document>> {
+    pub fn get_role(&self, role: Role) -> Result<Option<DoclangDocument>> {
         let p = output!(dclx_document_get_role(self.ptr(), role as u32));
         if p.is_null() {
             return Ok(None);
         }
-        Ok(Some(Document(unsafe {
+        Ok(Some(DoclangDocument(unsafe {
             Owned::adopt(p, sys::dclg_document_release)?
         })))
     }

@@ -4,7 +4,7 @@
 //! Documents and nodes are shared on clone. Serialize access to all aliases.
 //! Native handles cannot cross threads.
 //! ```compile_fail,E0277
-//! let doc = doclang::Document::empty().unwrap();
+//! let doc = doclang::DoclangDocument::empty().unwrap();
 //! std::thread::spawn(move || doc.xml());
 //! ```
 //! ```compile_fail,E0277
@@ -13,7 +13,7 @@
 //! ```
 //! Binary slices borrow an immutable buffer, independent of its originating document.
 //! ```compile_fail,E0716
-//! let bytes = doclang::Document::empty().unwrap().xml_buffer().unwrap().as_bytes();
+//! let bytes = doclang::DoclangDocument::empty().unwrap().xml_buffer().unwrap().as_bytes();
 //! println!("{bytes:?}");
 //! ```
 

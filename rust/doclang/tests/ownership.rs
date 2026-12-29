@@ -4,7 +4,7 @@ const ROOT: &str = "/doclang[1]";
 
 #[test]
 fn aliases_retain_the_engine_and_snapshots_own_their_data() -> Result<()> {
-    let doc = Document::empty()?;
+    let doc = DoclangDocument::empty()?;
     let alias = doc.clone();
     let before = doc.xml_buffer()?;
     let original = Node::text("café")?;
@@ -28,7 +28,7 @@ fn aliases_retain_the_engine_and_snapshots_own_their_data() -> Result<()> {
 
 #[test]
 fn absence_binary_and_utf8_are_distinct() -> Result<()> {
-    let mut p = Package::from_document(&Document::empty()?)?;
+    let mut p = DoclangXDocument::from_document(&DoclangDocument::empty()?)?;
     assert!(p.source()?.is_none());
     assert!(p.part("assets/none.bin")?.is_none());
     p.set_source(b"", "application/pdf")?;
@@ -41,7 +41,7 @@ fn absence_binary_and_utf8_are_distinct() -> Result<()> {
     let zip = p.write_bytes(WriteOptions::default())?;
     drop(p);
     assert_eq!(binary.as_bytes(), b"A\0\xff");
-    let mut loaded = Package::new()?;
+    let mut loaded = DoclangXDocument::new()?;
     loaded.read_bytes(zip.as_bytes(), None)?;
     assert!(loaded.source()?.unwrap().data.as_bytes().is_empty());
     assert!(loaded
@@ -58,7 +58,7 @@ fn absence_binary_and_utf8_are_distinct() -> Result<()> {
 
 #[test]
 fn records_survive_failed_filters_and_package_edits() -> Result<()> {
-    let mut p = Package::new()?;
+    let mut p = DoclangXDocument::new()?;
     let data = include_bytes!("../../../tests/conformance/annotations.dclx");
     p.read_bytes(data, None)?;
     assert!(p.overview()?.has_annotations);
@@ -93,7 +93,7 @@ fn records_survive_failed_filters_and_package_edits() -> Result<()> {
     })?;
     drop(p);
     drop(alias);
-    let mut restored = Package::new()?;
+    let mut restored = DoclangXDocument::new()?;
     restored.read_bytes(data.as_bytes(), None)?;
     assert_eq!(rows, restored.instances()?);
     Ok(())
@@ -101,7 +101,7 @@ fn records_survive_failed_filters_and_package_edits() -> Result<()> {
 
 #[test]
 fn reports_and_diagnostics_survive_errors() -> Result<()> {
-    let mut doc = Document::new()?;
+    let mut doc = DoclangDocument::new()?;
     assert_eq!(doc.version()?, None);
     for _ in 0..12 {
         let error = doc.read_xml("<doclang>").unwrap_err();
@@ -121,7 +121,7 @@ fn reports_and_diagnostics_survive_errors() -> Result<()> {
 
 #[test]
 fn annotation_edits_are_owned_and_persisted() -> Result<()> {
-    let mut package = Package::new()?;
+    let mut package = DoclangXDocument::new()?;
     package.read_bytes(
         include_bytes!("../../../tests/conformance/annotations.dclx"),
         None,
@@ -142,7 +142,7 @@ fn annotation_edits_are_owned_and_persisted() -> Result<()> {
     package.set_properties(&[])?;
     package.delete_entity(0)?;
     let bytes = package.write_bytes(WriteOptions::default())?;
-    let mut copy = Package::new()?;
+    let mut copy = DoclangXDocument::new()?;
     copy.read_bytes(bytes.as_bytes(), None)?;
     assert_eq!(copy.instances()?, hits);
     assert_eq!(copy.relations()?, links);
