@@ -416,6 +416,11 @@ extern "C"
   } dclg_overview;
   DCLG_API dclg_status dclx_document_overview(const dclx_document* doc, dclg_overview* out);
 
+  /* Each set call replaces a whole table, copying all fields before committing.
+     Pass NULL with count zero to clear a table. Append and update also copy their
+     inputs. Indexes refer to the full, unfiltered table, starting at zero.
+     Query views remain valid until their owning result is released. */
+
   /* Null filter selects all rows. Use dclg_*_filter_init(sizeof(filter), &filter) for filtered
      queries. Row spans borrow from an independent snapshot, even if the package is edited or
      released. */
@@ -436,6 +441,13 @@ extern "C"
     dclg_span label;
     float confidence;
   } dclg_property_view;
+  DCLG_API dclg_status dclx_document_set_properties(dclx_document* doc,
+                                                    const dclg_property_view* rows, size_t count);
+  DCLG_API dclg_status dclx_document_append_property(dclx_document* doc,
+                                                     const dclg_property_view* row);
+  DCLG_API dclg_status dclx_document_update_property(dclx_document* doc, size_t index,
+                                                     const dclg_property_view* row);
+  DCLG_API dclg_status dclx_document_delete_property(dclx_document* doc, size_t index);
   DCLG_API dclg_status dclx_document_query_properties(const dclx_document* package,
                                                       const dclg_property_filter* filter,
                                                       dclg_properties** out);
@@ -470,6 +482,13 @@ extern "C"
     dclg_span name;
     dclg_span original;
   } dclg_instance_view;
+  DCLG_API dclg_status dclx_document_set_instances(dclx_document* doc,
+                                                   const dclg_instance_view* rows, size_t count);
+  DCLG_API dclg_status dclx_document_append_instance(dclx_document* doc,
+                                                     const dclg_instance_view* row);
+  DCLG_API dclg_status dclx_document_update_instance(dclx_document* doc, size_t index,
+                                                     const dclg_instance_view* row);
+  DCLG_API dclg_status dclx_document_delete_instance(dclx_document* doc, size_t index);
   DCLG_API dclg_status dclx_document_query_instances(const dclx_document* package,
                                                      const dclg_instance_filter* filter,
                                                      dclg_instances** out);
@@ -497,6 +516,12 @@ extern "C"
     uint64_t ehash;
     uint32_t count;
   } dclg_entity_view;
+  DCLG_API dclg_status dclx_document_set_entities(dclx_document* doc, const dclg_entity_view* rows,
+                                                  size_t count);
+  DCLG_API dclg_status dclx_document_append_entity(dclx_document* doc, const dclg_entity_view* row);
+  DCLG_API dclg_status dclx_document_update_entity(dclx_document* doc, size_t index,
+                                                   const dclg_entity_view* row);
+  DCLG_API dclg_status dclx_document_delete_entity(dclx_document* doc, size_t index);
   DCLG_API dclg_status dclx_document_query_entities(const dclx_document* package,
                                                     const dclg_entity_filter* filter,
                                                     dclg_entities** out);
@@ -523,6 +548,13 @@ extern "C"
     uint64_t hash_i;
     uint64_t hash_j;
   } dclg_relation_view;
+  DCLG_API dclg_status dclx_document_set_relations(dclx_document* doc,
+                                                   const dclg_relation_view* rows, size_t count);
+  DCLG_API dclg_status dclx_document_append_relation(dclx_document* doc,
+                                                     const dclg_relation_view* row);
+  DCLG_API dclg_status dclx_document_update_relation(dclx_document* doc, size_t index,
+                                                     const dclg_relation_view* row);
+  DCLG_API dclg_status dclx_document_delete_relation(dclx_document* doc, size_t index);
   DCLG_API dclg_status dclx_document_query_relations(const dclx_document* package,
                                                      const dclg_relation_filter* filter,
                                                      dclg_relations** out);

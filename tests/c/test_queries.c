@@ -45,6 +45,29 @@ int main(void)
   extended.base.entity_hash = hash;
   CHECK(dclx_document_query_instances(doc, &extended.base, &rows) == DCLG_OK
         && dclg_instances_size(rows) == 1);
+  /* A borrowed query row can be copied back safely, even into the same document. */
+  CHECK(dclg_instances_get(rows, 0, &row) == DCLG_OK);
+  CHECK(dclx_document_set_instances(doc, &row, 1) == DCLG_OK);
+  CHECK(dclx_document_append_instance(doc, &row) == DCLG_OK);
+  row.original = span("changed");
+  CHECK(dclx_document_update_instance(doc, 1, &row) == DCLG_OK);
+  CHECK(dclx_document_delete_instance(doc, 0) == DCLG_OK);
+  CHECK(dclx_document_delete_instance(doc, 1) == DCLG_OUT_OF_RANGE);
+  CHECK(dclx_document_update_instance(doc, SIZE_MAX, &row) == DCLG_OUT_OF_RANGE);
+  CHECK(dclx_document_set_instances(doc, NULL, 1) == DCLG_INVALID_ARGUMENT);
+  CHECK(dclx_document_append_instance(doc, NULL) == DCLG_INVALID_ARGUMENT);
+  dclg_instance_view batch[2] = { row, row };
+  batch[1].name.data = NULL;
+  CHECK(dclx_document_set_instances(doc, batch, 2) == DCLG_INVALID_ARGUMENT);
+  batch[1].name = span("\xff");
+  CHECK(dclx_document_set_instances(doc, batch, 2) == DCLG_INVALID_ARGUMENT);
+  dclg_instances* current = NULL;
+  CHECK(dclx_document_query_instances(doc, NULL, &current) == DCLG_OK);
+  CHECK(dclg_instances_size(current) == 1);
+  CHECK(dclg_instances_get(current, 0, &row) == DCLG_OK);
+  CHECK(row.original.size == 7 && !memcmp(row.original.data, "changed", 7));
+  dclg_instances_release(current);
+  CHECK(dclx_document_set_instances(doc, NULL, 0) == DCLG_OK);
   dclg_document_release(doc);
   CHECK(dclg_buffer_size(info.source_path) == strlen(path));
   dclg_buffer_release(info.source_path);

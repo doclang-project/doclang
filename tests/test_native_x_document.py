@@ -310,3 +310,74 @@ def test_native_round_trip_of_python_packed_media(tmp_path):
     assert restored.validate_package()["ok"]
     assert restored.get_part_bytes("pages/1.png") == (demo / "pages" / "1.png").read_bytes()
     assert restored.get_part_bytes("audio/1.wav") == (demo / "audio" / "1.wav").read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("plural", "singular", "field", "replacement"),
+    [
+        ("properties", "property", "label", 'é, "quoted"\n材料'),
+        ("instances", "instance", "ihash", 2**64 - 2),
+        ("entities", "entity", "count", 2**32 - 1),
+        ("relations", "relation", "hash_i", 2**64 - 1),
+    ],
+)
+def test_annotation_edits(plural, singular, field, replacement):
+    sample = DocLangXDocument()
+    assert sample.read(str(Path(__file__).parent / "conformance" / "annotations.dclx"))
+    row = getattr(sample, plural)()[0]
+    doc = DocLangXDocument(sample.xml())
+    read = getattr(doc, plural)
+    write = getattr(doc, "set_" + plural)
+    append = getattr(doc, "append_" + singular)
+    update = getattr(doc, "update_" + singular)
+    delete = getattr(doc, "delete_" + singular)
+
+    write([row])
+    append(row)
+    before = read()
+    revised = {**row, field: replacement}
+    update(1, revised)
+    delete(0)
+    assert before == [row, row]
+    assert read() == [revised]
+    with pytest.raises(IndexError):
+        delete(1)
+    with pytest.raises(IndexError):
+        update(1, row)
+    with pytest.raises(KeyError):
+        write([row, {}])
+    with pytest.raises(TypeError):
+        append({**row, field: None})
+    with pytest.raises(ValueError):
+        append({**row, "unknown": 1})
+    assert read() == [revised]
+    restored = DocLangXDocument()
+    assert restored.read_bytes(doc.write_bytes())
+    assert getattr(restored, plural)() == [revised]
+    write([])
+    assert read() == []
+
+
+def test_annotation_validation_and_review():
+    doc = DocLangXDocument()
+    assert doc.read(str(Path(__file__).parent / "conformance" / "annotations.dclx"))
+    previous = doc.properties()
+    with pytest.raises(ValueError):
+        doc.set_properties([previous[0], {**previous[1], "confidence": float("inf")}])
+    assert doc.properties() == previous
+    with pytest.raises(ValueError):
+        doc.append_instance({**doc.instances()[0], "char_j": 0, "char_i": 1})
+    with pytest.raises(TypeError):
+        doc.append_relation({**doc.relations()[0], "hash_j": -1})
+    assert doc.set(R.SUMMARY, DoclangDocument("<doclang><text>Before</text></doclang>"))
+    doc.append_child("/doclang[1]", DoclangTextNode("After"))
+    doc.set_properties(doc.properties())
+    doc.set_entities([])
+    doc.set_instances(doc.instances())
+    assert doc.annotations_stale()
+    doc.set_relations([])
+    assert not doc.annotations_stale() and doc.sidecars_stale()
+    doc.clear(R.SUMMARY)
+    restored = DocLangXDocument()
+    assert restored.read_bytes(doc.write_bytes())
+    assert restored.entities() == [] and restored.instances() == doc.instances()

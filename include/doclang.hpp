@@ -1294,6 +1294,23 @@ namespace doclang
     std::vector<RelationRecord> relations() const;
     std::vector<RelationRecord> query_relations(const RelationFilter& filter = {}) const;
 
+    void set_properties(const std::vector<PropertyRecord>& rows);
+    void append_property(const PropertyRecord& row);
+    void update_property(std::size_t index, const PropertyRecord& row);
+    void delete_property(std::size_t index);
+    void set_instances(const std::vector<InstanceRecord>& rows);
+    void append_instance(const InstanceRecord& row);
+    void update_instance(std::size_t index, const InstanceRecord& row);
+    void delete_instance(std::size_t index);
+    void set_entities(const std::vector<EntityRecord>& rows);
+    void append_entity(const EntityRecord& row);
+    void update_entity(std::size_t index, const EntityRecord& row);
+    void delete_entity(std::size_t index);
+    void set_relations(const std::vector<RelationRecord>& rows);
+    void append_relation(const RelationRecord& row);
+    void update_relation(std::size_t index, const RelationRecord& row);
+    void delete_relation(std::size_t index);
+
   private:
 
     static DoclangDocument create_package();
@@ -1672,6 +1689,140 @@ namespace doclang
     dclg_relations* raw = nullptr;
     detail::check(dclx_document_query_relations(get(), &input, &raw));
     return detail::copy_records(raw);
+  }
+
+  namespace detail
+  {
+    inline dclg_property_view record_view(const PropertyRecord& row)
+    {
+      return { span(row.type), span(row.xpath), span(row.label), row.confidence };
+    }
+  }
+
+  inline void DoclangXDocument::set_properties(const std::vector<PropertyRecord>& rows)
+  {
+    std::vector<dclg_property_view> views;
+    views.reserve(rows.size());
+    for(const auto& row : rows)
+      {
+        views.push_back(detail::record_view(row));
+      }
+    detail::check(dclx_document_set_properties(get(), views.data(), views.size()));
+  }
+  inline void DoclangXDocument::append_property(const PropertyRecord& row)
+  {
+    const auto view = detail::record_view(row);
+    detail::check(dclx_document_append_property(get(), &view));
+  }
+  inline void DoclangXDocument::update_property(std::size_t index, const PropertyRecord& row)
+  {
+    const auto view = detail::record_view(row);
+    detail::check(dclx_document_update_property(get(), index, &view));
+  }
+  inline void DoclangXDocument::delete_property(std::size_t index)
+  {
+    detail::check(dclx_document_delete_property(get(), index));
+  }
+
+  namespace detail
+  {
+    inline dclg_instance_view record_view(const InstanceRecord& row)
+    {
+      return { span(row.type), span(row.subtype), span(row.xpath), row.conf,
+               row.ehash,      row.ihash,         row.char_i,      row.char_j,
+               span(row.name), span(row.original) };
+    }
+  }
+
+  inline void DoclangXDocument::set_instances(const std::vector<InstanceRecord>& rows)
+  {
+    std::vector<dclg_instance_view> views;
+    views.reserve(rows.size());
+    for(const auto& row : rows)
+      {
+        views.push_back(detail::record_view(row));
+      }
+    detail::check(dclx_document_set_instances(get(), views.data(), views.size()));
+  }
+  inline void DoclangXDocument::append_instance(const InstanceRecord& row)
+  {
+    const auto view = detail::record_view(row);
+    detail::check(dclx_document_append_instance(get(), &view));
+  }
+  inline void DoclangXDocument::update_instance(std::size_t index, const InstanceRecord& row)
+  {
+    const auto view = detail::record_view(row);
+    detail::check(dclx_document_update_instance(get(), index, &view));
+  }
+  inline void DoclangXDocument::delete_instance(std::size_t index)
+  {
+    detail::check(dclx_document_delete_instance(get(), index));
+  }
+
+  namespace detail
+  {
+    inline dclg_entity_view record_view(const EntityRecord& row)
+    {
+      return { span(row.type), span(row.subtype), span(row.name), row.ehash, row.count };
+    }
+  }
+
+  inline void DoclangXDocument::set_entities(const std::vector<EntityRecord>& rows)
+  {
+    std::vector<dclg_entity_view> views;
+    views.reserve(rows.size());
+    for(const auto& row : rows)
+      {
+        views.push_back(detail::record_view(row));
+      }
+    detail::check(dclx_document_set_entities(get(), views.data(), views.size()));
+  }
+  inline void DoclangXDocument::append_entity(const EntityRecord& row)
+  {
+    const auto view = detail::record_view(row);
+    detail::check(dclx_document_append_entity(get(), &view));
+  }
+  inline void DoclangXDocument::update_entity(std::size_t index, const EntityRecord& row)
+  {
+    const auto view = detail::record_view(row);
+    detail::check(dclx_document_update_entity(get(), index, &view));
+  }
+  inline void DoclangXDocument::delete_entity(std::size_t index)
+  {
+    detail::check(dclx_document_delete_entity(get(), index));
+  }
+
+  namespace detail
+  {
+    inline dclg_relation_view record_view(const RelationRecord& row)
+    {
+      return { span(row.name), row.conf, row.hash_i, row.hash_j };
+    }
+  }
+
+  inline void DoclangXDocument::set_relations(const std::vector<RelationRecord>& rows)
+  {
+    std::vector<dclg_relation_view> views;
+    views.reserve(rows.size());
+    for(const auto& row : rows)
+      {
+        views.push_back(detail::record_view(row));
+      }
+    detail::check(dclx_document_set_relations(get(), views.data(), views.size()));
+  }
+  inline void DoclangXDocument::append_relation(const RelationRecord& row)
+  {
+    const auto view = detail::record_view(row);
+    detail::check(dclx_document_append_relation(get(), &view));
+  }
+  inline void DoclangXDocument::update_relation(std::size_t index, const RelationRecord& row)
+  {
+    const auto view = detail::record_view(row);
+    detail::check(dclx_document_update_relation(get(), index, &view));
+  }
+  inline void DoclangXDocument::delete_relation(std::size_t index)
+  {
+    detail::check(dclx_document_delete_relation(get(), index));
   }
 
 }

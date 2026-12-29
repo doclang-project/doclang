@@ -878,6 +878,29 @@ pub struct dclg_property_view {
     pub confidence: f32,
 }
 unsafe extern "C" {
+    pub fn dclx_document_set_properties(
+        doc: *mut dclx_document,
+        rows: *const dclg_property_view,
+        count: usize,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_append_property(
+        doc: *mut dclx_document,
+        row: *const dclg_property_view,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_update_property(
+        doc: *mut dclx_document,
+        index: usize,
+        row: *const dclg_property_view,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_delete_property(doc: *mut dclx_document, index: usize) -> dclg_status;
+}
+unsafe extern "C" {
     pub fn dclx_document_query_properties(
         package: *const dclx_document,
         filter: *const dclg_property_filter,
@@ -932,6 +955,29 @@ pub struct dclg_instance_view {
     pub original: dclg_span,
 }
 unsafe extern "C" {
+    pub fn dclx_document_set_instances(
+        doc: *mut dclx_document,
+        rows: *const dclg_instance_view,
+        count: usize,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_append_instance(
+        doc: *mut dclx_document,
+        row: *const dclg_instance_view,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_update_instance(
+        doc: *mut dclx_document,
+        index: usize,
+        row: *const dclg_instance_view,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_delete_instance(doc: *mut dclx_document, index: usize) -> dclg_status;
+}
+unsafe extern "C" {
     pub fn dclx_document_query_instances(
         package: *const dclx_document,
         filter: *const dclg_instance_filter,
@@ -979,6 +1025,29 @@ pub struct dclg_entity_view {
     pub count: u32,
 }
 unsafe extern "C" {
+    pub fn dclx_document_set_entities(
+        doc: *mut dclx_document,
+        rows: *const dclg_entity_view,
+        count: usize,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_append_entity(
+        doc: *mut dclx_document,
+        row: *const dclg_entity_view,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_update_entity(
+        doc: *mut dclx_document,
+        index: usize,
+        row: *const dclg_entity_view,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_delete_entity(doc: *mut dclx_document, index: usize) -> dclg_status;
+}
+unsafe extern "C" {
     pub fn dclx_document_query_entities(
         package: *const dclx_document,
         filter: *const dclg_entity_filter,
@@ -1023,6 +1092,29 @@ pub struct dclg_relation_view {
     pub conf: f32,
     pub hash_i: u64,
     pub hash_j: u64,
+}
+unsafe extern "C" {
+    pub fn dclx_document_set_relations(
+        doc: *mut dclx_document,
+        rows: *const dclg_relation_view,
+        count: usize,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_append_relation(
+        doc: *mut dclx_document,
+        row: *const dclg_relation_view,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_update_relation(
+        doc: *mut dclx_document,
+        index: usize,
+        row: *const dclg_relation_view,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_delete_relation(doc: *mut dclx_document, index: usize) -> dclg_status;
 }
 unsafe extern "C" {
     pub fn dclx_document_query_relations(

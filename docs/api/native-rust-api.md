@@ -4,11 +4,11 @@
 
 Use a [`Document`](../../rust/doclang/src/document.rs#L4) for a **DCLG** file, a single UTF-8 XML document. Use a [`Package`](../../rust/doclang/src/package.rs#L71) for a **DCLX** archive when you need the main `document.xml` together with annotations, companion documents, the original source or attachments. Exporting just the XML drops the archive parts from the output.
 
-[Create and edit XML](#create-and-edit-xml) · [Round-trip an archive](#round-trip-an-archive) · [Edit companion documents](#edit-companion-documents) · [Query annotation tables](#query-annotation-tables) · [Save after edits](#save-after-edits)
+[Create and edit XML](#create-and-edit-xml) · [Round-trip an archive](#round-trip-an-archive) · [Edit companion documents](#edit-companion-documents) · [Edit annotation tables](#edit-annotation-tables) · [Query annotation tables](#query-annotation-tables) · [Save after edits](#save-after-edits)
 
 ## Run the examples
 
-Save and run one program at a time. Use a writable scratch directory. The examples overwrite their sample output files. The query example uses the small [annotated fixture](../../tests/conformance/annotations.dclx) from this checkout. Copy it into the working directory as `annotations.dclx`.
+Save and run one program at a time. Use a writable scratch directory. The examples overwrite their sample output files. Two examples use the small [annotated fixture](../../tests/conformance/annotations.dclx) from this checkout. Copy it into the working directory as `annotations.dclx`.
 
 Build the [native SDK](native.md#c20-sdk) and set the [library and loader paths](../../rust/README.md#build-and-run) in your shell. Run `cargo new --bin reader` outside the workspace. Add this dependency to the generated `[dependencies]` section, adjusting the absolute path to your checkout.
 
@@ -108,7 +108,7 @@ Use [`ArchiveLimits::native_defaults`](../../rust/doclang/src/package.rs#L31) to
 | Inspect counts and role presence | [`Package.overview`](../../rust/doclang/src/queries.rs#L24), [`Overview`](../../rust/doclang/src/queries.rs#L3) |
 | Inspect package issues | [`Package.validate_package`](../../rust/doclang/src/queries.rs#L43), [`PackageIssue`](../../rust/doclang/src/queries.rs#L18) |
 
-Use relative ZIP paths such as `assets/note.txt` with a content type. The [reserved parts](../../src/doclang/package_document.h#L369) are `document.xml`, `[Content_Types].xml`, `_rels/.rels`, `source/document`, `source/mimetype` and everything under `annotations/`. Use the source and role APIs for those managed values. The archive listing describes loaded parts. The annotation listing is a catalog of supported names, including absent parts.
+Use relative ZIP paths such as `assets/note.txt` with a content type. The [reserved parts](../../src/doclang/package_document.h#L360) are `document.xml`, `[Content_Types].xml`, `_rels/.rels`, `source/document`, `source/mimetype` and everything under `annotations/`. Use the source and role APIs for those managed values. The archive listing describes loaded parts. The annotation listing is a catalog of supported names, including absent parts.
 
 For untrusted input, start with the native limits and lower the archive size, entry count, individual entry size, total decompressed size and compression ratio to fit your application. Pass the limits to the path or byte reader. Check package diagnostics for missing resources and invalid metadata separately from XML validation. Each package issue gives a code, path and message.
 
@@ -160,9 +160,97 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 A missing role yields `Ok(None)`. Cloning a document handle shares its state. Fetch a role again to get a fresh independent snapshot.
 
+## Edit annotation tables
+
+Each table supports full replacement and individual row edits. Each operation copies its input. Editing a query result changes your local copy until you pass it back to the document.
+
+| Table | Create or replace all rows | Append | Replace one row | Delete one row |
+| --- | --- | --- | --- | --- |
+| Properties | [`Package.set_properties`](../../rust/doclang/src/queries.rs#L321) | [`Package.append_property`](../../rust/doclang/src/queries.rs#L333) | [`Package.update_property`](../../rust/doclang/src/queries.rs#L338) | [`Package.delete_property`](../../rust/doclang/src/queries.rs#L348) |
+| Instances | [`Package.set_instances`](../../rust/doclang/src/queries.rs#L372) | [`Package.append_instance`](../../rust/doclang/src/queries.rs#L384) | [`Package.update_instance`](../../rust/doclang/src/queries.rs#L389) | [`Package.delete_instance`](../../rust/doclang/src/queries.rs#L399) |
+| Entities | [`Package.set_entities`](../../rust/doclang/src/queries.rs#L418) | [`Package.append_entity`](../../rust/doclang/src/queries.rs#L430) | [`Package.update_entity`](../../rust/doclang/src/queries.rs#L435) | [`Package.delete_entity`](../../rust/doclang/src/queries.rs#L445) |
+| Relations | [`Package.set_relations`](../../rust/doclang/src/queries.rs#L463) | [`Package.append_relation`](../../rust/doclang/src/queries.rs#L475) | [`Package.update_relation`](../../rust/doclang/src/queries.rs#L480) | [`Package.delete_relation`](../../rust/doclang/src/queries.rs#L490) |
+
+The examples use the crate’s [`Result`](../../rust/doclang/src/lib.rs#L71) type. Use a mutable package. Append and update borrow one record. The setter takes a slice of records, with `&[]` clearing the table. A bad index returns an error of kind `OutOfRange`.
+
+Use zero-based indexes from the **full table**. Filtered results have their own indexes. Deletion shifts later rows down by one. When removing several rows, delete from the highest index down. A rejected bulk replacement leaves the original table intact. Text fields must be UTF-8 without embedded NULs, confidence scores must be finite and an instance must satisfy `char_i <= char_j`.
+
+### Create a linked set of annotations
+
+These examples use the [record fields below](#fields-and-filters). The instance covers `FeSe` at offsets `[0, 4)`. Its entity ID is `42` and its occurrence ID is `7`. The relation connects those two IDs. The IDs are illustrative. Choose and apply a consistent hash and offset convention in your producer. See the [annotation specification](../../spec.md#L3773).
+
+```rust
+use doclang::{EntityRecord, InstanceRecord, Package, PropertyRecord, RelationRecord, Result};
+
+fn main() -> Result<()> {
+    let mut doc = Package::from_xml("<doclang><text>FeSe</text></doclang>")?;
+    let path = "/doclang[1]/text[1]";
+    let mut topic = PropertyRecord {
+        type_: "topic".into(), xpath: path.into(), label: "iron".into(), confidence: 0.5,
+    };
+    doc.append_property(&topic)?;
+    doc.append_instance(&InstanceRecord {
+        type_: "term".into(), subtype: String::new(), xpath: path.into(), conf: 1.0,
+        ehash: 42, ihash: 7, char_i: 0, char_j: 4, name: "FeSe".into(), original: "FeSe".into(),
+    })?;
+    doc.append_entity(&EntityRecord {
+        type_: "term".into(), subtype: String::new(), name: "FeSe".into(), ehash: 42, count: 1,
+    })?;
+    doc.append_relation(&RelationRecord {
+        name: "mentions".into(), conf: 1.0, hash_i: 42, hash_j: 7,
+    })?;
+    topic.label = "iron selenide".into();
+    doc.update_property(0, &topic)?;
+    doc.write("terms.dclx", Default::default())?;
+    let mut copy = Package::new()?;
+    copy.read("terms.dclx", None)?;
+    println!("{} {}", copy.properties()?[0].label, copy.overview()?.entities);
+    Ok(())
+}
+```
+
+### Correct and remove existing annotations
+
+This independent program reads [the annotated fixture](../../tests/conformance/annotations.dclx). It removes the topic, corrects the subtype in both linked records, and renames the relation. It saves `corrected.dclx`, then exports `labels.dclx` with only a language property. The source archive stays intact.
+
+```rust
+use doclang::{Package, PropertyRecord, Result};
+
+fn main() -> Result<()> {
+    let mut doc = Package::new()?;
+    doc.read("annotations.dclx", None)?;
+    doc.delete_property(1)?;
+    let mut hit = doc.instances()?.remove(0);
+    let mut term = doc.entities()?.remove(0);
+    let mut edge = doc.relations()?.remove(0);
+    hit.subtype = "compound".into();
+    term.subtype = "compound".into();
+    edge.name = "mentions".into();
+    doc.update_instance(0, &hit)?;
+    doc.update_entity(0, &term)?;
+    doc.update_relation(0, &edge)?;
+    doc.write("corrected.dclx", Default::default())?;
+
+    doc.delete_relation(0)?;
+    doc.delete_instance(0)?;
+    doc.delete_entity(0)?;
+    doc.set_properties(&[PropertyRecord {
+        type_: "language".into(), xpath: hit.xpath, label: "en".into(), confidence: 1.0,
+    }])?;
+    doc.write("labels.dclx", Default::default())?;
+    Ok(())
+}
+```
+
+Update related records together. Changing or deleting one row leaves other tables as supplied. When instances exist and the entity table is missing, the [writer can derive entities](../../src/doclang/io/writer.h#L78). Clearing the entity table explicitly or deleting its last row [preserves an empty table](../../src/doclang/dclx_document.h#L462), even across repeated saves.
+
+### Refresh annotations after changing the XML
+
+An XML edit can invalidate XPaths and character offsets. Review the full list for each affected table, correct it and use its whole-table setter. The [stale check](../../src/doclang/dclx_document.h#L470) tracks each nonempty table separately. Editing one row in a multi-row table leaves its previous review status in place. If you change an ID, update its references before saving. Companion documents have a [separate review step](#save-after-edits).
+
 ## Query annotation tables
 
-Read [annotations.dclx](../../tests/conformance/annotations.dclx) to reproduce the example. Expect two properties, one instance, one entity and one relation. The fixture omits `entities.csv` so the [reader derives entities from instances](../../src/doclang/annotations.h#L534). An explicit entities table takes precedence.
+Read [annotations.dclx](../../tests/conformance/annotations.dclx) to reproduce the example. Expect two properties, one instance, one entity and one relation. The fixture omits `entities.csv` so the [reader derives entities from instances](../../src/doclang/annotations.h#L536). An explicit entities table takes precedence.
 
 The [package writer](../../src/doclang/io/writer.h#L76) serializes the four tables, including headers for empty tables. It also writes attached DCLG companions and omits cleared roles. To check whether a table has rows, inspect the counts in the overview or use the reader for that table.
 
@@ -170,7 +258,7 @@ The [CSV reader](../../src/doclang/annotations.h#L343) expects the headers in th
 
 ### Fields and filters
 
-Each filename below lives under `annotations/`. The tables support full reads and filtered snapshots. The native APIs expose these tables as read-only snapshots. To add, edit or delete rows, regenerate the CSV with your annotation producer and reopen the package. Preserve the column order and update dependent XPaths, offsets and hashes together. See the [CSV readers](../../src/doclang/annotations.h#L343) and [serialization code](../../src/doclang/annotations.h#L542).
+Each file lives under `annotations/`. Reads return independent snapshots. See the [CSV readers](../../src/doclang/annotations.h#L343) and [serialization code](../../src/doclang/annotations.h#L544).
 
 | Table and readers | Returned fields | Accepted filters |
 | --- | --- | --- |
@@ -219,7 +307,7 @@ Resolve a table text XPath to zero-based row and column with [`Package.table_coo
 
 ## Save after edits
 
-A [main-document edit](../../src/doclang/package_document.h#L157) can make both the CSV tables and the companion documents stale. Default writes reject stale data. Review every affected companion and replace or clear it. Recompute annotations if text, offsets or paths changed. This example refreshes the sole summary after appending a paragraph.
+A [main-document edit](../../src/doclang/dclx_document.h#L470) can make both the CSV tables and the companion documents stale. Default writes reject stale data. Review every affected companion and replace or clear it. Recompute annotations if text, offsets or paths changed. This example refreshes the sole summary after appending a paragraph.
 
 ```rust
 use doclang::{Document, Node, Package, Role};
@@ -244,6 +332,6 @@ Check [`Package.annotations_stale`](../../rust/doclang/src/package.rs#L138), [`P
 
 `allow_stale_annotations` permits reuse of the CSV tables. `allow_stale_sidecars` permits reuse of the companion documents. Both default to false.
 
-An override keeps the existing offsets, hashes and links. A [successful write](../../src/doclang/package_document.h#L127) resets the stale flags. The [writer still checks TOC targets](../../src/doclang/package_document.h#L351). If a target moved, update the fragment or clear the TOC before saving.
+An override keeps the existing offsets, hashes and links. A [successful write](../../src/doclang/package_document.h#L125) resets the stale flags. The [writer still checks TOC targets](../../src/doclang/package_document.h#L342). If a target moved, update the fragment or clear the TOC before saving.
 
-To start over with plain XML, use [`Package.read_xml`](../../rust/doclang/src/package.rs#L99) on the package. The [XML replacement path](../../src/doclang/package_document.h#L99) clears annotations, roles and custom parts while retaining the embedded source. Use a fresh package when the source should also change.
+To start over with plain XML, use [`Package.read_xml`](../../rust/doclang/src/package.rs#L99) on the package. The [XML replacement path](../../src/doclang/package_document.h#L97) clears annotations, roles and custom parts while retaining the embedded source. Use a fresh package when the source should also change.

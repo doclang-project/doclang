@@ -118,3 +118,35 @@ fn reports_and_diagnostics_survive_errors() -> Result<()> {
     assert!(!validate_xml(b"<doclang>\xff</doclang>", ValidationOptions::default())?.ok);
     Ok(())
 }
+
+#[test]
+fn annotation_edits_are_owned_and_persisted() -> Result<()> {
+    let mut package = Package::new()?;
+    package.read_bytes(
+        include_bytes!("../../../tests/conformance/annotations.dclx"),
+        None,
+    )?;
+    let mut hits = package.instances()?;
+    package.set_instances(&hits)?;
+    hits[0].original = "Fe,Se".into();
+    package.update_instance(0, &hits[0])?;
+    let mut links = package.relations()?;
+    package.append_relation(&links[0])?;
+    links[0].hash_j = u64::MAX - 1;
+    package.update_relation(1, &links[0])?;
+    package.delete_relation(0)?;
+    assert_eq!(
+        package.delete_relation(1).unwrap_err().kind(),
+        ErrorKind::OutOfRange
+    );
+    package.set_properties(&[])?;
+    package.delete_entity(0)?;
+    let bytes = package.write_bytes(WriteOptions::default())?;
+    let mut copy = Package::new()?;
+    copy.read_bytes(bytes.as_bytes(), None)?;
+    assert_eq!(copy.instances()?, hits);
+    assert_eq!(copy.relations()?, links);
+    assert!(copy.entities()?.is_empty());
+    assert!(copy.properties()?.is_empty());
+    Ok(())
+}

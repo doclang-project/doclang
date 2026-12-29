@@ -4,6 +4,7 @@
 #define DOCLANG_NATIVE_DCLX_DOCUMENT_H_
 
 #include <filesystem>
+#include <stdexcept>
 #include <memory>
 #include <optional>
 #include <string>
@@ -22,6 +23,84 @@
 
 namespace doclang::native
 {
+
+  // Keep the review generation with its own table. Replacing one table cannot
+  // acknowledge stale rows in any of the other three.
+  template <typename Row> class annotation_table
+  {
+  public:
+
+    /* storage and review */
+    std::shared_ptr<std::vector<Row>> shared_rows() const;
+    std::vector<Row>& rows();
+    const std::vector<Row>& rows() const;
+    bool stale(std::size_t generation) const;
+    void review(std::size_t generation);
+
+    /* editing */
+    void set(std::vector<Row> values, std::size_t generation);
+    void append(Row value, std::size_t generation);
+    void update(std::size_t index, Row value, std::size_t generation);
+    void erase(std::size_t index);
+
+  private:
+
+    std::shared_ptr<std::vector<Row>> values = std::make_shared<std::vector<Row>>();
+    std::size_t reviewed = 0;
+  };
+
+  template <typename Row>
+  std::shared_ptr<std::vector<Row>> annotation_table<Row>::shared_rows() const
+  {
+    return values;
+  }
+  template <typename Row> std::vector<Row>& annotation_table<Row>::rows()
+  {
+    return *values;
+  }
+  template <typename Row> const std::vector<Row>& annotation_table<Row>::rows() const
+  {
+    return *values;
+  }
+  template <typename Row> bool annotation_table<Row>::stale(std::size_t generation) const
+  {
+    return not values->empty() and reviewed != generation;
+  }
+  template <typename Row> void annotation_table<Row>::review(std::size_t generation)
+  {
+    reviewed = generation;
+  }
+  template <typename Row>
+  void annotation_table<Row>::set(std::vector<Row> rows, std::size_t generation)
+  {
+    *values = std::move(rows);
+    review(generation);
+  }
+  template <typename Row> void annotation_table<Row>::append(Row value, std::size_t generation)
+  {
+    values->push_back(std::move(value));
+    if(values->size() == 1)
+      {
+        review(generation);
+      }
+  }
+  template <typename Row>
+  void annotation_table<Row>::update(std::size_t index, Row value, std::size_t generation)
+  {
+    values->at(index) = std::move(value);
+    if(values->size() == 1)
+      {
+        review(generation);
+      }
+  }
+  template <typename Row> void annotation_table<Row>::erase(std::size_t index)
+  {
+    if(index >= values->size())
+      {
+        throw std::out_of_range("annotation row index out of range");
+      }
+    values->erase(values->begin() + index);
+  }
 
   class dclx_document : public dclg_document
   {
@@ -65,6 +144,11 @@ namespace doclang::native
     std::vector<base_entity>& mutable_entities();
     std::vector<base_relation>& mutable_relations();
 
+    annotation_table<base_property>& edit_properties();
+    annotation_table<base_instance>& edit_instances();
+    annotation_table<base_entity>& edit_entities();
+    annotation_table<base_relation>& edit_relations();
+
     /* graph annotations: reading */
     const std::vector<base_property>& get_properties() const;
     const std::vector<base_instance>& get_instances() const;
@@ -75,6 +159,10 @@ namespace doclang::native
     bool has_annotations() const;
     void clear_annotations();
     void compute_entities();
+    bool has_entity_table() const;
+    void mark_entity_table();
+    bool annotations_stale() const;
+    void review_annotations();
 
     /* companion documents: reading */
     bool has_references() const;
@@ -101,14 +189,12 @@ namespace doclang::native
   private:
 
     /* state */
-    std::shared_ptr<std::vector<base_property>> properties
-        = std::make_shared<std::vector<base_property>>();
-    std::shared_ptr<std::vector<base_instance>> instances
-        = std::make_shared<std::vector<base_instance>>();
-    std::shared_ptr<std::vector<base_entity>> entities
-        = std::make_shared<std::vector<base_entity>>();
-    std::shared_ptr<std::vector<base_relation>> relations
-        = std::make_shared<std::vector<base_relation>>();
+    annotation_table<base_property> properties;
+    annotation_table<base_instance> instances;
+    annotation_table<base_entity> entities;
+    annotation_table<base_relation> relations;
+
+    bool explicit_entities = false;
 
     sidecar_type references;
     sidecar_type summary;
@@ -213,51 +299,67 @@ namespace doclang::native
   }
   inline std::shared_ptr<std::vector<base_property>> dclx_document::shared_properties()
   {
-    return properties;
+    return properties.shared_rows();
   }
   inline std::shared_ptr<std::vector<base_instance>> dclx_document::shared_instances()
   {
-    return instances;
+    return instances.shared_rows();
   }
   inline std::shared_ptr<std::vector<base_entity>> dclx_document::shared_entities()
   {
-    return entities;
+    return entities.shared_rows();
   }
   inline std::shared_ptr<std::vector<base_relation>> dclx_document::shared_relations()
   {
-    return relations;
+    return relations.shared_rows();
   }
   inline std::vector<base_property>& dclx_document::mutable_properties()
   {
-    return *properties;
+    return properties.rows();
   }
   inline std::vector<base_instance>& dclx_document::mutable_instances()
   {
-    return *instances;
+    return instances.rows();
   }
   inline std::vector<base_entity>& dclx_document::mutable_entities()
   {
-    return *entities;
+    return entities.rows();
   }
   inline std::vector<base_relation>& dclx_document::mutable_relations()
   {
-    return *relations;
+    return relations.rows();
+  }
+  inline annotation_table<base_property>& dclx_document::edit_properties()
+  {
+    return properties;
+  }
+  inline annotation_table<base_instance>& dclx_document::edit_instances()
+  {
+    return instances;
+  }
+  inline annotation_table<base_entity>& dclx_document::edit_entities()
+  {
+    return entities;
+  }
+  inline annotation_table<base_relation>& dclx_document::edit_relations()
+  {
+    return relations;
   }
   inline const std::vector<base_property>& dclx_document::get_properties() const
   {
-    return *properties;
+    return properties.rows();
   }
   inline const std::vector<base_instance>& dclx_document::get_instances() const
   {
-    return *instances;
+    return instances.rows();
   }
   inline const std::vector<base_entity>& dclx_document::get_entities() const
   {
-    return *entities;
+    return entities.rows();
   }
   inline const std::vector<base_relation>& dclx_document::get_relations() const
   {
-    return *relations;
+    return relations.rows();
   }
   inline bool dclx_document::has_references() const
   {
@@ -339,22 +441,43 @@ namespace doclang::native
 
   inline bool dclx_document::has_annotations() const
   {
-    return (not properties->empty()) or (not instances->empty()) or (not entities->empty())
-           or (not relations->empty()) or has_references() or has_summary() or has_toc()
-           or has_concepts();
+    return (not properties.rows().empty()) or (not instances.rows().empty())
+           or (not entities.rows().empty()) or (not relations.rows().empty()) or has_references()
+           or has_summary() or has_toc() or has_concepts();
   }
 
   inline void dclx_document::clear_annotations()
   {
-    properties->clear();
-    instances->clear();
-    entities->clear();
-    relations->clear();
+    mutable_properties().clear();
+    mutable_instances().clear();
+    mutable_entities().clear();
+    mutable_relations().clear();
+    explicit_entities = false;
   }
 
   inline void dclx_document::compute_entities()
   {
-    *entities = compute_entities_from_instances(*instances);
+    mutable_entities() = compute_entities_from_instances(get_instances());
+  }
+  inline bool dclx_document::has_entity_table() const
+  {
+    return explicit_entities or not get_entities().empty();
+  }
+  inline void dclx_document::mark_entity_table()
+  {
+    explicit_entities = true;
+  }
+  inline bool dclx_document::annotations_stale() const
+  {
+    return properties.stale(generation()) or instances.stale(generation())
+           or entities.stale(generation()) or relations.stale(generation());
+  }
+  inline void dclx_document::review_annotations()
+  {
+    properties.review(generation());
+    instances.review(generation());
+    entities.review(generation());
+    relations.review(generation());
   }
 
 }

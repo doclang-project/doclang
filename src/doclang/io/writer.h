@@ -75,15 +75,15 @@ namespace doclang::native
 
     if(options.include_annotations)
       {
-        if(doc.mutable_entities().empty() and not doc.mutable_instances().empty())
+        if(not doc.has_entity_table() and not doc.get_instances().empty())
           {
             doc.compute_entities();
           }
 
-        zip.set_text(PROPERTIES_CSV, to_properties_csv(doc.mutable_properties()));
-        zip.set_text(INSTANCES_CSV, to_instances_csv(doc.mutable_instances()));
-        zip.set_text(ENTITIES_CSV, to_entities_csv(doc.mutable_entities()));
-        zip.set_text(RELATIONS_CSV, to_relations_csv(doc.mutable_relations()));
+        zip.set_text(PROPERTIES_CSV, to_properties_csv(doc.get_properties()));
+        zip.set_text(INSTANCES_CSV, to_instances_csv(doc.get_instances()));
+        zip.set_text(ENTITIES_CSV, to_entities_csv(doc.get_entities()));
+        zip.set_text(RELATIONS_CSV, to_relations_csv(doc.get_relations()));
 
         if(doc.has_references())
           {

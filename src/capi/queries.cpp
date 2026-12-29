@@ -1,5 +1,8 @@
 #include "internal.h"
 
+#include <cmath>
+#include <libxml/xmlstring.h>
+
 #include <doclang/package_document.h>
 #include <doclang/package_queries.h>
 
@@ -18,6 +21,74 @@ namespace
       required(out) = {};
       out->struct_size = sizeof(Filter);
     });
+  }
+  std::string field_text(dclg_span field)
+  {
+    std::string value(text(field));
+    if(!xmlCheckUTF8(reinterpret_cast<const xmlChar*>(value.c_str())))
+      {
+        throw std::invalid_argument("invalid UTF-8 in annotation");
+      }
+    return value;
+  }
+
+  float score(float value)
+  {
+    if(!std::isfinite(value))
+      {
+        throw std::invalid_argument("annotation confidence must be finite");
+      }
+    return value;
+  }
+
+  native::base_property record(const dclg_property_view& row)
+  {
+    return { field_text(row.type), field_text(row.xpath), field_text(row.label),
+             score(row.confidence) };
+  }
+
+  native::base_instance record(const dclg_instance_view& row)
+  {
+    if(row.char_j < row.char_i)
+      {
+        throw std::invalid_argument("annotation end precedes start");
+      }
+    return { field_text(row.type),
+             field_text(row.subtype),
+             field_text(row.xpath),
+             score(row.conf),
+             row.ehash,
+             row.ihash,
+             row.char_i,
+             row.char_j,
+             field_text(row.name),
+             field_text(row.original) };
+  }
+
+  native::base_entity record(const dclg_entity_view& row)
+  {
+    return { field_text(row.type), field_text(row.subtype), field_text(row.name), row.ehash,
+             row.count };
+  }
+
+  native::base_relation record(const dclg_relation_view& row)
+  {
+    return { field_text(row.name), score(row.conf), row.hash_i, row.hash_j };
+  }
+
+  template <typename View> auto copy_rows(const View* rows, size_t count)
+  {
+    std::vector<decltype(record(*rows))> result;
+    if((!rows && count) || count > result.max_size())
+      {
+        throw std::invalid_argument("invalid annotation array");
+      }
+    result.reserve(count);
+    for(size_t i = 0; i < count; ++i)
+      {
+        result.push_back(record(rows[i]));
+      }
+    return result;
   }
 }
 
@@ -242,5 +313,145 @@ extern "C"
   void dclg_relations_release(dclg_relations* records)
   {
     delete records;
+  }
+
+  dclg_status dclx_document_set_properties(dclx_document* handle, const dclg_property_view* rows,
+                                           size_t count)
+  {
+    return call([&] {
+      auto& doc = package_of(handle);
+      doc.edit_properties().set(copy_rows(rows, count), doc.generation());
+    });
+  }
+
+  dclg_status dclx_document_append_property(dclx_document* handle, const dclg_property_view* row)
+  {
+    return call([&] {
+      auto& doc = package_of(handle);
+      doc.edit_properties().append(record(required(row)), doc.generation());
+    });
+  }
+
+  dclg_status dclx_document_update_property(dclx_document* handle, size_t index,
+                                            const dclg_property_view* row)
+  {
+    return call([&] {
+      auto& doc = package_of(handle);
+      doc.edit_properties().update(index, record(required(row)), doc.generation());
+    });
+  }
+
+  dclg_status dclx_document_delete_property(dclx_document* handle, size_t index)
+  {
+    return call([&] {
+      auto& doc = package_of(handle);
+      doc.edit_properties().erase(index);
+    });
+  }
+
+  dclg_status dclx_document_set_instances(dclx_document* handle, const dclg_instance_view* rows,
+                                          size_t count)
+  {
+    return call([&] {
+      auto& doc = package_of(handle);
+      doc.edit_instances().set(copy_rows(rows, count), doc.generation());
+    });
+  }
+
+  dclg_status dclx_document_append_instance(dclx_document* handle, const dclg_instance_view* row)
+  {
+    return call([&] {
+      auto& doc = package_of(handle);
+      doc.edit_instances().append(record(required(row)), doc.generation());
+    });
+  }
+
+  dclg_status dclx_document_update_instance(dclx_document* handle, size_t index,
+                                            const dclg_instance_view* row)
+  {
+    return call([&] {
+      auto& doc = package_of(handle);
+      doc.edit_instances().update(index, record(required(row)), doc.generation());
+    });
+  }
+
+  dclg_status dclx_document_delete_instance(dclx_document* handle, size_t index)
+  {
+    return call([&] {
+      auto& doc = package_of(handle);
+      doc.edit_instances().erase(index);
+    });
+  }
+
+  dclg_status dclx_document_set_entities(dclx_document* handle, const dclg_entity_view* rows,
+                                         size_t count)
+  {
+    return call([&] {
+      auto& doc = package_of(handle);
+      doc.edit_entities().set(copy_rows(rows, count), doc.generation());
+      doc.mark_entity_table();
+    });
+  }
+
+  dclg_status dclx_document_append_entity(dclx_document* handle, const dclg_entity_view* row)
+  {
+    return call([&] {
+      auto& doc = package_of(handle);
+      doc.edit_entities().append(record(required(row)), doc.generation());
+      doc.mark_entity_table();
+    });
+  }
+
+  dclg_status dclx_document_update_entity(dclx_document* handle, size_t index,
+                                          const dclg_entity_view* row)
+  {
+    return call([&] {
+      auto& doc = package_of(handle);
+      doc.edit_entities().update(index, record(required(row)), doc.generation());
+      doc.mark_entity_table();
+    });
+  }
+
+  dclg_status dclx_document_delete_entity(dclx_document* handle, size_t index)
+  {
+    return call([&] {
+      auto& doc = package_of(handle);
+      doc.edit_entities().erase(index);
+      doc.mark_entity_table();
+    });
+  }
+
+  dclg_status dclx_document_set_relations(dclx_document* handle, const dclg_relation_view* rows,
+                                          size_t count)
+  {
+    return call([&] {
+      auto& doc = package_of(handle);
+      doc.edit_relations().set(copy_rows(rows, count), doc.generation());
+    });
+  }
+
+  dclg_status dclx_document_append_relation(dclx_document* handle, const dclg_relation_view* row)
+  {
+    return call([&] {
+      auto& doc = package_of(handle);
+      doc.edit_relations().append(record(required(row)), doc.generation());
+    });
+  }
+
+  dclg_status dclx_document_update_relation(dclx_document* handle, size_t index,
+                                            const dclg_relation_view* row)
+  {
+    return call([&] {
+      auto& doc = package_of(handle);
+      doc.edit_relations().update(index, record(required(row)), doc.generation());
+    });
+  }
+
+  dclg_status dclx_document_delete_relation(dclx_document* handle, size_t index)
+  {
+    return call([&] {
+      auto& doc = package_of(handle);
+      doc.edit_relations().erase(index);
+    });
   }
 }

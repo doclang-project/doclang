@@ -578,6 +578,164 @@ namespace
     return rows(records, [](const auto& value) { return record(value); });
   }
 
+  template <class T> T field(const nb::dict& row, const char* name)
+  {
+    if(!row.contains(name))
+      {
+        throw nb::key_error(name);
+      }
+    T value;
+    if(!nb::try_cast(row[name], value))
+      {
+        throw nb::type_error(("invalid annotation field: " + std::string(name)).c_str());
+      }
+    return value;
+  }
+
+  template <class Record>
+  std::vector<Record> parse_rows(const std::vector<nb::dict>& rows,
+                                 Record (*parse)(const nb::dict&))
+  {
+    std::vector<Record> values;
+    values.reserve(rows.size());
+    for(const auto& row : rows)
+      {
+        values.push_back(parse(row));
+      }
+    return values;
+  }
+
+  PropertyRecord parse_property(const nb::dict& row)
+  {
+    PropertyRecord value{ field<std::string>(row, "type"), field<std::string>(row, "xpath"),
+                          field<std::string>(row, "label"), field<float>(row, "confidence") };
+    if(row.size() != 4)
+      {
+        throw nb::value_error("unexpected fields in property record");
+      }
+    return value;
+  }
+
+  InstanceRecord parse_instance(const nb::dict& row)
+  {
+    InstanceRecord value{
+      field<std::string>(row, "type"),     field<std::string>(row, "subtype"),
+      field<std::string>(row, "xpath"),    field<float>(row, "conf"),
+      field<std::uint64_t>(row, "ehash"),  field<std::uint64_t>(row, "ihash"),
+      field<std::uint64_t>(row, "char_i"), field<std::uint64_t>(row, "char_j"),
+      field<std::string>(row, "name"),     field<std::string>(row, "original")
+    };
+    if(row.size() != 10)
+      {
+        throw nb::value_error("unexpected fields in instance record");
+      }
+    return value;
+  }
+
+  EntityRecord parse_entity(const nb::dict& row)
+  {
+    EntityRecord value{ field<std::string>(row, "type"), field<std::string>(row, "subtype"),
+                        field<std::string>(row, "name"), field<std::uint64_t>(row, "ehash"),
+                        field<std::uint32_t>(row, "count") };
+    if(row.size() != 5)
+      {
+        throw nb::value_error("unexpected fields in entity record");
+      }
+    return value;
+  }
+
+  RelationRecord parse_relation(const nb::dict& row)
+  {
+    RelationRecord value{ field<std::string>(row, "name"), field<float>(row, "conf"),
+                          field<std::uint64_t>(row, "hash_i"),
+                          field<std::uint64_t>(row, "hash_j") };
+    if(row.size() != 4)
+      {
+        throw nb::value_error("unexpected fields in relation record");
+      }
+    return value;
+  }
+
+  void bind_annotation_edits(nb::class_<DoclangXDocument, DoclangDocument>& cls)
+  {
+    cls.def(
+           "set_properties",
+           [](DoclangXDocument& doc, const std::vector<nb::dict>& rows) {
+             doc.set_properties(parse_rows(rows, parse_property));
+           },
+           "rows"_a)
+        .def(
+            "append_property",
+            [](DoclangXDocument& doc, const nb::dict& row) {
+              doc.append_property(parse_property(row));
+            },
+            "row"_a)
+        .def(
+            "update_property",
+            [](DoclangXDocument& doc, std::size_t index, const nb::dict& row) {
+              doc.update_property(index, parse_property(row));
+            },
+            "index"_a, "row"_a)
+        .def("delete_property", &DoclangXDocument::delete_property, "index"_a);
+    cls.def(
+           "set_instances",
+           [](DoclangXDocument& doc, const std::vector<nb::dict>& rows) {
+             doc.set_instances(parse_rows(rows, parse_instance));
+           },
+           "rows"_a)
+        .def(
+            "append_instance",
+            [](DoclangXDocument& doc, const nb::dict& row) {
+              doc.append_instance(parse_instance(row));
+            },
+            "row"_a)
+        .def(
+            "update_instance",
+            [](DoclangXDocument& doc, std::size_t index, const nb::dict& row) {
+              doc.update_instance(index, parse_instance(row));
+            },
+            "index"_a, "row"_a)
+        .def("delete_instance", &DoclangXDocument::delete_instance, "index"_a);
+    cls.def(
+           "set_entities",
+           [](DoclangXDocument& doc, const std::vector<nb::dict>& rows) {
+             doc.set_entities(parse_rows(rows, parse_entity));
+           },
+           "rows"_a)
+        .def(
+            "append_entity",
+            [](DoclangXDocument& doc, const nb::dict& row) {
+              doc.append_entity(parse_entity(row));
+            },
+            "row"_a)
+        .def(
+            "update_entity",
+            [](DoclangXDocument& doc, std::size_t index, const nb::dict& row) {
+              doc.update_entity(index, parse_entity(row));
+            },
+            "index"_a, "row"_a)
+        .def("delete_entity", &DoclangXDocument::delete_entity, "index"_a);
+    cls.def(
+           "set_relations",
+           [](DoclangXDocument& doc, const std::vector<nb::dict>& rows) {
+             doc.set_relations(parse_rows(rows, parse_relation));
+           },
+           "rows"_a)
+        .def(
+            "append_relation",
+            [](DoclangXDocument& doc, const nb::dict& row) {
+              doc.append_relation(parse_relation(row));
+            },
+            "row"_a)
+        .def(
+            "update_relation",
+            [](DoclangXDocument& doc, std::size_t index, const nb::dict& row) {
+              doc.update_relation(index, parse_relation(row));
+            },
+            "index"_a, "row"_a)
+        .def("delete_relation", &DoclangXDocument::delete_relation, "index"_a);
+  }
+
   void bind_queries(nb::class_<DoclangXDocument, DoclangDocument>& cls)
   {
     cls.def("properties", [](const DoclangXDocument& p) { return properties(p.properties()); })
@@ -803,6 +961,7 @@ namespace
              })
         .def("table_coordinates", &DoclangXDocument::table_coordinates, "xpath"_a);
     bind_queries(cls);
+    bind_annotation_edits(cls);
   }
 }
 

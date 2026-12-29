@@ -304,3 +304,190 @@ impl Package {
             .collect()
     }
 }
+
+impl PropertyRecord {
+    fn view(&self) -> sys::dclg_property_view {
+        sys::dclg_property_view {
+            type_: span(&self.type_),
+            xpath: span(&self.xpath),
+            label: span(&self.label),
+            confidence: self.confidence,
+        }
+    }
+}
+
+impl Package {
+    /// Replace the table with a copy of these rows. An empty slice clears it.
+    pub fn set_properties(&mut self, rows: &[PropertyRecord]) -> Result<()> {
+        let views: Vec<_> = rows.iter().map(PropertyRecord::view).collect();
+        // The ABI copies all borrowed strings before returning.
+        unsafe {
+            check(sys::dclx_document_set_properties(
+                self.ptr(),
+                views.as_ptr(),
+                views.len(),
+            ))
+        }
+    }
+
+    pub fn append_property(&mut self, row: &PropertyRecord) -> Result<()> {
+        unsafe { check(sys::dclx_document_append_property(self.ptr(), &row.view())) }
+    }
+
+    /// Replace one row by its zero-based index in the full table.
+    pub fn update_property(&mut self, index: usize, row: &PropertyRecord) -> Result<()> {
+        unsafe {
+            check(sys::dclx_document_update_property(
+                self.ptr(),
+                index,
+                &row.view(),
+            ))
+        }
+    }
+
+    pub fn delete_property(&mut self, index: usize) -> Result<()> {
+        unsafe { check(sys::dclx_document_delete_property(self.ptr(), index)) }
+    }
+}
+
+impl InstanceRecord {
+    fn view(&self) -> sys::dclg_instance_view {
+        sys::dclg_instance_view {
+            type_: span(&self.type_),
+            subtype: span(&self.subtype),
+            xpath: span(&self.xpath),
+            conf: self.conf,
+            ehash: self.ehash,
+            ihash: self.ihash,
+            char_i: self.char_i,
+            char_j: self.char_j,
+            name: span(&self.name),
+            original: span(&self.original),
+        }
+    }
+}
+
+impl Package {
+    /// Replace the table with a copy of these rows. An empty slice clears it.
+    pub fn set_instances(&mut self, rows: &[InstanceRecord]) -> Result<()> {
+        let views: Vec<_> = rows.iter().map(InstanceRecord::view).collect();
+        // The ABI copies all borrowed strings before returning.
+        unsafe {
+            check(sys::dclx_document_set_instances(
+                self.ptr(),
+                views.as_ptr(),
+                views.len(),
+            ))
+        }
+    }
+
+    pub fn append_instance(&mut self, row: &InstanceRecord) -> Result<()> {
+        unsafe { check(sys::dclx_document_append_instance(self.ptr(), &row.view())) }
+    }
+
+    /// Replace one row by its zero-based index in the full table.
+    pub fn update_instance(&mut self, index: usize, row: &InstanceRecord) -> Result<()> {
+        unsafe {
+            check(sys::dclx_document_update_instance(
+                self.ptr(),
+                index,
+                &row.view(),
+            ))
+        }
+    }
+
+    pub fn delete_instance(&mut self, index: usize) -> Result<()> {
+        unsafe { check(sys::dclx_document_delete_instance(self.ptr(), index)) }
+    }
+}
+
+impl EntityRecord {
+    fn view(&self) -> sys::dclg_entity_view {
+        sys::dclg_entity_view {
+            type_: span(&self.type_),
+            subtype: span(&self.subtype),
+            name: span(&self.name),
+            ehash: self.ehash,
+            count: self.count,
+        }
+    }
+}
+
+impl Package {
+    /// Replace the table with a copy of these rows. An empty slice clears it.
+    pub fn set_entities(&mut self, rows: &[EntityRecord]) -> Result<()> {
+        let views: Vec<_> = rows.iter().map(EntityRecord::view).collect();
+        // The ABI copies all borrowed strings before returning.
+        unsafe {
+            check(sys::dclx_document_set_entities(
+                self.ptr(),
+                views.as_ptr(),
+                views.len(),
+            ))
+        }
+    }
+
+    pub fn append_entity(&mut self, row: &EntityRecord) -> Result<()> {
+        unsafe { check(sys::dclx_document_append_entity(self.ptr(), &row.view())) }
+    }
+
+    /// Replace one row by its zero-based index in the full table.
+    pub fn update_entity(&mut self, index: usize, row: &EntityRecord) -> Result<()> {
+        unsafe {
+            check(sys::dclx_document_update_entity(
+                self.ptr(),
+                index,
+                &row.view(),
+            ))
+        }
+    }
+
+    pub fn delete_entity(&mut self, index: usize) -> Result<()> {
+        unsafe { check(sys::dclx_document_delete_entity(self.ptr(), index)) }
+    }
+}
+
+impl RelationRecord {
+    fn view(&self) -> sys::dclg_relation_view {
+        sys::dclg_relation_view {
+            name: span(&self.name),
+            conf: self.conf,
+            hash_i: self.hash_i,
+            hash_j: self.hash_j,
+        }
+    }
+}
+
+impl Package {
+    /// Replace the table with a copy of these rows. An empty slice clears it.
+    pub fn set_relations(&mut self, rows: &[RelationRecord]) -> Result<()> {
+        let views: Vec<_> = rows.iter().map(RelationRecord::view).collect();
+        // The ABI copies all borrowed strings before returning.
+        unsafe {
+            check(sys::dclx_document_set_relations(
+                self.ptr(),
+                views.as_ptr(),
+                views.len(),
+            ))
+        }
+    }
+
+    pub fn append_relation(&mut self, row: &RelationRecord) -> Result<()> {
+        unsafe { check(sys::dclx_document_append_relation(self.ptr(), &row.view())) }
+    }
+
+    /// Replace one row by its zero-based index in the full table.
+    pub fn update_relation(&mut self, index: usize, row: &RelationRecord) -> Result<()> {
+        unsafe {
+            check(sys::dclx_document_update_relation(
+                self.ptr(),
+                index,
+                &row.view(),
+            ))
+        }
+    }
+
+    pub fn delete_relation(&mut self, index: usize) -> Result<()> {
+        unsafe { check(sys::dclx_document_delete_relation(self.ptr(), index)) }
+    }
+}

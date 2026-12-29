@@ -43,7 +43,6 @@ namespace doclang::native
     bool write_file(const std::filesystem::path& path, bool allow_stale_annotations,
                     bool allow_stale_sidecars);
     std::vector<std::byte> write_bytes(bool allow_stale_annotations, bool allow_stale_sidecars);
-    bool annotations_stale() const;
     bool sidecars_stale() const;
     /* parts */
     std::vector<std::string> archive_paths() const;
@@ -68,7 +67,6 @@ namespace doclang::native
   private:
 
     /* generations */
-    std::size_t annotation_generation = 0;
     std::size_t summary_generation = 0;
     std::size_t toc_generation = 0;
     std::size_t concepts_generation = 0;
@@ -152,13 +150,6 @@ namespace doclang::native
       }
     reset_generations();
     return buffer;
-  }
-
-  inline bool package_document::annotations_stale() const
-  {
-    return (not get_properties().empty() or not get_instances().empty()
-            or not get_entities().empty() or not get_relations().empty())
-           and generation() != annotation_generation;
   }
 
   inline bool package_document::sidecars_stale() const
@@ -323,7 +314,7 @@ namespace doclang::native
 
   inline void package_document::reset_generations()
   {
-    annotation_generation = generation();
+    review_annotations();
     summary_generation = generation();
     toc_generation = generation();
     concepts_generation = generation();

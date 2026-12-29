@@ -460,7 +460,6 @@ namespace doclang::native
       }
     std::string error;
     std::string current_path;
-    bool has_entities = false;
     try
       {
         current_path = PROPERTIES_CSV;
@@ -479,11 +478,14 @@ namespace doclang::native
           }
         current_path = ENTITIES_CSV;
         const auto entities = doc.artifacts().text(current_path);
-        has_entities = entities.has_value();
         if(entities and not load_entities_csv(*entities, doc.mutable_entities(), error))
           {
             doc.set_last_error(error);
             return false;
+          }
+        if(entities)
+          {
+            doc.mark_entity_table();
           }
         current_path = RELATIONS_CSV;
         const auto relations = doc.artifacts().text(current_path);
@@ -531,7 +533,7 @@ namespace doclang::native
       {
         return false;
       }
-    if(!has_entities and not doc.get_instances().empty())
+    if(!doc.has_entity_table() and not doc.get_instances().empty())
       {
         doc.compute_entities();
       }
