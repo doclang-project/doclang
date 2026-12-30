@@ -39,8 +39,9 @@ def _split_multiple_captions(root: etree._Element, changes: Changes) -> None:
                 f"additional <caption> converted to <text> after its parent <{local_name(element)}>; "
                 "the target version allows one caption per element head",
             )
-        separator = element.tail
-        element.tail = None
+        # Repeat only XML whitespace between siblings. Text belongs after the last moved caption.
+        tail = element.tail
+        separator = tail if tail and not tail.strip(" \t\r\n") else None
         anchor = element
         for caption in captions[1:]:
             element.remove(caption)
@@ -48,6 +49,6 @@ def _split_multiple_captions(root: etree._Element, changes: Changes) -> None:
             caption.tag = f"{{{namespace}}}text" if namespace else "text"
             caption.tail = None
             anchor.addnext(caption)
-            anchor.tail = separator  # what followed the element now separates it from the moved captions
+            anchor.tail = separator
             anchor = caption
-        anchor.tail = separator
+        anchor.tail = tail

@@ -84,6 +84,14 @@ def test_multiple_captions_first_stays_others_become_text_after_parent(tmp_path)
     ]
 
 
+@pytest.mark.parametrize("tail", [" after ", "\u00a0"])
+def test_multiple_captions_keep_following_text_once(tmp_path, tail):
+    body = f"<text>before<picture><caption>A</caption><caption>B</caption><caption>C</caption></picture>{tail}</text>"
+    result = migrate(_doc(tmp_path, body), to="0.7")
+
+    assert f"<text>before<picture><caption>A</caption></picture><text>B</text><text>C</text>{tail}</text>" in result.xml
+
+
 def test_single_caption_and_plain_documents_are_unchanged(tmp_path):
     result = migrate(_doc(tmp_path, "<picture><caption>FIG. 1</caption></picture><text>x</text>"), to="0.7")
     assert result.changes == []
