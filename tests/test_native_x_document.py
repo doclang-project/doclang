@@ -3,6 +3,8 @@
 import csv
 import io
 from pathlib import Path
+from urllib.parse import quote
+from xml.etree import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
@@ -137,6 +139,91 @@ def test_dclx_tables_queries_and_round_trip(tmp_path):
     assert restored.at(xpath="/doclang[1]/text[1]") == "FeSe is a material."
     assert restored.overview()["entities"] == 1
     assert len(restored.query_instances(name="FeSe")) == 1
+
+
+@pytest.mark.parametrize("with_tables", [False, True])
+@pytest.mark.parametrize("with_pictures", [False, True])
+def test_create_toc(with_tables, with_pictures):
+    xml = (
+        "<doclang><head><title>Report &amp; costs</title><author>Skip</author></head>"
+        '<heading><href uri="https://example.org"/>First <bold>section</bold></heading>'
+        "<text>Body</text><picture><text>Diagram text</text></picture>"
+        "<table><caption>Data <italic>A</italic></caption><caption>Units</caption>"
+        "<fcel/><caption>Cell caption</caption>42<nl/></table>"
+        "<table><fcel/><caption>Cell only</caption>1<nl/></table>"
+        '<group><heading level="3">Résumé</heading><picture><caption>Chart</caption>'
+        "<description>Hidden</description></picture></group><heading>Last</heading></doclang>"
+    )
+    dclx = DoclangXDocument(xml)
+    assert dclx.create_toc(with_tables=with_tables, with_pictures=with_pictures)
+    assert dclx.xml() == xml
+    expected = [("Report & costs", "head[1]/title[1]", "1"), ("First section", "heading[1]", "1")]
+    if with_tables:
+        expected.append(("Data A\nUnits", "table[1]", "1"))
+    expected.append(("Résumé", "group[1]/heading[1]", "3"))
+    if with_pictures:
+        expected.append(("Chart", "group[1]/picture[1]", "1"))
+    expected.append(("Last", "heading[2]", "1"))
+
+    data = dclx.write_bytes()
+    with ZipFile(io.BytesIO(data)) as archive:
+        root = ET.fromstring(archive.read("annotations/toc.dclg"))
+    assert len(root) == len(expected)
+    for heading, (text, path, level) in zip(root, expected, strict=True):
+        assert heading.tag == "{https://www.doclang.ai/ns/v0}heading"
+        assert heading.get("level", "1") == level
+        assert len(heading) == 1
+        assert heading[0].tag == "{https://www.doclang.ai/ns/v0}href"
+        assert heading[0].get("uri") == "#" + quote("/doclang[1]/" + path, safe="")
+        assert "".join(heading.itertext()).strip() == text
+    copy = DoclangXDocument()
+    assert copy.read_bytes(data)
+    toc = copy.get(R.TABLE_OF_CONTENTS)
+    assert toc is not None and toc.validate().ok()
+    assert not copy.create_toc()
+    assert copy.validate_dclx()["ok"]
+
+
+def test_create_toc_force_and_review():
+    doc = DoclangXDocument("<doclang><heading>Current</heading></doclang>")
+    assert doc.set(R.TABLE_OF_CONTENTS, _document(TOC))
+    assert doc.set(R.SUMMARY, _document("<doclang><text>Summary</text></doclang>"))
+    doc.append_child("/doclang[1]", DoclangTextNode("Body"))
+    assert not doc.create_toc()
+    existing = doc.get(R.TABLE_OF_CONTENTS)
+    assert existing is not None and "Title" in existing.xml()
+    assert doc.create_toc(force=True)
+    refreshed = doc.get(R.TABLE_OF_CONTENTS)
+    assert refreshed is not None and "Current" in refreshed.xml()
+    assert doc.sidecars_stale()
+    doc.clear(R.SUMMARY)
+    assert not doc.sidecars_stale()
+
+
+def test_create_toc_does_not_review_stale_annotations():
+    doc = DoclangXDocument()
+    assert doc.read(str(Path(__file__).parent / "conformance" / "annotations.dclx"))
+    rows = doc.properties()
+    doc.append_child("/doclang[1]", DoclangTextNode("Body"))
+    assert doc.annotations_stale()
+    assert doc.create_toc()
+    assert doc.annotations_stale()
+    assert doc.properties() == rows
+
+
+def test_create_toc_no_matches_and_errors():
+    with pytest.raises(ValueError):
+        DoclangXDocument().create_toc()
+    doc = DoclangXDocument("<doclang><text>No headings</text></doclang>")
+    assert doc.create_toc()
+    toc = doc.get(R.TABLE_OF_CONTENTS)
+    assert toc is not None and len(ET.fromstring(toc.xml())) == 0
+    invalid = DoclangXDocument('<doclang><heading level="0">Invalid</heading></doclang>')
+    assert invalid.set(R.TABLE_OF_CONTENTS, _document(TOC))
+    with pytest.raises(ValueError):
+        invalid.create_toc(force=True)
+    existing = invalid.get(R.TABLE_OF_CONTENTS)
+    assert existing is not None and existing.xml() == TOC
 
 
 def test_sidecars_clear_and_plain_xml_replaces_dclx_state(tmp_path):

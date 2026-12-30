@@ -117,6 +117,7 @@
     dclx_document_clear_role;
     dclx_document_clear_source;
     dclx_document_create;
+    dclx_document_create_toc;
     dclx_document_delete_entity;
     dclx_document_delete_instance;
     dclx_document_delete_property;

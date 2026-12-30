@@ -19,6 +19,14 @@ impl WriteOptions {
             | (u32::from(self.allow_stale_sidecars) * sys::DCLG_ALLOW_STALE_SIDECARS)
     }
 }
+/// Select captioned tables or pictures in addition to titles and headings.
+/// Set `force` to replace an existing table of contents.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TocOptions {
+    pub with_tables: bool,
+    pub with_pictures: bool,
+    pub force: bool,
+}
 #[derive(Debug, Clone, Copy)]
 pub struct ArchiveLimits {
     pub max_archive_bytes: usize,
@@ -223,6 +231,13 @@ impl DoclangXDocument {
             dclg_strings_release,
             dclx_document_annotation_paths()
         ))
+    }
+    /// Returns `false` if an existing TOC was kept.
+    pub fn create_toc(&mut self, options: TocOptions) -> Result<bool> {
+        let flags = (u32::from(options.with_tables) * sys::DCLG_TOC_WITH_TABLES)
+            | (u32::from(options.with_pictures) * sys::DCLG_TOC_WITH_PICTURES)
+            | (u32::from(options.force) * sys::DCLG_TOC_FORCE);
+        Ok(output!(dclx_document_create_toc(self.ptr(), flags)) != 0)
     }
     pub fn set_role(&mut self, role: Role, value: &DoclangDocument) -> Result<()> {
         unsafe {

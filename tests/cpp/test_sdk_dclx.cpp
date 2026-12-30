@@ -133,6 +133,31 @@ namespace
     p.clear(Role::summary);
     CHECK(saved->at("/doclang[1]/text[1]") == "Summary");
   }
+  void generated_toc()
+  {
+    DoclangXDocument doc("<doclang><heading>One</heading><group><heading level='2'>Two</heading>"
+                         "<picture><caption>Chart</caption></picture></group></doclang>");
+    CHECK(doc.create_toc());
+    auto original = doc.get(Role::table_of_contents);
+    CHECK(original.has_value());
+    CHECK(original->at("/doclang[1]/heading[2]", "text") == "Two");
+    CHECK(!doc.create_toc(false, true));
+    doc.erase("/doclang[1]/heading[1]");
+    CHECK(doc.sidecars_stale());
+    CHECK(!doc.create_toc());
+    CHECK(doc.sidecars_stale());
+    CHECK(doc.create_toc(false, true, true));
+    CHECK(!doc.sidecars_stale());
+    CHECK(original->at("/doclang[1]/heading[1]", "text") == "One");
+    DoclangXDocument copy;
+    copy.read_bytes(doc.write_bytes());
+    auto toc = copy.get(Role::table_of_contents);
+    CHECK(toc.has_value());
+    CHECK(toc->at("/doclang[1]/heading[1]", "text") == "Two");
+    CHECK(toc->at("/doclang[1]/heading[2]", "text") == "Chart");
+    CHECK(copy.validate_dclx().ok());
+  }
+
   void files()
   {
     const auto path
@@ -154,5 +179,6 @@ int main()
   return test_support::run({ { "binary data", parts },
                              { "paths and limits", limits },
                              { "roles", roles },
+                             { "generate TOC", generated_toc },
                              { "files", files } });
 }

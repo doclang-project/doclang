@@ -15,6 +15,7 @@ int main(void)
   CHECK(dclg_archive_limits_init(1, &limits) == DCLG_INVALID_ARGUMENT);
   CHECK(dclg_document_empty(&document) == DCLG_OK);
   CHECK(dclx_document_has_archive(document, &flag) == DCLG_INVALID_ARGUMENT);
+  CHECK(dclx_document_create_toc(document, 0, &flag) == DCLG_INVALID_ARGUMENT && !flag);
   dclg_document_release(document);
   CHECK(dclx_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &dclx)
         == DCLG_OK);
@@ -23,8 +24,15 @@ int main(void)
   CHECK(dclx_document_set_source(dclx, data, span("broken")) == DCLG_INVALID_ARGUMENT);
   CHECK(dclx_document_get_source(dclx, &source, &source) == DCLG_INVALID_ARGUMENT);
   CHECK(dclx_document_get_source(dclx, &source, &mime) == DCLG_OK && source && mime);
+  flag = 1;
+  CHECK(dclx_document_create_toc(dclx, 0, &flag) == DCLG_INVALID_XML && !flag);
+  CHECK(dclx_document_create_toc(dclx, 0, NULL) == DCLG_INVALID_ARGUMENT);
+  CHECK(dclx_document_create_toc(dclx, UINT32_MAX, &flag) == DCLG_INVALID_ARGUMENT && !flag);
   dclg_span xml = span("<doclang><text>Body</text></doclang>");
   CHECK(dclg_document_read_xml(dclx, xml.data, xml.size) == DCLG_OK);
+  CHECK(dclx_document_create_toc(dclx, 0, &flag) == DCLG_OK && flag);
+  CHECK(dclx_document_create_toc(dclx, DCLG_TOC_WITH_TABLES, &flag) == DCLG_OK && !flag);
+  CHECK(dclx_document_create_toc(dclx, DCLG_TOC_FORCE, &flag) == DCLG_OK && flag);
   CHECK(dclx_document_has_source(dclx, &flag) == DCLG_OK && flag);
   CHECK(dclx_document_set_part(dclx, span("assets/note.txt"), span("OK"), span("text/plain"))
         == DCLG_OK);
@@ -38,6 +46,8 @@ int main(void)
   dclg_span zip = { dclg_buffer_data(archive), dclg_buffer_size(archive) };
   CHECK(dclx_document_read_bytes(dclx, zip, NULL) == DCLG_OK);
   dclg_buffer_release(archive);
+  CHECK(dclx_document_get_role(dclx, DCLG_TABLE_OF_CONTENTS, &document) == DCLG_OK && document);
+  dclg_document_release(document);
   CHECK(dclx_document_archive_paths(dclx, &paths) == DCLG_OK);
   CHECK(dclx_document_part(dclx, span("assets/note.txt"), &part) == DCLG_OK && part);
   CHECK(dclx_document_validate(dclx, &report) == DCLG_OK);

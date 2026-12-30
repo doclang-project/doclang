@@ -32,6 +32,7 @@ DocLangXDocument.append_relation	append_relation(self: DocLangXDocument, row: di
 DocLangXDocument.archive_paths	archive_paths(self: DocLangXDocument) -> list[str]	archive_paths(self) -> list[str]	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
 DocLangXDocument.clear	clear(self: DocLangXDocument, role: DocLangXDocumentRole) -> None	clear(self, role: DocLangXDocumentRole) -> None	yes	test_native_x_document::test_sidecars_clear_and_plain_xml_replaces_dclx_state
 DocLangXDocument.clear_source	clear_source(self: DocLangXDocument) -> None	clear_source(self) -> None	yes	test_native_source::test_source_round_trip_and_clear
+DocLangXDocument.create_toc	create_toc(self: DocLangXDocument, with_tables: bool = False, with_pictures: bool = False, force: bool = False) -> bool	create_toc(self, with_tables: bool=False, with_pictures: bool=False, force: bool=False) -> bool	yes	test_native_x_document::test_create_toc
 DocLangXDocument.delete_entity	delete_entity(self: DocLangXDocument, index: int) -> None	delete_entity(self, index: int) -> None	yes	test_native_x_document::test_annotation_edits
 DocLangXDocument.delete_instance	delete_instance(self: DocLangXDocument, index: int) -> None	delete_instance(self, index: int) -> None	yes	test_native_x_document::test_annotation_edits
 DocLangXDocument.delete_property	delete_property(self: DocLangXDocument, index: int) -> None	delete_property(self, index: int) -> None	yes	test_native_x_document::test_annotation_edits

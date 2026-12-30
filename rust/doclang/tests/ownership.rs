@@ -3,6 +3,29 @@ use doclang::*;
 const ROOT: &str = "/doclang[1]";
 
 #[test]
+fn create_toc_preserves_existing_entries_until_forced() -> Result<()> {
+    let mut doc = DoclangXDocument::from_xml(
+        "<doclang><heading>A</heading><table><caption>B</caption><fcel/>1<nl/></table></doclang>",
+    )?;
+    assert!(doc.create_toc(TocOptions::default())?);
+    let toc = doc.get_role(Role::TableOfContents)?.unwrap();
+    assert_eq!(toc.at("/doclang[1]/heading[1]", "text")?, "A");
+    assert_eq!(toc.children()?.count(), 1);
+    let mut options = TocOptions {
+        with_tables: true,
+        ..Default::default()
+    };
+    assert!(!doc.create_toc(options)?);
+    options.force = true;
+    assert!(doc.create_toc(options)?);
+    let mut copy = DoclangXDocument::new()?;
+    copy.read_bytes(doc.write_bytes(Default::default())?.as_bytes(), None)?;
+    let toc = copy.get_role(Role::TableOfContents)?.unwrap();
+    assert_eq!(toc.at("/doclang[1]/heading[2]", "text")?, "B");
+    Ok(())
+}
+
+#[test]
 fn aliases_retain_the_engine_and_snapshots_own_their_data() -> Result<()> {
     let doc = DoclangDocument::empty()?;
     let alias = doc.clone();

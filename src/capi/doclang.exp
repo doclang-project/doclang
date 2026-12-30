@@ -115,6 +115,7 @@ _dclx_document_archive_paths
 _dclx_document_clear_role
 _dclx_document_clear_source
 _dclx_document_create
+_dclx_document_create_toc
 _dclx_document_delete_entity
 _dclx_document_delete_instance
 _dclx_document_delete_property

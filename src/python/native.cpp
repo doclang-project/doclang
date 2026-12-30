@@ -927,6 +927,8 @@ namespace
                row["errors"] = errors;
                return row;
              })
+        .def("create_toc", &DoclangXDocument::create_toc, "with_tables"_a = false,
+             "with_pictures"_a = false, "force"_a = false)
         .def("annotation_paths",
              [](const DoclangXDocument&) { return DoclangXDocument::annotation_paths(); })
         .def(

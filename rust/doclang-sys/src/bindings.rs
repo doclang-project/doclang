@@ -121,6 +121,9 @@ pub const DCLG_SUMMARY: u32 = 1;
 pub const DCLG_TABLE_OF_CONTENTS: u32 = 2;
 pub const DCLG_CONCEPTS: u32 = 3;
 pub const DCLG_REFERENCES: u32 = 4;
+pub const DCLG_TOC_WITH_TABLES: u32 = 1;
+pub const DCLG_TOC_WITH_PICTURES: u32 = 2;
+pub const DCLG_TOC_FORCE: u32 = 4;
 pub type dclg_status = i32;
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
@@ -740,6 +743,13 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     pub fn dclx_document_remove_part(dclx: *mut dclx_document, path: dclg_span) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_create_toc(
+        dclx: *mut dclx_document,
+        flags: u32,
+        created: *mut u8,
+    ) -> dclg_status;
 }
 unsafe extern "C" {
     pub fn dclx_document_set_role(

@@ -73,6 +73,10 @@ namespace doclang::native
     const auto root = sidecar.root();
     for(const auto child : root.children())
       {
+        if(child.type() == pugi::node_pcdata and is_xml_whitespace(child.value()))
+          {
+            continue;
+          }
         if(std::string_view(child.name()) == "head")
           {
             continue;

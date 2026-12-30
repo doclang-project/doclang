@@ -4,7 +4,7 @@
 
 Use a [`DoclangDocument`](../../doclang/_native.pyi#L181) for a **DCLG** file, a single UTF-8 XML document. Use a [`DocLangXDocument`](../../doclang/_native.pyi#L238) for a **DCLX** archive when you need the main `document.xml` together with annotations, companion documents, the original source or attachments. Exporting just the XML drops the archive parts from the output.
 
-[Create and edit XML](#create-and-edit-xml) · [Round-trip an archive](#round-trip-an-archive) · [Edit companion documents](#edit-companion-documents) · [Edit annotation tables](#edit-annotation-tables) · [Query annotation tables](#query-annotation-tables) · [Save after edits](#save-after-edits)
+[Create and edit XML](#create-and-edit-xml) · [Round-trip an archive](#round-trip-an-archive) · [Edit companion documents](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Edit annotation tables](#edit-annotation-tables) · [Query annotation tables](#query-annotation-tables) · [Save after edits](#save-after-edits)
 
 ## Run the examples
 
@@ -43,7 +43,7 @@ copy = DoclangDocument(file.read_text(encoding="utf-8"))
 print(copy.at(xpath="/doclang[1]/text[1]", mode="text"))  # Revised
 ```
 
-**API links** · [`DoclangDocument.empty`](../../doclang/_native.pyi#L184), [`DoclangTextNode`](../../doclang/_native.pyi#L317), [`DoclangDocument.append_child`](../../doclang/_native.pyi#L186), [`DoclangDocument.at`](../../doclang/_native.pyi#L207), [`DoclangDocument.insert_after`](../../doclang/_native.pyi#L189), [`DoclangDocument.delete`](../../doclang/_native.pyi#L190), [`DoclangDocument.validate`](../../doclang/_native.pyi#L191), [`ValidationReport.ok`](../../doclang/_native.pyi#L150), [`ValidationReport.first_error`](../../doclang/_native.pyi#L151), [`DoclangDocument.xml`](../../doclang/_native.pyi#L205), [`DoclangDocument.__init__`](../../doclang/_native.pyi#L182)
+**API links** · [`DoclangDocument.empty`](../../doclang/_native.pyi#L184), [`DoclangTextNode`](../../doclang/_native.pyi#L318), [`DoclangDocument.append_child`](../../doclang/_native.pyi#L186), [`DoclangDocument.at`](../../doclang/_native.pyi#L207), [`DoclangDocument.insert_after`](../../doclang/_native.pyi#L189), [`DoclangDocument.delete`](../../doclang/_native.pyi#L190), [`DoclangDocument.validate`](../../doclang/_native.pyi#L191), [`ValidationReport.ok`](../../doclang/_native.pyi#L150), [`ValidationReport.first_error`](../../doclang/_native.pyi#L151), [`DoclangDocument.xml`](../../doclang/_native.pyi#L205), [`DoclangDocument.__init__`](../../doclang/_native.pyi#L182)
 
 ### More ways to build and inspect the tree
 
@@ -52,10 +52,10 @@ print(copy.at(xpath="/doclang[1]/text[1]", mode="text"))  # Revised
 | Load replacement XML and check the loaded state | [`DoclangDocument.read_xml`](../../doclang/_native.pyi#L185), [`DoclangDocument.valid`](../../doclang/_native.pyi#L203) |
 | Prepend or insert before a sibling | [`DoclangDocument.prepend_child`](../../doclang/_native.pyi#L187), [`DoclangDocument.insert_before`](../../doclang/_native.pyi#L188) |
 | Traverse items or collect bounded node records | [`DoclangDocument.iterate_items`](../../doclang/_native.pyi#L212), [`DoclangDocument.iter_nodes`](../../doclang/_native.pyi#L214) |
-| Build an XML fragment or heading | [`DoclangNode.from_xml`](../../doclang/_native.pyi#L169), [`DoclangHeadingNode`](../../doclang/_native.pyi#L333) |
-| Build a list and add an item | [`DoclangListNode`](../../doclang/_native.pyi#L376), [`DoclangListNode.append_item_text`](../../doclang/_native.pyi#L381) |
-| Build a table and set a cell | [`DoclangTableNode`](../../doclang/_native.pyi#L391), [`DoclangTableNode.set_cell`](../../doclang/_native.pyi#L401) |
-| Check a detached node locally or at an insertion site | [`DoclangTextNode.validate_local`](../../doclang/_native.pyi#L319), [`DoclangTextNode.validate_in`](../../doclang/_native.pyi#L321) |
+| Build an XML fragment or heading | [`DoclangNode.from_xml`](../../doclang/_native.pyi#L169), [`DoclangHeadingNode`](../../doclang/_native.pyi#L334) |
+| Build a list and add an item | [`DoclangListNode`](../../doclang/_native.pyi#L377), [`DoclangListNode.append_item_text`](../../doclang/_native.pyi#L382) |
+| Build a table and set a cell | [`DoclangTableNode`](../../doclang/_native.pyi#L392), [`DoclangTableNode.set_cell`](../../doclang/_native.pyi#L402) |
+| Check a detached node locally or at an insertion site | [`DoclangTextNode.validate_local`](../../doclang/_native.pyi#L320), [`DoclangTextNode.validate_in`](../../doclang/_native.pyi#L322) |
 
 XPath positions start at one. List and table indexes start at zero. Build a detached node before inserting it. Insertion copies its content. Finish a live traversal before changing the tree, then open a new cursor. Use the loaded-state check after parsing and inspect the validation report for schema and Schematron errors.
 
@@ -92,14 +92,14 @@ print(restored.validate_dclx(), restored.xml())
 
 | Task | API |
 | --- | --- |
-| List loaded paths and the recognized annotation names | [`DocLangXDocument.archive_paths`](../../doclang/_native.pyi#L266), [`DocLangXDocument.annotation_paths`](../../doclang/_native.pyi#L273) |
+| List loaded paths and the recognized annotation names | [`DocLangXDocument.archive_paths`](../../doclang/_native.pyi#L266), [`DocLangXDocument.annotation_paths`](../../doclang/_native.pyi#L274) |
 | Check for source bytes, replace them or remove them | [`DocLangXDocument.has_source`](../../doclang/_native.pyi#L250), [`DocLangXDocument.set_source`](../../doclang/_native.pyi#L248), [`DocLangXDocument.clear_source`](../../doclang/_native.pyi#L251) |
 | Read, replace and remove a binary attachment | [`DocLangXDocument.get_part_bytes`](../../doclang/_native.pyi#L267), [`DocLangXDocument.set_part_bytes`](../../doclang/_native.pyi#L269), [`DocLangXDocument.remove_part`](../../doclang/_native.pyi#L271) |
 | Set archive read limits | [`ArchiveLimits`](../../doclang/_native.pyi#L222), [`DocLangXDocument.read`](../../doclang/_native.pyi#L254) |
-| Inspect counts and role presence | [`DocLangXDocument.overview`](../../doclang/_native.pyi#L277) |
+| Inspect counts and role presence | [`DocLangXDocument.overview`](../../doclang/_native.pyi#L278) |
 | Inspect DCLX issues | [`DocLangXDocument.validate_dclx`](../../doclang/_native.pyi#L272), [`DclxReport`](../../doclang/types.py#L24) |
 
-Use relative ZIP paths such as `assets/note.txt` with a content type. The [reserved parts](../../src/doclang/dclx_document.h#L298) are `document.xml`, `[Content_Types].xml`, `_rels/.rels`, `source/document`, `source/mimetype` and everything under `annotations/`. Use the source and role APIs for those managed values. The archive listing describes loaded parts. The annotation listing is a catalog of supported names, including absent parts.
+Use relative ZIP paths such as `assets/note.txt` with a content type. The [reserved parts](../../src/doclang/dclx_document.h#L318) are `document.xml`, `[Content_Types].xml`, `_rels/.rels`, `source/document`, `source/mimetype` and everything under `annotations/`. Use the source and role APIs for those managed values. The archive listing describes loaded parts. The annotation listing is a catalog of supported names, including absent parts.
 
 For untrusted input, start with the native limits and lower the archive size, entry count, individual entry size, total decompressed size and compression ratio to fit your application. Pass the limits to the path or byte reader. Check DCLX diagnostics for missing resources and invalid metadata separately from XML validation. Each DCLX issue gives a code, path and message.
 
@@ -111,7 +111,7 @@ The [file reader](../../src/doclang/io/reader.h#L55) selects the format by exten
 
 ## Edit companion documents
 
-All four roles use the [DCLG validation rules](../../src/doclang/annotations.h#L37) with empty namespaces allowed. A failed replacement leaves the previous role in place. The [Python setter](../../src/python/native.cpp#L934) reports rejected content through its boolean result.
+All four roles use the [DCLG validation rules](../../src/doclang/annotations.h#L37) with empty namespaces allowed. A failed replacement leaves the previous role in place. The [Python setter](../../src/python/native.cpp#L936) reports rejected content through its boolean result.
 
 Each role holds one DCLG document. Read a detached copy, edit it, then set the role again to replace the stored value. Clearing a role removes that companion. The following paths are relative to `annotations/`. See the [role validators](../../src/doclang/annotations.h#L65).
 
@@ -122,7 +122,7 @@ Each role holds one DCLG document. Read a detached copy, edit it, then set the r
 | [`DocLangXDocumentRole.CONCEPTS`](../../doclang/_native.pyi#L234) | [`concepts.dclg`](../../src/doclang/annotations.h#L32) | A concept outline, for example a heading for each term. |
 | [`DocLangXDocumentRole.REFERENCES`](../../doclang/_native.pyi#L235) | [`references.dclg`](../../src/doclang/annotations.h#L29) | Bibliographic entries as DCLG. The legacy BibTeX sidecars are rejected. |
 
-The TOC fragment below encodes `/doclang[1]/text[1]`. Prefix the percent-encoded XPath with `#`. The [target check](../../src/doclang/annotations.h#L91) resolves it against the main XML when you attach the TOC and when you write the archive.
+The TOC fragment below encodes `/doclang[1]/text[1]`. Prefix the percent-encoded XPath with `#`. The [target check](../../src/doclang/annotations.h#L95) resolves it against the main XML when you attach the TOC and when you write the archive.
 
 ```python
 from doclang import DocLangXDocument, DocLangXDocumentRole as Role
@@ -152,9 +152,31 @@ if not dclx.write("review.dclx"):
     raise OSError(dclx.last_error())
 ```
 
-**API links** · [`DocLangXDocument.set`](../../doclang/_native.pyi#L274), [`DocLangXDocument.get`](../../doclang/_native.pyi#L275), [`DocLangXDocument.clear`](../../doclang/_native.pyi#L276), [`DoclangDocument.append_child`](../../doclang/_native.pyi#L186), [`DocLangXDocument.write`](../../doclang/_native.pyi#L257)
+**API links** · [`DocLangXDocument.set`](../../doclang/_native.pyi#L275), [`DocLangXDocument.get`](../../doclang/_native.pyi#L276), [`DocLangXDocument.clear`](../../doclang/_native.pyi#L277), [`DoclangDocument.append_child`](../../doclang/_native.pyi#L186), [`DocLangXDocument.write`](../../doclang/_native.pyi#L257)
 
 A missing role returns `None`. Check the boolean from each setter before continuing.
+
+### Generate a table of contents
+
+Build the TOC from the main document in memory. Saving the DCLX writes `annotations/toc.dclg`. The [generator](../../src/doclang/toc.h) visits `head/title` and body headings in document order, including headings inside groups. It keeps heading levels and uses plain text for each label, including text inside inline formatting. Every entry is a [heading with an encoded XPath link](../../spec.md#table-of-contents) to its original element. A document without matches gets an empty TOC. Regenerating it leaves other sidecars and annotation tables unchanged.
+
+By default, tables and pictures are omitted. Enable either option to include captioned items. Multiple captions on one item form one entry, linked to the item itself. Uncaptioned items are skipped. The example writes two entries, `Report` and `Sales`, to `report.dclx`.
+
+Use `force=True` to rebuild after edits. A return value of `False` means the existing TOC was kept. Errors raise an exception.
+
+```python
+from doclang import DoclangXDocument, DocLangXDocumentRole
+
+doc = DoclangXDocument("<doclang><heading>Report</heading><picture><caption>Sales</caption></picture></doclang>")
+doc.create_toc(with_tables=False, with_pictures=True)
+toc = doc.get(DocLangXDocumentRole.TABLE_OF_CONTENTS)
+if toc is not None:
+    print(toc.xml())
+if not doc.write("report.dclx"):
+    raise RuntimeError(doc.last_error())
+```
+
+**API links** · [`DocLangXDocument`](../../doclang/_native.pyi#L238), [`DocLangXDocument.create_toc`](../../doclang/_native.pyi#L273), [`DocLangXDocument.get`](../../doclang/_native.pyi#L276), [`DocLangXDocument.write`](../../doclang/_native.pyi#L257), [`DoclangDocument.xml`](../../doclang/_native.pyi#L205), [`DoclangDocument.last_error`](../../doclang/_native.pyi#L206), [`DocLangXDocumentRole.TABLE_OF_CONTENTS`](../../doclang/_native.pyi#L233)
 
 ## Edit annotation tables
 
@@ -162,10 +184,10 @@ Each table supports full replacement and individual row edits. Each operation co
 
 | Table | Create or replace all rows | Append | Replace one row | Delete one row |
 | --- | --- | --- | --- | --- |
-| Properties | [`DocLangXDocument.set_properties`](../../doclang/_native.pyi#L278) | [`DocLangXDocument.append_property`](../../doclang/_native.pyi#L279) | [`DocLangXDocument.update_property`](../../doclang/_native.pyi#L280) | [`DocLangXDocument.delete_property`](../../doclang/_native.pyi#L281) |
-| Instances | [`DocLangXDocument.set_instances`](../../doclang/_native.pyi#L288) | [`DocLangXDocument.append_instance`](../../doclang/_native.pyi#L289) | [`DocLangXDocument.update_instance`](../../doclang/_native.pyi#L290) | [`DocLangXDocument.delete_instance`](../../doclang/_native.pyi#L291) |
-| Entities | [`DocLangXDocument.set_entities`](../../doclang/_native.pyi#L283) | [`DocLangXDocument.append_entity`](../../doclang/_native.pyi#L284) | [`DocLangXDocument.update_entity`](../../doclang/_native.pyi#L285) | [`DocLangXDocument.delete_entity`](../../doclang/_native.pyi#L286) |
-| Relations | [`DocLangXDocument.set_relations`](../../doclang/_native.pyi#L293) | [`DocLangXDocument.append_relation`](../../doclang/_native.pyi#L294) | [`DocLangXDocument.update_relation`](../../doclang/_native.pyi#L295) | [`DocLangXDocument.delete_relation`](../../doclang/_native.pyi#L296) |
+| Properties | [`DocLangXDocument.set_properties`](../../doclang/_native.pyi#L279) | [`DocLangXDocument.append_property`](../../doclang/_native.pyi#L280) | [`DocLangXDocument.update_property`](../../doclang/_native.pyi#L281) | [`DocLangXDocument.delete_property`](../../doclang/_native.pyi#L282) |
+| Instances | [`DocLangXDocument.set_instances`](../../doclang/_native.pyi#L289) | [`DocLangXDocument.append_instance`](../../doclang/_native.pyi#L290) | [`DocLangXDocument.update_instance`](../../doclang/_native.pyi#L291) | [`DocLangXDocument.delete_instance`](../../doclang/_native.pyi#L292) |
+| Entities | [`DocLangXDocument.set_entities`](../../doclang/_native.pyi#L284) | [`DocLangXDocument.append_entity`](../../doclang/_native.pyi#L285) | [`DocLangXDocument.update_entity`](../../doclang/_native.pyi#L286) | [`DocLangXDocument.delete_entity`](../../doclang/_native.pyi#L287) |
+| Relations | [`DocLangXDocument.set_relations`](../../doclang/_native.pyi#L294) | [`DocLangXDocument.append_relation`](../../doclang/_native.pyi#L295) | [`DocLangXDocument.update_relation`](../../doclang/_native.pyi#L296) | [`DocLangXDocument.delete_relation`](../../doclang/_native.pyi#L297) |
 
 Use dictionaries with the exact fields in the [record definitions](../../doclang/types.py#L29). The setter takes a sequence, with `[]` clearing the table. An out-of-range nonnegative index raises `IndexError`. Missing fields raise `KeyError`. Extra fields raise `ValueError`.
 
@@ -232,30 +254,30 @@ if not doc.write("labels.dclx"):
     raise OSError(doc.last_error())
 ```
 
-Update related records together. Changing or deleting one row leaves other tables as supplied. When instances exist and the entity table is missing, the [writer can derive entities](../../src/doclang/io/writer.h#L78). Clearing the entity table explicitly or deleting its last row [preserves an empty table](../../src/doclang/dclx_model.h#L508), even across repeated saves.
+Update related records together. Changing or deleting one row leaves other tables as supplied. When instances exist and the entity table is missing, the [writer can derive entities](../../src/doclang/io/writer.h#L78). Clearing the entity table explicitly or deleting its last row [preserves an empty table](../../src/doclang/dclx_model.h#L509), even across repeated saves.
 
 ### Refresh annotations after changing the XML
 
-An XML edit can invalidate XPaths and character offsets. Review the full list for each affected table, correct it and use its whole-table setter. The [stale check](../../src/doclang/dclx_model.h#L516) tracks each nonempty table separately. Editing one row in a multi-row table leaves its previous review status in place. If you change an ID, update its references before saving. Companion documents have a [separate review step](#save-after-edits).
+An XML edit can invalidate XPaths and character offsets. Review the full list for each affected table, correct it and use its whole-table setter. The [stale check](../../src/doclang/dclx_model.h#L517) tracks each nonempty table separately. Editing one row in a multi-row table leaves its previous review status in place. If you change an ID, update its references before saving. Companion documents have a [separate review step](#save-after-edits).
 
 ## Query annotation tables
 
-Read [annotations.dclx](../../tests/conformance/annotations.dclx) to reproduce the example. Expect two properties, one instance, one entity and one relation. The fixture omits `entities.csv` so the [reader derives entities from instances](../../src/doclang/annotations.h#L536). An explicit entities table takes precedence.
+Read [annotations.dclx](../../tests/conformance/annotations.dclx) to reproduce the example. Expect two properties, one instance, one entity and one relation. The fixture omits `entities.csv` so the [reader derives entities from instances](../../src/doclang/annotations.h#L540). An explicit entities table takes precedence.
 
 The [DCLX writer](../../src/doclang/io/writer.h#L76) serializes the four tables, including headers for empty tables. It also writes attached DCLG companions and omits cleared roles. To check whether a table has rows, inspect the counts in the overview or use the reader for that table.
 
-The [CSV reader](../../src/doclang/annotations.h#L343) expects the headers in their declared order, finite scores and unsigned decimal hashes. [Loading the archive](../../src/doclang/annotations.h#L454) reports malformed rows. The generic attachment setter rejects reserved annotation paths.
+The [CSV reader](../../src/doclang/annotations.h#L347) expects the headers in their declared order, finite scores and unsigned decimal hashes. [Loading the archive](../../src/doclang/annotations.h#L458) reports malformed rows. The generic attachment setter rejects reserved annotation paths.
 
 ### Fields and filters
 
-Each file lives under `annotations/`. Reads return independent snapshots. See the [CSV readers](../../src/doclang/annotations.h#L343) and [serialization code](../../src/doclang/annotations.h#L544).
+Each file lives under `annotations/`. Reads return independent snapshots. See the [CSV readers](../../src/doclang/annotations.h#L347) and [serialization code](../../src/doclang/annotations.h#L548).
 
 | Table and readers | Returned fields | Accepted filters |
 | --- | --- | --- |
-| [`properties.csv`](../../src/doclang/annotations.h#L25)<br>[`DocLangXDocument.properties`](../../doclang/_native.pyi#L282) / [`DocLangXDocument.query_properties`](../../doclang/_native.pyi#L298) | [`PropertyRecord`](../../doclang/types.py#L29)<br>`type`, `xpath`, `label`, `confidence` | Keywords<br>`type`, `label`, `xpath`, `min_conf` |
-| [`instances.csv`](../../src/doclang/annotations.h#L26)<br>[`DocLangXDocument.instances`](../../doclang/_native.pyi#L292) / [`DocLangXDocument.query_instances`](../../doclang/_native.pyi#L305) | [`InstanceRecord`](../../doclang/types.py#L36)<br>`type`, `subtype`, `xpath`, `conf`, `ehash`, `ihash`, `char_i`, `char_j`, `name`, `original` | Keywords<br>`type`, `subtype`, `name`, `name_contains`, `xpath`, `min_conf`, `entity_hash` |
-| [`entities.csv`](../../src/doclang/annotations.h#L27)<br>[`DocLangXDocument.entities`](../../doclang/_native.pyi#L287) / [`DocLangXDocument.query_entities`](../../doclang/_native.pyi#L301) | [`EntityRecord`](../../doclang/types.py#L49)<br>`type`, `subtype`, `name`, `ehash`, `count` | Keywords<br>`type`, `subtype`, `name`, `name_contains`, `min_count` |
-| [`relations.csv`](../../src/doclang/annotations.h#L28)<br>[`DocLangXDocument.relations`](../../doclang/_native.pyi#L297) / [`DocLangXDocument.query_relations`](../../doclang/_native.pyi#L310) | [`RelationRecord`](../../doclang/types.py#L57)<br>`name`, `conf`, `hash_i`, `hash_j` | Keywords<br>`name`, `name_contains`, `min_conf`, `hash_i`, `hash_j` |
+| [`properties.csv`](../../src/doclang/annotations.h#L25)<br>[`DocLangXDocument.properties`](../../doclang/_native.pyi#L283) / [`DocLangXDocument.query_properties`](../../doclang/_native.pyi#L299) | [`PropertyRecord`](../../doclang/types.py#L29)<br>`type`, `xpath`, `label`, `confidence` | Keywords<br>`type`, `label`, `xpath`, `min_conf` |
+| [`instances.csv`](../../src/doclang/annotations.h#L26)<br>[`DocLangXDocument.instances`](../../doclang/_native.pyi#L293) / [`DocLangXDocument.query_instances`](../../doclang/_native.pyi#L306) | [`InstanceRecord`](../../doclang/types.py#L36)<br>`type`, `subtype`, `xpath`, `conf`, `ehash`, `ihash`, `char_i`, `char_j`, `name`, `original` | Keywords<br>`type`, `subtype`, `name`, `name_contains`, `xpath`, `min_conf`, `entity_hash` |
+| [`entities.csv`](../../src/doclang/annotations.h#L27)<br>[`DocLangXDocument.entities`](../../doclang/_native.pyi#L288) / [`DocLangXDocument.query_entities`](../../doclang/_native.pyi#L302) | [`EntityRecord`](../../doclang/types.py#L49)<br>`type`, `subtype`, `name`, `ehash`, `count` | Keywords<br>`type`, `subtype`, `name`, `name_contains`, `min_count` |
+| [`relations.csv`](../../src/doclang/annotations.h#L28)<br>[`DocLangXDocument.relations`](../../doclang/_native.pyi#L298) / [`DocLangXDocument.query_relations`](../../doclang/_native.pyi#L311) | [`RelationRecord`](../../doclang/types.py#L57)<br>`name`, `conf`, `hash_i`, `hash_j` | Keywords<br>`name`, `name_contains`, `min_conf`, `hash_i`, `hash_j` |
 
 [Filters](../../src/doclang/dclx_queries.h#L365) combine with AND. Strings match exactly, except `name_contains` performs a case-sensitive substring search. Empty strings and zero hash filters disable those tests. Minimum confidence and count are inclusive. A property's `confidence` uses the filter `min_conf`. Other scores use `conf`.
 
@@ -280,13 +302,13 @@ for entity in dclx.query_entities(name_contains="Fe", min_count=1):
         print(edge["name"], edge["hash_j"])
 ```
 
-**API links** · [`DocLangXDocument.read`](../../doclang/_native.pyi#L254), [`DocLangXDocument.overview`](../../doclang/_native.pyi#L277), [`DoclangDocument.at`](../../doclang/_native.pyi#L207)
+**API links** · [`DocLangXDocument.read`](../../doclang/_native.pyi#L254), [`DocLangXDocument.overview`](../../doclang/_native.pyi#L278), [`DoclangDocument.at`](../../doclang/_native.pyi#L207)
 
-Resolve a table text XPath to zero-based row and column with [`DocLangXDocument.table_coordinates`](../../doclang/_native.pyi#L314). The fixture maps `/doclang[1]/table[1]/text()[2]` to `(0, 1)`. For a stable hash of UTF-8 text use [`DocLangXDocument.hash`](../../doclang/_native.pyi#L253). Use the stored hashes when joining records.
+Resolve a table text XPath to zero-based row and column with [`DocLangXDocument.table_coordinates`](../../doclang/_native.pyi#L315). The fixture maps `/doclang[1]/table[1]/text()[2]` to `(0, 1)`. For a stable hash of UTF-8 text use [`DocLangXDocument.hash`](../../doclang/_native.pyi#L253). Use the stored hashes when joining records.
 
 ## Save after edits
 
-A [main-document edit](../../src/doclang/dclx_model.h#L516) can make both the CSV tables and the companion documents stale. Default writes reject stale data. Review every affected companion and replace or clear it. Recompute annotations if text, offsets or paths changed. This example refreshes the sole summary after appending a paragraph.
+A [main-document edit](../../src/doclang/dclx_model.h#L517) can make both the CSV tables and the companion documents stale. Default writes reject stale data. Review every affected companion and replace or clear it. Recompute annotations if text, offsets or paths changed. This example refreshes the sole summary after appending a paragraph.
 
 ```python
 from doclang import DoclangDocument, DocLangXDocument, DocLangXDocumentRole as Role
@@ -304,12 +326,12 @@ if not dclx.write("updated.dclx"):
     raise OSError(dclx.last_error())
 ```
 
-**API links** · [`DocLangXDocument.set`](../../doclang/_native.pyi#L274), [`DocLangXDocument.sidecars_stale`](../../doclang/_native.pyi#L262), [`DocLangXDocument.write`](../../doclang/_native.pyi#L257)
+**API links** · [`DocLangXDocument.set`](../../doclang/_native.pyi#L275), [`DocLangXDocument.sidecars_stale`](../../doclang/_native.pyi#L262), [`DocLangXDocument.write`](../../doclang/_native.pyi#L257)
 
 Check [`DocLangXDocument.annotations_stale`](../../doclang/_native.pyi#L261), [`DocLangXDocument.sidecars_stale`](../../doclang/_native.pyi#L262) before saving. Pass the reviewed options as keywords to [`DocLangXDocument.write`](../../doclang/_native.pyi#L257), [`DocLangXDocument.write_bytes`](../../doclang/_native.pyi#L259).
 
 `allow_stale_annotations` permits reuse of the CSV tables. `allow_stale_sidecars` permits reuse of the companion documents. Both default to false.
 
-An override keeps the existing offsets, hashes and links. A [successful write](../../src/doclang/dclx_document.h#L62) resets the stale flags. The [writer still checks TOC targets](../../src/doclang/dclx_document.h#L280). If a target moved, update the fragment or clear the TOC before saving.
+An override keeps the existing offsets, hashes and links. A [successful write](../../src/doclang/dclx_document.h#L63) resets the stale flags. The [writer still checks TOC targets](../../src/doclang/dclx_document.h#L300). If a target moved, update the fragment or clear the TOC before saving.
 
-To start over with plain XML, use [`DocLangXDocument.read_xml`](../../doclang/_native.pyi#L256) on the DCLX document. The [XML replacement path](../../src/doclang/dclx_document.h#L35) clears annotations, roles and custom parts while retaining the embedded source. Use a fresh DCLX document when the source should also change.
+To start over with plain XML, use [`DocLangXDocument.read_xml`](../../doclang/_native.pyi#L256) on the DCLX document. The [XML replacement path](../../src/doclang/dclx_document.h#L36) clears annotations, roles and custom parts while retaining the embedded source. Use a fresh DCLX document when the source should also change.

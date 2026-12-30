@@ -1275,6 +1275,8 @@ namespace doclang
     void remove_part(std::string_view path);
 
     /* sidecars and DCLX diagnostics */
+    // Returns false when a TOC already exists and force is false.
+    bool create_toc(bool with_tables = false, bool with_pictures = false, bool force = false);
     void set(Role role, const DoclangDocument& value);
     std::optional<DoclangDocument> get(Role role) const;
     void clear(Role role);
@@ -1482,6 +1484,15 @@ namespace doclang
   inline void DoclangXDocument::remove_part(std::string_view path)
   {
     detail::check(dclx_document_remove_part(get(), detail::span(path)));
+  }
+  inline bool DoclangXDocument::create_toc(bool with_tables, bool with_pictures, bool force)
+  {
+    const uint32_t flags = (with_tables ? DCLG_TOC_WITH_TABLES : 0)
+                           | (with_pictures ? DCLG_TOC_WITH_PICTURES : 0)
+                           | (force ? DCLG_TOC_FORCE : 0);
+    uint8_t created = 0;
+    detail::check(dclx_document_create_toc(get(), flags, &created));
+    return created != 0;
   }
   inline void DoclangXDocument::set(Role role, const DoclangDocument& value)
   {

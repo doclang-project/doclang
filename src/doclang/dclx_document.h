@@ -6,6 +6,7 @@
 #include <doclang/annotations.h>
 #include <doclang/io/reader.h>
 #include <doclang/io/writer.h>
+#include <doclang/toc.h>
 
 namespace doclang::native
 {
@@ -157,6 +158,25 @@ namespace doclang::native
   {
     return { PROPERTIES_CSV,  INSTANCES_CSV, ENTITIES_CSV, RELATIONS_CSV,
              REFERENCES_DCLG, SUMMARY_DCLG,  TOC_DCLG,     CONCEPTS_DCLG };
+  }
+
+  inline bool dclx_document::create_toc(bool with_tables, bool with_pictures, bool force,
+                                        bool& created)
+  {
+    created = false;
+    if(has_toc() and not force)
+      {
+        return true;
+      }
+    if(not valid())
+      {
+        set_last_error("Cannot create a table of contents without a loaded document");
+        return false;
+      }
+    // Validate the candidate and its targets before replacing the existing TOC.
+    created
+        = set(dclx_role::TABLE_OF_CONTENTS, toc_detail::build(root(), with_tables, with_pictures));
+    return created;
   }
 
   inline bool dclx_document::set(dclx_role role, const dclg_document& value)

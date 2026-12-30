@@ -364,6 +364,13 @@ extern "C"
   DCLG_API dclg_status dclx_document_set_part(dclx_document* dclx, dclg_span path, dclg_span data,
                                               dclg_span content_type);
   DCLG_API dclg_status dclx_document_remove_part(dclx_document* dclx, dclg_span path);
+#define DCLG_TOC_WITH_TABLES 1
+#define DCLG_TOC_WITH_PICTURES 2
+#define DCLG_TOC_FORCE 4
+  /* Pass zero for titles and headings only. On success, *created is 1 if the
+     TOC was written, 0 if an existing TOC was kept. */
+  DCLG_API dclg_status dclx_document_create_toc(dclx_document* dclx, uint32_t flags,
+                                                uint8_t* created);
   DCLG_API dclg_status dclx_document_set_role(dclx_document* dclx, uint32_t role,
                                               const dclg_document* value);
   DCLG_API dclg_status dclx_document_get_role(const dclx_document* dclx, uint32_t role,
