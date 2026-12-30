@@ -2858,7 +2858,7 @@ A chapter or section title for a [`<track>`](#track). It marks a chapter boundar
 
 ###### Allowed context
 
-Can only appear inside a [`<track>`](#track) cue block, after the start (and optional end) timestamp and before any [`<frame>`](#frame).
+Can only appear inside a [`<track>`](#track) cue block, after any timestamps and before any [`<frame>`](#frame).
 
 ###### Attributes
 
