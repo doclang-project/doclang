@@ -242,7 +242,9 @@ def _start(block: list[etree._Element]) -> int | None:
     """The start time of a cue block in milliseconds, or None if it has none."""
     total, seen_seconds = 0, False
     for element in block[1:]:
-        name = local_name(element) if is_element(element) else None
+        if not is_element(element):
+            continue
+        name = local_name(element)
         if name not in _UNITS or (seen_seconds and name != "msecs"):
             break
         total += _UNITS[name] * int(element.get("value", "0"))
