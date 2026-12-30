@@ -259,6 +259,54 @@ impl DoclangDocument {
             content.ptr()
         ))
     }
+    /// Set a positive heading level without changing its text or markup.
+    pub fn set_heading_level(&self, xpath: &str, level: usize) -> Result<()> {
+        unsafe {
+            check(sys::dclg_document_set_heading_level(
+                self.ptr(),
+                span(xpath),
+                level,
+            ))
+        }
+    }
+    /// Set the element's description, or remove it with `None`.
+    pub fn set_description(&self, xpath: &str, text: Option<&str>) -> Result<()> {
+        let value = text.map(span);
+        unsafe {
+            check(sys::dclg_document_set_description(
+                self.ptr(),
+                span(xpath),
+                optional(&value),
+            ))
+        }
+    }
+    /// Copy a table body into a chart picture. `None` removes just the tabular data.
+    pub fn set_picture_tabular(&self, xpath: &str, table: Option<&Node>) -> Result<()> {
+        unsafe {
+            check(sys::dclg_document_set_picture_tabular(
+                self.ptr(),
+                span(xpath),
+                table.map_or(ptr::null(), |node| node.ptr().cast_const()),
+            ))
+        }
+    }
+    /// Set `chart` or `undefined`. Keep the label with `None` or remove it with `Some("")`.
+    pub fn set_picture_classification(
+        &self,
+        xpath: &str,
+        picture_class: &str,
+        label: Option<&str>,
+    ) -> Result<()> {
+        let value = label.map(span);
+        unsafe {
+            check(sys::dclg_document_set_picture_classification(
+                self.ptr(),
+                span(xpath),
+                span(picture_class),
+                optional(&value),
+            ))
+        }
+    }
     pub fn erase(&self, xpath: &str) -> Result<()> {
         unsafe { check(sys::dclg_document_erase(self.ptr(), span(xpath))) }
     }

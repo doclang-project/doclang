@@ -4,7 +4,7 @@
 
 Use a [`DoclangDocument`](../../rust/doclang/src/document.rs#L4) for a **DCLG** file, a single UTF-8 XML document. Use a [`DoclangXDocument`](../../rust/doclang/src/dclx_document.rs#L79) for a **DCLX** archive when you need the main `document.xml` together with annotations, companion documents, the original source or attachments. Exporting just the XML drops the archive parts from the output.
 
-[Create and edit XML](#create-and-edit-xml) · [Replace an element](#replace-an-element) · [Round-trip an archive](#round-trip-an-archive) · [Edit companion documents](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Edit annotation tables](#edit-annotation-tables) · [Query annotation tables](#query-annotation-tables) · [Save after edits](#save-after-edits)
+[Create and edit XML](#create-and-edit-xml) · [Replace an element](#replace-an-element) · [Update element properties](#update-element-properties) · [Round-trip an archive](#round-trip-an-archive) · [Edit companion documents](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Edit annotation tables](#edit-annotation-tables) · [Query annotation tables](#query-annotation-tables) · [Save after edits](#save-after-edits)
 
 ## Run the examples
 
@@ -42,7 +42,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-**API links** · [`DoclangDocument::empty`](../../rust/doclang/src/document.rs#L100), [`Node::text`](../../rust/doclang/src/editing.rs#L33), [`DoclangDocument.append_child`](../../rust/doclang/src/editing.rs#L218), [`DoclangDocument.at`](../../rust/doclang/src/document.rs#L140), [`DoclangDocument.insert_after`](../../rust/doclang/src/editing.rs#L239), [`DoclangDocument.erase`](../../rust/doclang/src/editing.rs#L262), [`DoclangDocument.validate`](../../rust/doclang/src/validation.rs#L85), [`ValidationReport`](../../rust/doclang/src/validation.rs#L28), [`DoclangDocument.xml`](../../rust/doclang/src/document.rs#L124), [`DoclangDocument::from_xml`](../../rust/doclang/src/document.rs#L103)
+**API links** · [`DoclangDocument::empty`](../../rust/doclang/src/document.rs#L100), [`Node::text`](../../rust/doclang/src/editing.rs#L33), [`DoclangDocument.append_child`](../../rust/doclang/src/editing.rs#L218), [`DoclangDocument.at`](../../rust/doclang/src/document.rs#L140), [`DoclangDocument.insert_after`](../../rust/doclang/src/editing.rs#L239), [`DoclangDocument.erase`](../../rust/doclang/src/editing.rs#L310), [`DoclangDocument.validate`](../../rust/doclang/src/validation.rs#L85), [`ValidationReport`](../../rust/doclang/src/validation.rs#L28), [`DoclangDocument.xml`](../../rust/doclang/src/document.rs#L124), [`DoclangDocument::from_xml`](../../rust/doclang/src/document.rs#L103)
 
 ### More ways to build and inspect the tree
 
@@ -95,6 +95,44 @@ The heading now has `level="2"` and the text serializes as `Costs &amp; savings`
 Select a non-root element such as `/doclang[1]/text[1]`. The document root and `text()[1]` character runs are invalid targets. Use the returned XPath if the tag changes. For example, replacing the heading above with a text element gives it `/doclang[1]/text[1]` and moves the original paragraph to `text[2]`. A successful edit invalidates open cursors. A failed replacement leaves the document and its review flags intact.
 
 **DCLX review** · Edit the main XML through [`DoclangXDocument::document`](../../rust/doclang/src/dclx_document.rs#L104). Check [`DoclangXDocument::annotations_stale`](../../rust/doclang/src/dclx_document.rs#L146) and [`DoclangXDocument::sidecars_stale`](../../rust/doclang/src/dclx_document.rs#L149). To rebuild the TOC, call [`DoclangXDocument::create_toc`](../../rust/doclang/src/dclx_document.rs#L236) with `force: true` in [`TocOptions`](../../rust/doclang/src/dclx_document.rs#L25). Even when the path stays the same, check instance offsets and the TOC’s text and levels. Saving is blocked by default until you review populated annotation tables and companion documents. Rebuilding the TOC only refreshes that sidecar. See [Save after edits](#save-after-edits).
+
+## Update element properties
+
+These four setters edit the selected element directly. This example changes the heading level, describes both the table and the picture, and copies the table’s cells into the chart. The original table keeps its own description.
+
+```rust
+use doclang::DoclangDocument;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let doc = DoclangDocument::from_xml(concat!(
+        r#"<doclang xmlns="https://www.doclang.ai/ns/v0" version="0.7">"#,
+        r#"<heading>Results</heading><picture><caption>Revenue</caption>"#,
+        r#"<src uri="sales.svg"/></picture><table><fcel/>Q1<fcel/>42<nl/></table></doclang>"#,
+    ))?;
+    let picture = "/doclang[1]/picture[1]";
+    let table = "/doclang[1]/table[1]";
+    doc.set_heading_level("/doclang[1]/heading[1]", 2)?;
+    doc.set_description(table, Some("Quarterly figures"))?;
+    doc.set_description(picture, Some("Q1 revenue was 42."))?;
+    doc.set_picture_classification(picture, "chart", Some("bar_chart"))?;
+    doc.set_picture_tabular(picture, Some(&doc.node_at(table)?))?;
+    print!("{}", doc.xml()?);
+    Ok(())
+}
+```
+
+| Method | Behavior |
+| --- | --- |
+| [`DoclangDocument::set_heading_level`](../../rust/doclang/src/editing.rs#L263) | Set a positive heading level. Inline formatting and text stay intact. |
+| [`DoclangDocument::set_description`](../../rust/doclang/src/editing.rs#L273) | Set or replace the host’s [description](../../spec.md#description). Pass `None` to remove it. Captions and descriptions inside cells or list items stay intact. |
+| [`DoclangDocument::set_picture_classification`](../../rust/doclang/src/editing.rs#L294) | Set the picture class to `chart` or `undefined` and optionally set a [label](../../spec.md#recommended-labels). Pass `None` for the label to preserve it, or pass `Some("")` to remove it. |
+| [`DoclangDocument::set_picture_tabular`](../../rust/doclang/src/editing.rs#L284) | Copy the cell data from a table node and set the picture class to `chart`. Pass `None` to clear the data while keeping the class and label. |
+
+**Other API links** · [`DoclangDocument::from_xml`](../../rust/doclang/src/document.rs#L103), [`DoclangDocument::node_at`](../../rust/doclang/src/editing.rs#L247), [`DoclangDocument::xml`](../../rust/doclang/src/document.rs#L124)
+
+The [picture schema](../../doclang/doclang.xsd#L257) distinguishes the class from the label. For example, use `chart` with `bar_chart`, or `undefined` with `photograph`. Clear existing tabular data before switching away from `chart`. A wrong target type or conflicting class returns an error and leaves the document unchanged.
+
+On a DCLX document, these edits use the same [review checks](#save-after-edits) as replacement. After a heading level change, [rebuild the TOC](#generate-a-table-of-contents) to reflect the new level.
 
 ## Round-trip an archive
 

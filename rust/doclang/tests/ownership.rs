@@ -62,6 +62,37 @@ fn replace_uses_detached_nodes_and_invalidates_the_dclx_toc() -> Result<()> {
 }
 
 #[test]
+fn document_setters_preserve_content_and_review_state() -> Result<()> {
+    let mut archive = DoclangXDocument::from_document(&DoclangDocument::empty()?)?;
+    let doc = archive.document().clone();
+    let h = doc.append_child(ROOT, &Node::heading("Intro", 1)?)?;
+    let p = doc.append_child(ROOT, &Node::picture("sales.svg")?)?;
+    archive.create_toc(Default::default())?;
+    assert!(doc.set_heading_level(&p, 2).is_err());
+    assert!(!archive.sidecars_stale()?);
+    doc.set_heading_level(&h, 3)?;
+    assert!(archive.sidecars_stale()?);
+    doc.set_description(&p, Some("Sales & costs"))?;
+    doc.set_picture_classification(&p, "chart", Some("bar_chart"))?;
+    let table = Node::table(1, 1)?;
+    table.table_set_cell(0, 0, &Node::text("42")?)?;
+    doc.set_picture_tabular(&p, Some(&table))?;
+    drop(table);
+    assert!(doc.xml()?.contains("42"));
+    assert!(doc
+        .set_picture_classification(&p, "undefined", None)
+        .is_err());
+    assert!(doc.validate(Default::default())?.ok);
+    doc.set_picture_tabular(&p, None)?;
+    doc.set_picture_classification(&p, "undefined", Some(""))?;
+    doc.set_description(&p, None)?;
+    let xml = doc.xml()?;
+    assert!(xml.contains("level=\"3\"") && xml.contains("sales.svg"));
+    assert!(!xml.contains("<description") && !xml.contains("<tabular") && !xml.contains("<label"));
+    Ok(())
+}
+
+#[test]
 fn aliases_retain_the_engine_and_snapshots_own_their_data() -> Result<()> {
     let doc = DoclangDocument::empty()?;
     let alias = doc.clone();

@@ -19,6 +19,7 @@
 #include <doclang/utils/hash.h>
 #include <doclang/content.h>
 #include <doclang/dclg_node.h>
+#include <doclang/dclg_node/element_edits.h>
 #include <doclang/version.h>
 #include <doclang/vocabulary.h>
 #include <doclang/validation/full.h>
@@ -78,6 +79,13 @@ namespace doclang::native
     std::string replace(std::string_view element_path, const dclg_node& node);
     void erase(std::string_view element_path);
 
+    /* element properties */
+    void set_heading_level(std::string_view xpath, std::size_t level);
+    void set_description(std::string_view xpath, std::optional<std::string_view> text);
+    void set_picture_tabular(std::string_view xpath, const dclg_node* table);
+    void set_picture_classification(std::string_view xpath, std::string_view picture_class,
+                                    std::optional<std::string_view> label);
+
     /* validation */
     validation_report validate(validation_options options = {}) const;
     std::tuple<bool, std::string> is_valid(validation_options options = {}) const;
@@ -93,6 +101,7 @@ namespace doclang::native
 
     /* path helpers */
     pugi::xml_node require_element(std::string_view path) const;
+    dclg_node copy_element(std::string_view path, element_tag expected) const;
     static std::string path_of(pugi::xml_node node);
 
   private:
@@ -362,6 +371,55 @@ namespace doclang::native
         throw std::runtime_error("could not delete DocLang element");
       }
     mark_edited();
+  }
+
+  inline dclg_node dclg_document::copy_element(std::string_view path, element_tag expected) const
+  {
+    const auto target = require_element(path);
+    if(not validation_detail::named(target, to_string_view(expected), true))
+      {
+        throw std::invalid_argument("DocLang path must select a " + to_string(expected));
+      }
+    return dclg_node::copy_of(target);
+  }
+
+  inline void dclg_document::set_heading_level(std::string_view xpath, std::size_t level)
+  {
+    if(level == 0)
+      {
+        throw std::invalid_argument("heading level must be positive");
+      }
+    auto heading = copy_element(xpath, element_tag::heading);
+    heading.set_attribute(attribute_name::level, std::to_string(level));
+    replace(xpath, heading);
+  }
+
+  inline void dclg_document::set_description(std::string_view xpath,
+                                             std::optional<std::string_view> text)
+  {
+    auto element = node_at(xpath);
+    if(editing_detail::set_description(element.root(), text))
+      {
+        replace(xpath, element);
+      }
+  }
+
+  inline void dclg_document::set_picture_tabular(std::string_view xpath, const dclg_node* table)
+  {
+    auto picture = copy_element(xpath, element_tag::picture);
+    if(editing_detail::set_picture_tabular(picture, table))
+      {
+        replace(xpath, picture);
+      }
+  }
+
+  inline void dclg_document::set_picture_classification(std::string_view xpath,
+                                                        std::string_view picture_class,
+                                                        std::optional<std::string_view> label)
+  {
+    auto picture = copy_element(xpath, element_tag::picture);
+    editing_detail::set_picture_classification(picture, picture_class, label);
+    replace(xpath, picture);
   }
 
   inline validation_report dclg_document::validate(validation_options options) const

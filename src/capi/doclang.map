@@ -27,6 +27,10 @@
     dclg_document_release;
     dclg_document_replace;
     dclg_document_retain;
+    dclg_document_set_description;
+    dclg_document_set_heading_level;
+    dclg_document_set_picture_classification;
+    dclg_document_set_picture_tabular;
     dclg_document_valid;
     dclg_document_validate;
     dclg_document_version;

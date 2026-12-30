@@ -493,6 +493,35 @@ unsafe extern "C" {
     ) -> dclg_status;
 }
 unsafe extern "C" {
+    pub fn dclg_document_set_heading_level(
+        self_: *mut dclg_document,
+        xpath: dclg_span,
+        level: usize,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_set_description(
+        self_: *mut dclg_document,
+        xpath: dclg_span,
+        description: *const dclg_span,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_set_picture_tabular(
+        self_: *mut dclg_document,
+        xpath: dclg_span,
+        table: *const dclg_node,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_set_picture_classification(
+        self_: *mut dclg_document,
+        xpath: dclg_span,
+        picture_class: dclg_span,
+        label: *const dclg_span,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
     pub fn dclg_document_erase(self_: *mut dclg_document, xpath: dclg_span) -> dclg_status;
 }
 unsafe extern "C" {

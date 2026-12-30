@@ -617,6 +617,11 @@ namespace doclang
     std::string insert_before(std::string_view xpath, const Node& content);
     std::string insert_after(std::string_view xpath, const Node& content);
     std::string replace(std::string_view xpath, const Node& content);
+    void set_heading_level(std::string_view xpath, std::size_t level);
+    void set_description(std::string_view xpath, std::optional<std::string_view> text);
+    void set_picture_tabular(std::string_view xpath, const std::optional<Node>& table);
+    void set_picture_classification(std::string_view xpath, std::string_view picture_class,
+                                    std::optional<std::string_view> label = std::nullopt);
     void erase(std::string_view xpath);
     static DoclangDocument empty();
     bool valid() const;
@@ -937,6 +942,31 @@ namespace doclang
     dclg_buffer* out = nullptr;
     detail::check(dclg_document_replace(get(), detail::span(xpath), content.get(), &out));
     return detail::string_result(out);
+  }
+  inline void DoclangDocument::set_heading_level(std::string_view xpath, std::size_t level)
+  {
+    detail::check(dclg_document_set_heading_level(get(), detail::span(xpath), level));
+  }
+  inline void DoclangDocument::set_description(std::string_view xpath,
+                                               std::optional<std::string_view> text)
+  {
+    const auto value = detail::span(text.value_or(""));
+    detail::check(
+        dclg_document_set_description(get(), detail::span(xpath), text ? &value : nullptr));
+  }
+  inline void DoclangDocument::set_picture_tabular(std::string_view xpath,
+                                                   const std::optional<Node>& table)
+  {
+    detail::check(dclg_document_set_picture_tabular(get(), detail::span(xpath),
+                                                    table ? table->get() : nullptr));
+  }
+  inline void DoclangDocument::set_picture_classification(std::string_view xpath,
+                                                          std::string_view picture_class,
+                                                          std::optional<std::string_view> label)
+  {
+    const auto value = detail::span(label.value_or(""));
+    detail::check(dclg_document_set_picture_classification(
+        get(), detail::span(xpath), detail::span(picture_class), label ? &value : nullptr));
   }
   inline void DoclangDocument::erase(std::string_view xpath)
   {

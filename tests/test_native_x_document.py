@@ -274,6 +274,68 @@ def test_replace_heading_requires_toc_refresh_and_checks_broken_targets():
     assert doc.write_bytes()
 
 
+def test_convenience_edits_share_dclx_review_checks():
+    doc = DoclangXDocument(
+        '<doclang><heading>Title</heading><picture><caption>Chart</caption><src uri="sales.svg"/></picture>'
+        "<table><fcel/>10<nl/></table></doclang>"
+    )
+    h = "/doclang[1]/heading[1]"
+    p = "/doclang[1]/picture[1]"
+    t = "/doclang[1]/table[1]"
+    doc.append_property({"type": "topic", "xpath": h, "label": "sales", "confidence": 1.0})
+    assert doc.create_toc(with_pictures=True)
+    before = doc.xml()
+    cursor = iter(doc)
+    with pytest.raises(ValueError, match="positive"):
+        doc.set_heading_level(h, 0)
+    with pytest.raises(ValueError):
+        doc.set_heading_level(t, 1)
+    with pytest.raises(ValueError):
+        doc.set_description(p + "/src[1]", "Invalid")
+    with pytest.raises(ValueError):
+        doc.set_picture_tabular(p, DoclangTextNode("Bad"))
+    with pytest.raises(ValueError):
+        doc.set_picture_classification(h, "chart")
+    with pytest.raises(ValueError):
+        doc.set_picture_classification(p, "bar_chart")
+    with pytest.raises(IndexError):
+        doc.set_description("/doclang[1]/table[2]", "Missing")
+    doc.set_picture_tabular(p, None)
+    doc.set_description(t, None)
+    assert doc.xml() == before
+    assert not doc.annotations_stale() and not doc.sidecars_stale()
+    assert next(cursor)["text"] == "Title"
+
+    for update in (
+        lambda: doc.set_heading_level(h, 2),
+        lambda: doc.set_description(t, "Sales"),
+        lambda: doc.set_picture_tabular(p, doc.node_at(t)),
+        lambda: doc.set_picture_classification(p, "chart", "line_chart"),
+    ):
+        update()
+        assert doc.annotations_stale() and doc.sidecars_stale()
+        with pytest.raises(ValueError):
+            doc.write_bytes()
+        assert doc.create_toc(with_pictures=True, force=True)
+        assert doc.annotations_stale() and not doc.sidecars_stale()
+        doc.set_properties(doc.properties())
+        assert not doc.annotations_stale()
+    with pytest.raises(RuntimeError, match="changed during iteration"):
+        next(cursor)
+    before = doc.xml()
+    with pytest.raises(ValueError, match="tabular"):
+        doc.set_picture_classification(p, "undefined", "photograph")
+    assert doc.xml() == before
+    assert not doc.annotations_stale() and not doc.sidecars_stale()
+    restored = DoclangXDocument()
+    assert restored.read_bytes(doc.write_bytes())
+    toc = restored.get(R.TABLE_OF_CONTENTS)
+    assert toc is not None and 'level="2"' in toc.xml()
+    assert toc.at(xpath="/doclang[1]/heading[2]", mode="text") == "Chart"
+    assert 'value="line_chart"' in restored.xml()
+    assert restored.at(xpath=t + "/description[1]", mode="text") == "Sales"
+
+
 def test_create_toc_no_matches_and_errors():
     with pytest.raises(ValueError):
         DoclangXDocument().create_toc()

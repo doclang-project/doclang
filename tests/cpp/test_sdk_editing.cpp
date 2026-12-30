@@ -71,6 +71,37 @@ namespace
     CHECK_THROWS_AS(rich.set_text("flatten"), InvalidArgument);
     CHECK(rich.to_xml() == before);
   }
+  void document_setters()
+  {
+    auto doc = DoclangDocument::empty();
+    const auto h = doc.append_child("/doclang[1]", Heading("Title", 1));
+    const auto pic = doc.append_child("/doclang[1]", Picture("image.png"));
+    doc.set_heading_level(h, 2);
+    CHECK(doc.at(h, "doclang").find("level=\"2\"") != std::string::npos);
+    doc.set_description(pic, "Sales & costs");
+    doc.set_picture_classification(pic, "chart", "bar_chart");
+    Table table(1, 1);
+    table.set_cell(0, 0, Text("42"));
+    doc.set_picture_tabular(pic, table);
+    table.clear_cell(0, 0);
+    CHECK(doc.xml().find("42") != std::string::npos);
+    CHECK(doc.validate().ok());
+    const auto before = doc.xml();
+    auto cursor = doc.children();
+    CHECK_THROWS_AS(doc.set_heading_level(h, 0), InvalidArgument);
+    CHECK_THROWS_AS(doc.set_description(pic + "/src[1]", "bad"), InvalidArgument);
+    CHECK_THROWS_AS(doc.set_picture_tabular(pic, Text()), InvalidArgument);
+    CHECK_THROWS_AS(doc.set_picture_classification(pic, "undefined"), InvalidArgument);
+    CHECK(doc.xml() == before);
+    CHECK(cursor.next()->text == "Title");
+    doc.set_picture_tabular(pic, std::nullopt);
+    CHECK_THROWS_AS(cursor.next(), StaleCursor);
+    doc.set_picture_classification(pic, "undefined", "");
+    doc.set_description(pic, std::nullopt);
+    CHECK(doc.xml().find("label") == std::string::npos);
+    CHECK(doc.xml().find("description") == std::string::npos);
+    CHECK(doc.validate().ok());
+  }
   void typed()
   {
     CHECK(Text("X").name() == "text");
@@ -123,5 +154,6 @@ int main()
   return test_support::run({ { "generic", generic_nodes },
                              { "edits", paths },
                              { "replacement", replacement },
+                             { "setters", document_setters },
                              { "typed", typed } });
 }

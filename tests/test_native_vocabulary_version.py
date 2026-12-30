@@ -39,6 +39,32 @@ def test_vocabulary_covers_schema_elements_and_attributes():
     assert xml_name(AttributeName.class_) == "class"
 
 
+def test_description_hosts_match_schema():
+    schema = ElementTree.parse(Path(__file__).resolve().parents[1] / "doclang" / "doclang.xsd")
+    ns = {"xs": "http://www.w3.org/2001/XMLSchema"}
+    types = {f"dl:{t.attrib['name']}": t for t in schema.findall("xs:complexType", ns)}
+
+    def has_element_head(declaration):
+        if declaration.find(".//xs:group[@ref='dl:element_head']", ns) is not None:
+            return True
+        extension = declaration.find(".//xs:extension", ns)
+        base = declaration.get("type") if extension is None else extension.get("base")
+        return base in types and has_element_head(types[base])
+
+    for element in schema.findall("xs:element", ns):
+        name = element.attrib["name"]
+        if name == "doclang":
+            continue
+        doc = DoclangDocument.empty()
+        path = doc.append_child("/doclang[1]", DoclangNode.element(name))
+        if has_element_head(element):
+            doc.set_description(path, "Details")
+            assert doc.at(xpath=path + "/description[1]", mode="text") == "Details"
+        else:
+            with pytest.raises(ValueError, match="does not support a description"):
+                doc.set_description(path, "Details")
+
+
 @pytest.mark.parametrize(
     ("short", "long"),
     [

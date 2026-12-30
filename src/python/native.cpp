@@ -386,6 +386,12 @@ namespace
         .def("insert_after", &DoclangDocument::insert_after, "sibling_xpath"_a, "node"_a)
         .def("node_at", &DoclangDocument::node_at, "xpath"_a)
         .def("replace", &DoclangDocument::replace, "xpath"_a, "node"_a)
+        .def("set_heading_level", &DoclangDocument::set_heading_level, "xpath"_a, "level"_a)
+        .def("set_description", &DoclangDocument::set_description, "xpath"_a, "text"_a.none())
+        .def("set_picture_tabular", &DoclangDocument::set_picture_tabular, "xpath"_a,
+             "table"_a.none())
+        .def("set_picture_classification", &DoclangDocument::set_picture_classification, "xpath"_a,
+             "picture_class"_a, "label"_a = nb::none())
         .def("delete", &DoclangDocument::erase, "xpath"_a)
         .def("validate", &validate, "allow_empty_namespace"_a = false, "xsd_only"_a = false,
              "schematron_only"_a = false)

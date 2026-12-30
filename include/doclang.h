@@ -268,6 +268,20 @@ extern "C"
   /* Copy content into the selected non-root element's position. Return its new XPath. */
   DCLG_API dclg_status dclg_document_replace(dclg_document* self, dclg_span xpath,
                                              const dclg_node* content, dclg_buffer** out);
+  /* XPath setters target existing elements. A heading level must be positive. */
+  DCLG_API dclg_status dclg_document_set_heading_level(dclg_document* self, dclg_span xpath,
+                                                       size_t level);
+  /* A null pointer removes the host description. An empty span sets empty text. */
+  DCLG_API dclg_status dclg_document_set_description(dclg_document* self, dclg_span xpath,
+                                                     const dclg_span* description);
+  /* Copy the table body and select class "chart". NULL clears only the tabular data. */
+  DCLG_API dclg_status dclg_document_set_picture_tabular(dclg_document* self, dclg_span xpath,
+                                                         const dclg_node* table);
+  /* The class is "chart" or "undefined". A null label preserves it, an empty label removes it. */
+  DCLG_API dclg_status dclg_document_set_picture_classification(dclg_document* self,
+                                                                dclg_span xpath,
+                                                                dclg_span picture_class,
+                                                                const dclg_span* label);
   DCLG_API dclg_status dclg_document_erase(dclg_document* self, dclg_span xpath);
   DCLG_API dclg_status dclg_picture_set_src(dclg_node* self, dclg_span value);
   DCLG_API dclg_status dclg_picture_set_caption(dclg_node* self, dclg_span value);

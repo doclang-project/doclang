@@ -186,6 +186,34 @@ extern "C"
     return buffer_result(out,
                          [&] { return required(self).value->replace(text(xpath), node(content)); });
   }
+  dclg_status dclg_document_set_heading_level(dclg_document* self, dclg_span xpath, size_t level)
+  {
+    return call([&] { required(self).value->set_heading_level(text(xpath), level); });
+  }
+  dclg_status dclg_document_set_description(dclg_document* self, dclg_span xpath,
+                                            const dclg_span* description)
+  {
+    return call([&] {
+      required(self).value->set_description(
+          text(xpath), description ? std::optional(text(*description)) : std::nullopt);
+    });
+  }
+  dclg_status dclg_document_set_picture_tabular(dclg_document* self, dclg_span xpath,
+                                                const dclg_node* table)
+  {
+    return call([&] {
+      required(self).value->set_picture_tabular(text(xpath), table ? &node(table) : nullptr);
+    });
+  }
+  dclg_status dclg_document_set_picture_classification(dclg_document* self, dclg_span xpath,
+                                                       dclg_span picture_class,
+                                                       const dclg_span* label)
+  {
+    return call([&] {
+      required(self).value->set_picture_classification(
+          text(xpath), text(picture_class), label ? std::optional(text(*label)) : std::nullopt);
+    });
+  }
   dclg_status dclg_document_erase(dclg_document* self, dclg_span xpath)
   {
     return call([&] { (*required(self).value).erase(text(xpath)); });

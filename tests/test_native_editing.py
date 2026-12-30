@@ -1,5 +1,6 @@
 """Authoring and editing behavior of the native DocLang API."""
 
+from xml.etree import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
@@ -134,6 +135,116 @@ def test_failed_replacements_preserve_cursor_and_xml():
         assert not node.validate_in(doc, InsertionSite.replace(target)).ok()
     assert doc.xml() == original
     assert next(cursor)["text"] == "first"
+
+
+def test_document_setters_keep_heading_and_picture_content():
+    doc = DoclangDocument.empty()
+    h = doc.append_child("/doclang[1]", DoclangNode.from_xml('<heading level="1">See <bold>this</bold></heading>'))
+    p = doc.append_child(
+        "/doclang[1]",
+        DoclangNode.from_xml(
+            "<picture><caption>Chart</caption><summary>Summary</summary><custom/>"
+            '<src uri="plot.svg"/><text>Visible</text></picture>'
+        ),
+    )
+    before = doc.at(xpath=h, mode="doclang")
+    doc.set_heading_level(xpath=h, level=3)
+    doc.set_description(xpath=p, text="Sales & costs")
+    doc.set_picture_classification(xpath=p, picture_class="chart", label="bar_chart")
+    doc.set_picture_classification(p, "chart")  # Preserve the subclass.
+    table = DoclangTableNode(1, 1)
+    table.set_cell(0, 0, DoclangTextNode("42"))
+    doc.set_picture_tabular(xpath=p, table=table)
+    table.clear_cell(0, 0)
+    assert doc.validate().ok()
+    assert 'level="1"' in before
+    assert doc.at(xpath=h, mode="doclang") == before.replace('level="1"', 'level="3"')
+    picture = ET.fromstring(doc.at(xpath=p, mode="doclang"))
+    assert [c.tag for c in picture] == [
+        "label",
+        "caption",
+        "description",
+        "summary",
+        "custom",
+        "src",
+        "tabular",
+        "text",
+    ]
+    assert picture[0].get("value") == "bar_chart"
+    assert picture[2].text == "Sales & costs"
+    assert picture[5].get("uri") == "plot.svg" and "42" in "".join(picture[6].itertext())
+    assert picture[7].text == "Visible"
+    doc.set_picture_tabular(p, None)
+    doc.set_picture_classification(p, "undefined", "photograph")
+    assert 'value="photograph"' in doc.xml()
+    doc.set_picture_classification(p, "undefined", "")
+    doc.set_description(p, None)
+    assert all(tag not in doc.xml() for tag in ("<tabular", "<description", "<label"))
+    assert doc.validate().ok()
+
+
+def test_description_stops_at_cell_or_item_metadata():
+    doc = DoclangDocument.empty()
+    table = doc.append_child(
+        "/doclang[1]",
+        DoclangNode.from_xml(
+            "<table>\n  <caption>Title</caption>\n  <summary>Totals</summary>\n"
+            "  <fcel/><description>Cell</description>First<nl/></table>"
+        ),
+    )
+    items = doc.append_child(
+        "/doclang[1]", DoclangNode.from_xml("<list><ldiv/><description>Item</description>One</list>")
+    )
+    for path, inner in ((table, "Cell"), (items, "Item")):
+        doc.set_description(path, "Draft")
+        doc.set_description(path, "Reviewed")
+        fragment = doc.at(xpath=path, mode="doclang")
+        assert [d.text for d in ET.fromstring(fragment).findall("description")] == ["Reviewed", inner]
+        doc.set_description(path, None)
+        doc.set_description(path, None)
+        assert doc.at(xpath=path + "/description[1]", mode="text") == inner
+    doc.set_description(table, "Table metadata")
+    pic = doc.append_child("/doclang[1]", DoclangPictureNode())
+    doc.set_description(pic, "Image metadata")
+    doc.set_picture_tabular(pic, doc.node_at(table))
+    doc.set_picture_tabular(pic, doc.node_at(table))
+    fragment = doc.at(xpath=pic, mode="doclang")
+    assert '<picture class="chart">' in fragment
+    assert fragment.count("<tabular>") == 1 and fragment.index("Image metadata") < fragment.index("<tabular>")
+    assert "Cell" in fragment and "First" in fragment
+    assert all(value not in fragment for value in ("Title", "Totals", "Table metadata"))
+    assert doc.validate().ok()
+
+
+def test_description_distinguishes_empty_text_from_removal():
+    doc = DoclangDocument.empty()
+    path = doc.append_child("/doclang[1]", DoclangTextNode("Body"))
+    doc.set_description(path, "")
+    assert doc.node_at(path + "/description[1]").name() == "description"
+    doc.set_description(path, "Derived <description>")
+    assert doc.at(xpath=path + "/description[1]", mode="text") == "Derived <description>"
+    doc.set_description(path, None)
+    assert doc.at(xpath=path) == "Body"
+    assert "<description" not in doc.xml()
+
+
+def test_detached_picture_keeps_all_metadata_before_src_and_tabular():
+    picture = DoclangPictureNode()
+    picture.set_caption("Chart")
+    picture.append_child(DoclangNode.from_xml("<description>Derived</description>"))
+    picture.append_child(DoclangNode.from_xml("<summary>Short</summary>"))
+    picture.append_child(DoclangTextNode("Body"))
+    picture.set_tabular(DoclangTableNode(1, 1))
+    picture.set_src("plot.svg")
+    assert picture.is_valid() == (True, "")
+    assert [child.tag for child in ET.fromstring(picture.to_xml())] == [
+        "caption",
+        "description",
+        "summary",
+        "src",
+        "tabular",
+        "text",
+    ]
 
 
 def test_list_item_ranges_and_table_grid():

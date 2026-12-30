@@ -1,7 +1,43 @@
 #include "check.h"
 
+static int document_setters(void)
+{
+  const char xml[]
+      = "<doclang><heading>Old</heading><picture><src uri=\"p.svg\"/></picture></doclang>";
+  const dclg_span h = span("/doclang[1]/heading[1]");
+  const dclg_span p = span("/doclang[1]/picture[1]");
+  const dclg_span label = span("bar_chart");
+  const dclg_span desc = span("Quarterly sales");
+  const dclg_span empty = span("");
+  dclg_document* doc = NULL;
+  dclg_node* table = NULL;
+  dclg_buffer* out = NULL;
+  CHECK(dclg_document_empty(&doc) == DCLG_OK);
+  CHECK(dclg_document_read_xml(doc, xml, sizeof xml - 1) == DCLG_OK);
+  CHECK(dclg_document_set_heading_level(doc, h, 0) == DCLG_INVALID_ARGUMENT);
+  CHECK(dclg_document_set_heading_level(doc, h, 3) == DCLG_OK);
+  CHECK(dclg_document_set_heading_level(doc, p, 2) == DCLG_INVALID_ARGUMENT);
+  CHECK(dclg_document_set_description(doc, p, &desc) == DCLG_OK);
+  CHECK(dclg_document_at(doc, span("/doclang[1]/picture[1]/description[1]"), span("text"), &out)
+        == DCLG_OK);
+  CHECK(dclg_buffer_size(out) == desc.size && !memcmp(dclg_buffer_data(out), desc.data, desc.size));
+  dclg_buffer_release(out);
+  CHECK(dclg_table_create(1, 1, &table) == DCLG_OK);
+  CHECK(dclg_document_set_picture_classification(doc, p, span("chart"), &label) == DCLG_OK);
+  CHECK(dclg_document_set_picture_tabular(doc, p, table) == DCLG_OK);
+  dclg_node_release(table);
+  CHECK(dclg_document_set_picture_classification(doc, p, span("undefined"), NULL)
+        == DCLG_INVALID_ARGUMENT);
+  CHECK(dclg_document_set_picture_tabular(doc, p, NULL) == DCLG_OK);
+  CHECK(dclg_document_set_picture_classification(doc, p, span("undefined"), &empty) == DCLG_OK);
+  CHECK(dclg_document_set_description(doc, p, NULL) == DCLG_OK);
+  dclg_document_release(doc);
+  return 0;
+}
+
 int main(void)
 {
+  CHECK(document_setters() == 0);
   dclg_document* doc = NULL;
   dclg_node* a = NULL;
   dclg_node* holder = NULL;
