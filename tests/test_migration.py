@@ -707,6 +707,18 @@ def test_cue_blocks_without_a_start_time_are_dropped():
     assert changes == [("dropped", "/doclang/track/bdiv[1]"), ("dropped", "/doclang/track/bdiv[3]")]
 
 
+@pytest.mark.parametrize(
+    "timestamp",
+    [
+        '<!--note--><seconds value="1"/>',
+        '<minutes value="1"/><?note here?><seconds value="2"/>',
+    ],
+)
+def test_comments_and_processing_instructions_do_not_interrupt_a_cue_start_time(timestamp):
+    track = f"<track><bdiv/>{timestamp}First</track>"
+    assert _from_next(track) == (track, [])
+
+
 def test_track_without_times_is_dropped():
     xml, changes = _from_next(f"<track><bdiv/><voice>A</voice>Hi.</track>{TRACK}")
     assert xml == TRACK
@@ -720,8 +732,9 @@ def test_track_without_times_is_dropped():
         '<track><bdiv/><seconds value="2"/><chapter>A</chapter><bdiv/><seconds value="2"/><chapter>B</chapter></track>',
         '<track><bdiv/><seconds value="5"/>b<bdiv/>c<bdiv/><seconds value="2"/>a</track>',
         '<track><bdiv/><minutes value="1"/><seconds value="0"/>b<bdiv/><seconds value="59"/><msecs value="999"/>a</track>',
+        '<track><bdiv/><seconds value="1"/><!--note--><msecs value="1"/>a<bdiv/><seconds value="1"/>b</track>',
     ],
-    ids=["cue blocks", "chapters", "after dropping a cue block", "units"],
+    ids=["cue blocks", "chapters", "after dropping a cue block", "units", "comment before milliseconds"],
 )
 def test_track_out_of_order_is_dropped(track):
     assert _from_next(track) == ("", [("dropped", "/doclang/track")])
