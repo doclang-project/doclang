@@ -46,6 +46,31 @@ namespace
     CHECK_THROWS_AS(d.insert_after(parent, node), InvalidArgument);
     CHECK(d.xml() == saved);
   }
+  void replacement()
+  {
+    auto doc = DoclangDocument::empty();
+    const auto path = doc.append_child("/doclang[1]", Heading("Before", 1));
+    auto cursor = doc.children();
+    auto heading = doc.node_at(path);
+    heading.set_attribute(AttributeName::level, "2");
+    heading.set_text("After & more");
+    CHECK(heading.validate_in(doc, InsertionSite::replace(path)).ok());
+    CHECK_THROWS_AS(doc.replace("/doclang[1]", heading), InvalidArgument);
+    CHECK_THROWS_AS(doc.node_at(path + "/text()[1]"), InvalidArgument);
+    CHECK(doc.at(path) == "Before");
+    CHECK(cursor.next()->text == "Before");
+    CHECK(doc.replace(path, heading) == path);
+    CHECK_THROWS_AS(cursor.next(), StaleCursor);
+    heading.set_text("detached");
+    CHECK(doc.at(path) == "After & more");
+    CHECK(doc.at(path, "doclang").find("level=\"2\"") != std::string::npos);
+    CHECK(doc.replace(path, Text("Body")) == "/doclang[1]/text[1]");
+    CHECK_THROWS_AS(doc.node_at(path), OutOfRange);
+    auto rich = Node::from_xml("<text>Hello <bold>world</bold></text>");
+    const auto before = rich.to_xml();
+    CHECK_THROWS_AS(rich.set_text("flatten"), InvalidArgument);
+    CHECK(rich.to_xml() == before);
+  }
   void typed()
   {
     CHECK(Text("X").name() == "text");
@@ -95,6 +120,8 @@ namespace
 }
 int main()
 {
-  return test_support::run(
-      { { "generic", generic_nodes }, { "edits", paths }, { "typed", typed } });
+  return test_support::run({ { "generic", generic_nodes },
+                             { "edits", paths },
+                             { "replacement", replacement },
+                             { "typed", typed } });
 }

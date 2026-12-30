@@ -125,6 +125,10 @@ extern "C"
   {
     return call([&] { node(self).remove_attribute(text(name)); });
   }
+  dclg_status dclg_node_set_text(dclg_node* self, dclg_span text_value)
+  {
+    return call([&] { node(self).set_text(text(text_value)); });
+  }
   dclg_status dclg_node_append_text(dclg_node* self, dclg_span text_value)
   {
     return call([&] { node(self).append_text(text(text_value)); });
@@ -168,6 +172,19 @@ extern "C"
   {
     return buffer_result(
         out, [&] { return (*required(self).value).insert_after(text(xpath), node(content)); });
+  }
+  dclg_status dclg_document_node_at(const dclg_document* self, dclg_span xpath, dclg_node** out)
+  {
+    return result(out, [&] {
+      return new dclg_node{ std::make_unique<native::dclg_node>(
+          required(self).value->node_at(text(xpath))) };
+    });
+  }
+  dclg_status dclg_document_replace(dclg_document* self, dclg_span xpath, const dclg_node* content,
+                                    dclg_buffer** out)
+  {
+    return buffer_result(out,
+                         [&] { return required(self).value->replace(text(xpath), node(content)); });
   }
   dclg_status dclg_document_erase(dclg_document* self, dclg_span xpath)
   {

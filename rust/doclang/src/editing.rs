@@ -96,6 +96,10 @@ impl Node {
     pub fn remove_attribute(&self, name: &str) -> Result<()> {
         unsafe { check(sys::dclg_node_remove_attribute(self.ptr(), span(name))) }
     }
+    /// Replace direct text, keeping head elements. Rejects inline or structural children.
+    pub fn set_text(&self, text_value: &str) -> Result<()> {
+        unsafe { check(sys::dclg_node_set_text(self.ptr(), span(text_value))) }
+    }
     pub fn append_text(&self, text_value: &str) -> Result<()> {
         unsafe { check(sys::dclg_node_append_text(self.ptr(), span(text_value))) }
     }
@@ -234,6 +238,22 @@ impl DoclangDocument {
     }
     pub fn insert_after(&self, xpath: &str, content: &Node) -> Result<String> {
         string!(dclg_document_insert_after(
+            self.ptr(),
+            span(xpath),
+            content.ptr()
+        ))
+    }
+    /// Return an independent copy of a non-root element for editing.
+    pub fn node_at(&self, xpath: &str) -> Result<Node> {
+        Ok(Node(owned!(
+            dclg_node_release,
+            dclg_document_node_at(self.ptr(), span(xpath))
+        )))
+    }
+    /// Replace a non-root element with a copy of the node and return its new XPath.
+    /// Existing cursors are invalidated and populated DCLX annotations and sidecars need review.
+    pub fn replace(&self, xpath: &str, content: &Node) -> Result<String> {
+        string!(dclg_document_replace(
             self.ptr(),
             span(xpath),
             content.ptr()

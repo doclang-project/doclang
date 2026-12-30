@@ -9,6 +9,7 @@
 #include <pugixml.hpp>
 
 #include <doclang/content.h>
+#include <doclang/validation/rules.h>
 #include <doclang/vocabulary.h>
 
 namespace doclang::native
@@ -28,6 +29,7 @@ namespace doclang::native
     static dclg_node element(std::string_view name);
     static dclg_node element(element_tag tag);
     static dclg_node from_xml(std::string_view fragment);
+    static dclg_node copy_of(pugi::xml_node element);
     pugi::xml_node root() const;
     std::string name() const;
     std::string to_xml() const;
@@ -38,6 +40,7 @@ namespace doclang::native
     void remove_attribute(std::string_view name);
     void remove_attribute(attribute_name name);
     void append_text(std::string_view value);
+    void set_text(std::string_view value);
     void append_child(const dclg_node& child);
     void prepend_child(const dclg_node& child);
     void insert_before(std::string_view child_path, const dclg_node& sibling);
@@ -109,13 +112,24 @@ namespace doclang::native
     pugi::xml_document parsed;
     const auto status = parsed.load_buffer(fragment.data(), fragment.size(),
                                            pugi::parse_default | pugi::parse_ws_pcdata);
-    if(not status or not parsed.document_element() or parsed.document_element().next_sibling()
-       or std::string_view(parsed.document_element().name()) == "doclang")
+    if(not status or parsed.document_element().next_sibling())
+      {
+        throw std::invalid_argument("expected one DocLang element fragment");
+      }
+    return copy_of(parsed.document_element());
+  }
+
+  inline dclg_node dclg_node::copy_of(pugi::xml_node element)
+  {
+    if(element.type() != pugi::node_element or std::string_view(element.name()) == "doclang")
       {
         throw std::invalid_argument("expected one DocLang element fragment");
       }
     dclg_node result;
-    result.document.append_copy(parsed.document_element());
+    if(not result.document.append_copy(element))
+      {
+        throw std::runtime_error("could not copy DocLang element");
+      }
     return result;
   }
 
@@ -180,6 +194,40 @@ namespace doclang::native
     if(not text or not text.set_value(std::string(value).c_str()))
       {
         throw std::runtime_error("could not append text");
+      }
+  }
+
+  inline void dclg_node::set_text(std::string_view value)
+  {
+    auto element = root();
+    if(not element)
+      {
+        throw std::invalid_argument("node has no element root");
+      }
+    for(const auto child : element.children())
+      {
+        if(child.type() == pugi::node_element and not validation_detail::is_head(child, true))
+          {
+            throw std::invalid_argument(
+                "cannot replace text containing inline or structural elements");
+          }
+      }
+
+    // Preserve attributes and head elements, replacing all direct text and CDATA together.
+    pugi::xml_node replacement;
+    if(not value.empty())
+      {
+        append_text(value);
+        replacement = element.last_child();
+      }
+    for(auto child = element.first_child(); child != replacement;)
+      {
+        const auto next = child.next_sibling();
+        if(child.type() == pugi::node_pcdata or child.type() == pugi::node_cdata)
+          {
+            element.remove_child(child);
+          }
+        child = next;
       }
   }
 

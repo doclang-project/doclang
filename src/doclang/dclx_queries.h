@@ -69,7 +69,8 @@ namespace doclang::native
       }
     if(annotations_stale)
       {
-        add_error("stale_annotations", "annotations/", "annotation XPaths may be stale");
+        add_error("stale_annotations", "annotations/",
+                  "annotation XPaths or character offsets may be stale");
       }
     if(sidecars_stale)
       {

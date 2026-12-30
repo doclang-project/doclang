@@ -17,11 +17,13 @@ _dclg_document_insert_before
 _dclg_document_items
 _dclg_document_items_on_page
 _dclg_document_last_error
+_dclg_document_node_at
 _dclg_document_nodes
 _dclg_document_page_number
 _dclg_document_prepend_child
 _dclg_document_read_xml
 _dclg_document_release
+_dclg_document_replace
 _dclg_document_retain
 _dclg_document_valid
 _dclg_document_validate
@@ -64,6 +66,7 @@ _dclg_node_release
 _dclg_node_remove_attribute
 _dclg_node_retain
 _dclg_node_set_attribute
+_dclg_node_set_text
 _dclg_node_to_xml
 _dclg_node_validate_in
 _dclg_node_validate_local

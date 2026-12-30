@@ -211,6 +211,69 @@ def test_create_toc_does_not_review_stale_annotations():
     assert doc.properties() == rows
 
 
+def test_replace_text_requires_annotation_review_even_at_unchanged_xpath(tmp_path):
+    doc = DoclangXDocument()
+    assert doc.read(str(Path(__file__).parent / "conformance" / "annotations.dclx"))
+    assert doc.create_toc()
+    assert doc.set(R.SUMMARY, _document("<doclang><text>Summary</text></doclang>"))
+    instances = doc.instances()
+    path = instances[0]["xpath"]
+    text = doc.node_at(path)
+    text.set_text("New: FeSe is a material.")
+    with pytest.raises(IndexError):
+        doc.replace("/doclang[1]/text[99]", text)
+    assert not doc.annotations_stale() and not doc.sidecars_stale()
+    assert doc.replace(path, text) == path
+    assert doc.instances() == instances
+    assert doc.annotations_stale() and doc.sidecars_stale()
+    codes = {error["code"] for error in doc.validate_dclx()["errors"]}
+    assert {"stale_annotations", "stale_sidecars"} <= codes
+    output = tmp_path / "unreviewed.dclx"
+    assert not doc.write(str(output))
+    assert not output.exists()
+    with pytest.raises(ValueError, match="character offsets"):
+        doc.write_bytes()
+    assert doc.create_toc(force=True)
+    assert doc.sidecars_stale()  # The summary still needs review.
+    doc.clear(R.SUMMARY)
+    assert not doc.sidecars_stale() and doc.annotations_stale()
+    doc.set_properties(doc.properties())
+    doc.set_entities(doc.entities())
+    doc.set_relations(doc.relations())
+    assert doc.annotations_stale()  # The instance still points to the old offsets.
+    instances[0].update(char_i=5, char_j=9)
+    doc.set_instances(instances)
+    assert not doc.annotations_stale()
+    restored = DoclangXDocument()
+    assert restored.read_bytes(doc.write_bytes())
+    row = restored.instances()[0]
+    assert restored.at(xpath=row["xpath"])[row["char_i"] : row["char_j"]] == row["original"] == "FeSe"
+
+
+def test_replace_heading_requires_toc_refresh_and_checks_broken_targets():
+    doc = DoclangXDocument('<doclang><heading level="1">First</heading></doclang>')
+    assert doc.create_toc()
+    path = "/doclang[1]/heading[1]"
+    heading = doc.node_at(path)
+    heading.set_attribute("level", "3")
+    assert doc.replace(path, heading) == path
+    assert doc.sidecars_stale() and not doc.annotations_stale()
+    with pytest.raises(ValueError, match="sidecars"):
+        doc.write_bytes()
+    assert not doc.create_toc()
+    assert doc.sidecars_stale()
+    assert doc.create_toc(force=True)
+    toc = doc.get(R.TABLE_OF_CONTENTS)
+    assert toc is not None and 'level="3"' in toc.xml()
+    assert not doc.sidecars_stale()
+    assert doc.replace(path, DoclangTextNode("Body")) == "/doclang[1]/text[1]"
+    assert "invalid_toc_target" in {error["code"] for error in doc.validate_dclx()["errors"]}
+    with pytest.raises(ValueError, match="does not resolve"):
+        doc.write_bytes(allow_stale_sidecars=True)
+    assert doc.create_toc(force=True)
+    assert doc.write_bytes()
+
+
 def test_create_toc_no_matches_and_errors():
     with pytest.raises(ValueError):
         DoclangXDocument().create_toc()

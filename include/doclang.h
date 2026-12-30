@@ -245,6 +245,8 @@ extern "C"
   DCLG_API dclg_status dclg_node_to_xml(const dclg_node* self, dclg_buffer** out);
   DCLG_API dclg_status dclg_node_set_attribute(dclg_node* self, dclg_span name, dclg_span value);
   DCLG_API dclg_status dclg_node_remove_attribute(dclg_node* self, dclg_span name);
+  /* Replace direct text and CDATA while retaining head elements. Reject mixed content. */
+  DCLG_API dclg_status dclg_node_set_text(dclg_node* self, dclg_span text_value);
   DCLG_API dclg_status dclg_node_append_text(dclg_node* self, dclg_span text_value);
   DCLG_API dclg_status dclg_node_append_child(dclg_node* self, const dclg_node* content);
   DCLG_API dclg_status dclg_document_append_child(dclg_document* self, dclg_span xpath,
@@ -260,6 +262,12 @@ extern "C"
                                               const dclg_node* content);
   DCLG_API dclg_status dclg_document_insert_after(dclg_document* self, dclg_span xpath,
                                                   const dclg_node* content, dclg_buffer** out);
+  /* Return an owned, detached copy of a non-root element, released with dclg_node_release. */
+  DCLG_API dclg_status dclg_document_node_at(const dclg_document* self, dclg_span xpath,
+                                             dclg_node** out);
+  /* Copy content into the selected non-root element's position. Return its new XPath. */
+  DCLG_API dclg_status dclg_document_replace(dclg_document* self, dclg_span xpath,
+                                             const dclg_node* content, dclg_buffer** out);
   DCLG_API dclg_status dclg_document_erase(dclg_document* self, dclg_span xpath);
   DCLG_API dclg_status dclg_picture_set_src(dclg_node* self, dclg_span value);
   DCLG_API dclg_status dclg_picture_set_caption(dclg_node* self, dclg_span value);
@@ -294,6 +302,7 @@ extern "C"
 #define DCLG_PREPEND_CHILD 2
 #define DCLG_BEFORE 3
 #define DCLG_AFTER 4
+#define DCLG_REPLACE 5
   typedef struct dclg_report dclg_report;
   typedef struct dclg_report_view
   {

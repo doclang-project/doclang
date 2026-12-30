@@ -39,6 +39,7 @@ pub enum Insertion {
     PrependChild = sys::DCLG_PREPEND_CHILD,
     Before = sys::DCLG_BEFORE,
     After = sys::DCLG_AFTER,
+    Replace = sys::DCLG_REPLACE,
 }
 fn report(owner: Owned<sys::dclg_report>) -> Result<ValidationReport> {
     let raw = owner.ptr();

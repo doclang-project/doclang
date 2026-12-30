@@ -68,12 +68,14 @@ namespace doclang::native
     void iterate_picture_text(pugi::xml_node picture, callback_type&& callback) const;
 
     std::string at(std::string_view xpath, std::string_view mode = "auto");
+    dclg_node node_at(std::string_view xpath) const;
 
     /* editing */
     std::string append_child(std::string_view parent_path, const dclg_node& node);
     std::string prepend_child(std::string_view parent_path, const dclg_node& node);
     std::string insert_before(std::string_view sibling_path, const dclg_node& node);
     std::string insert_after(std::string_view sibling_path, const dclg_node& node);
+    std::string replace(std::string_view element_path, const dclg_node& node);
     void erase(std::string_view element_path);
 
     /* validation */
@@ -85,6 +87,9 @@ namespace doclang::native
     void set_last_error(std::string msg);
 
   private:
+
+    /* edit tracking */
+    void mark_edited() noexcept;
 
     /* path helpers */
     pugi::xml_node require_element(std::string_view path) const;
@@ -202,6 +207,13 @@ namespace doclang::native
     return true;
   }
 
+  inline void dclg_document::mark_edited() noexcept
+  {
+    dirty = true;
+    ++edit_generation;
+    last_error.clear();
+  }
+
   inline pugi::xml_node dclg_document::require_element(std::string_view path) const
   {
     const auto lookup = resolve_doclang_path(root(), path);
@@ -214,6 +226,11 @@ namespace doclang::native
         throw std::invalid_argument("DocLang path must select an element");
       }
     return lookup.node;
+  }
+
+  inline dclg_node dclg_document::node_at(std::string_view xpath) const
+  {
+    return dclg_node::copy_of(require_element(xpath));
   }
 
   inline std::string dclg_document::path_of(pugi::xml_node node)
@@ -245,9 +262,7 @@ namespace doclang::native
       {
         throw std::runtime_error("could not append child node");
       }
-    dirty = true;
-    ++edit_generation;
-    last_error.clear();
+    mark_edited();
     return path_of(inserted);
   }
 
@@ -264,9 +279,7 @@ namespace doclang::native
       {
         throw std::runtime_error("could not prepend child node");
       }
-    dirty = true;
-    ++edit_generation;
-    last_error.clear();
+    mark_edited();
     return path_of(inserted);
   }
 
@@ -283,9 +296,7 @@ namespace doclang::native
       {
         throw std::runtime_error("could not insert sibling node");
       }
-    dirty = true;
-    ++edit_generation;
-    last_error.clear();
+    mark_edited();
     return path_of(inserted);
   }
 
@@ -302,10 +313,41 @@ namespace doclang::native
       {
         throw std::runtime_error("could not insert sibling node");
       }
-    dirty = true;
-    ++edit_generation;
-    last_error.clear();
+    mark_edited();
     return path_of(inserted);
+  }
+
+  inline std::string dclg_document::replace(std::string_view element_path, const dclg_node& node)
+  {
+    const auto target = require_element(element_path);
+    if(target == root() or not node.root())
+      {
+        throw std::invalid_argument("replacement requires a non-root element and a node");
+      }
+    auto parent = target.parent();
+    const auto inserted = parent.insert_copy_before(node.root(), target);
+    if(not inserted)
+      {
+        throw std::runtime_error("could not insert replacement element");
+      }
+
+    // Only preceding siblings affect the new XPath. Keep the original until it is ready.
+    std::string path;
+    try
+      {
+        path = path_of(inserted);
+        if(not parent.remove_child(target))
+          {
+            throw std::runtime_error("could not remove original element");
+          }
+      }
+    catch(...)
+      {
+        parent.remove_child(inserted);
+        throw;
+      }
+    mark_edited();
+    return path;
   }
 
   inline void dclg_document::erase(std::string_view element_path)
@@ -319,9 +361,7 @@ namespace doclang::native
       {
         throw std::runtime_error("could not delete DocLang element");
       }
-    dirty = true;
-    ++edit_generation;
-    last_error.clear();
+    mark_edited();
   }
 
   inline validation_report dclg_document::validate(validation_options options) const

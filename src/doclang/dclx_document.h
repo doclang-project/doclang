@@ -284,7 +284,7 @@ namespace doclang::native
   {
     if(annotations_stale() and not allow_stale_annotations)
       {
-        set_last_error("DocLang edits may have shifted annotation XPath references; "
+        set_last_error("DocLang edits may have invalidated annotation XPaths or character offsets; "
                        "pass allow_stale_annotations=True after reviewing them");
         return false;
       }

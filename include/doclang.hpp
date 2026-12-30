@@ -428,7 +428,8 @@ namespace doclang
     append_child = DCLG_APPEND_CHILD,
     prepend_child = DCLG_PREPEND_CHILD,
     before = DCLG_BEFORE,
-    after = DCLG_AFTER
+    after = DCLG_AFTER,
+    replace = DCLG_REPLACE
   };
   struct InsertionSite
   {
@@ -438,6 +439,7 @@ namespace doclang
     static InsertionSite prepend_child(std::string path);
     static InsertionSite before(std::string path);
     static InsertionSite after(std::string path);
+    static InsertionSite replace(std::string path);
   };
   class DoclangDocument;
 
@@ -467,6 +469,7 @@ namespace doclang
     /* editing */
     void set_attribute(std::string_view name, std::string_view value);
     void remove_attribute(std::string_view name);
+    void set_text(std::string_view text_value);
     void append_text(std::string_view text_value);
     void append_child(const Node& content);
     void prepend_child(const Node& content);
@@ -613,12 +616,14 @@ namespace doclang
     std::string prepend_child(std::string_view xpath, const Node& content);
     std::string insert_before(std::string_view xpath, const Node& content);
     std::string insert_after(std::string_view xpath, const Node& content);
+    std::string replace(std::string_view xpath, const Node& content);
     void erase(std::string_view xpath);
     static DoclangDocument empty();
     bool valid() const;
     std::optional<Version> version() const;
     std::string last_error() const;
     std::string at(std::string_view xpath, std::string_view mode = "auto") const;
+    Node node_at(std::string_view xpath) const;
     std::optional<BoundingBox> bounding_box(std::string_view xpath) const;
     std::optional<std::size_t> page_number(std::string_view xpath) const;
     /* traversal */
@@ -873,6 +878,10 @@ namespace doclang
   {
     detail::check(dclg_node_remove_attribute(get(), detail::span(name)));
   }
+  inline void Node::set_text(std::string_view text_value)
+  {
+    detail::check(dclg_node_set_text(get(), detail::span(text_value)));
+  }
   inline void Node::append_text(std::string_view text_value)
   {
     detail::check(dclg_node_append_text(get(), detail::span(text_value)));
@@ -915,6 +924,18 @@ namespace doclang
   {
     dclg_buffer* out = nullptr;
     detail::check(dclg_document_insert_after(get(), detail::span(xpath), content.get(), &out));
+    return detail::string_result(out);
+  }
+  inline Node DoclangDocument::node_at(std::string_view xpath) const
+  {
+    dclg_node* out = nullptr;
+    detail::check(dclg_document_node_at(get(), detail::span(xpath), &out));
+    return Node::adopt(out);
+  }
+  inline std::string DoclangDocument::replace(std::string_view xpath, const Node& content)
+  {
+    dclg_buffer* out = nullptr;
+    detail::check(dclg_document_replace(get(), detail::span(xpath), content.get(), &out));
     return detail::string_result(out);
   }
   inline void DoclangDocument::erase(std::string_view xpath)
@@ -1035,6 +1056,10 @@ namespace doclang
   inline InsertionSite InsertionSite::after(std::string path)
   {
     return { InsertionKind::after, std::move(path) };
+  }
+  inline InsertionSite InsertionSite::replace(std::string path)
+  {
+    return { InsertionKind::replace, std::move(path) };
   }
 
   namespace detail

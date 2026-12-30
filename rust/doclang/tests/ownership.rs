@@ -26,6 +26,42 @@ fn create_toc_preserves_existing_entries_until_forced() -> Result<()> {
 }
 
 #[test]
+fn replace_uses_detached_nodes_and_invalidates_the_dclx_toc() -> Result<()> {
+    let mut doc = DoclangXDocument::from_document(&DoclangDocument::empty()?)?;
+    let path = doc
+        .document()
+        .append_child(ROOT, &Node::heading("Title", 1)?)?;
+    doc.create_toc(Default::default())?;
+    let heading = doc.document().node_at(&path)?;
+    heading.set_attribute("level", "2")?;
+    heading.set_text("Overview & details")?;
+    assert!(
+        heading
+            .validate_in(doc.document(), Insertion::Replace, &path)?
+            .ok
+    );
+    assert!(doc.document().replace(ROOT, &heading).is_err());
+    assert_eq!(doc.document().at(&path, "text")?, "Title");
+    assert!(!doc.sidecars_stale()?);
+    assert_eq!(doc.document().replace(&path, &heading)?, path);
+    heading.set_text("Detached")?;
+    assert_eq!(doc.document().at(&path, "text")?, "Overview & details");
+    assert!(doc.sidecars_stale()?);
+    assert!(doc.write_bytes(Default::default()).is_err());
+    assert!(doc.create_toc(TocOptions {
+        force: true,
+        ..Default::default()
+    })?);
+    assert!(!doc.sidecars_stale()?);
+    let toc = doc.get_role(Role::TableOfContents)?.unwrap();
+    assert_eq!(toc.at(&path, "text")?, "Overview & details");
+    assert!(toc.xml()?.contains("level=\"2\""));
+    drop(doc);
+    assert!(heading.to_xml()?.contains("Detached"));
+    Ok(())
+}
+
+#[test]
 fn aliases_retain_the_engine_and_snapshots_own_their_data() -> Result<()> {
     let doc = DoclangDocument::empty()?;
     let alias = doc.clone();

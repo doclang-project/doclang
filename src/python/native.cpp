@@ -384,6 +384,8 @@ namespace
         .def("prepend_child", &DoclangDocument::prepend_child, "parent_xpath"_a, "node"_a)
         .def("insert_before", &DoclangDocument::insert_before, "sibling_xpath"_a, "node"_a)
         .def("insert_after", &DoclangDocument::insert_after, "sibling_xpath"_a, "node"_a)
+        .def("node_at", &DoclangDocument::node_at, "xpath"_a)
+        .def("replace", &DoclangDocument::replace, "xpath"_a, "node"_a)
         .def("delete", &DoclangDocument::erase, "xpath"_a)
         .def("validate", &validate, "allow_empty_namespace"_a = false, "xsd_only"_a = false,
              "schematron_only"_a = false)
@@ -452,7 +454,8 @@ namespace
         .def_static("append_child", &InsertionSite::append_child, "parent_xpath"_a)
         .def_static("prepend_child", &InsertionSite::prepend_child, "parent_xpath"_a)
         .def_static("before", &InsertionSite::before, "sibling_xpath"_a)
-        .def_static("after", &InsertionSite::after, "sibling_xpath"_a);
+        .def_static("after", &InsertionSite::after, "sibling_xpath"_a)
+        .def_static("replace", &InsertionSite::replace, "xpath"_a);
   }
 
   void bind_nodes(nb::module_& m)
@@ -478,6 +481,9 @@ namespace
         .def(
             "remove_attribute",
             [](Node& n, PyAttributeName key) { n.remove_attribute(to_sdk(key)); }, "name"_a)
+        .def("validate_in", &Node::validate_in, "document"_a, "site"_a)
+        .def("is_valid_in", &Node::is_valid_in, "document"_a, "site"_a)
+        .def("set_text", &Node::set_text, "text"_a)
         .def("append_text", &Node::append_text, "text"_a)
         .def("append_child", &Node::append_child, "child"_a)
         .def("prepend_child", &Node::prepend_child, "child"_a)

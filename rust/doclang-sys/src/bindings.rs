@@ -115,6 +115,7 @@ pub const DCLG_APPEND_CHILD: u32 = 1;
 pub const DCLG_PREPEND_CHILD: u32 = 2;
 pub const DCLG_BEFORE: u32 = 3;
 pub const DCLG_AFTER: u32 = 4;
+pub const DCLG_REPLACE: u32 = 5;
 pub const DCLG_ALLOW_STALE_ANNOTATIONS: u32 = 1;
 pub const DCLG_ALLOW_STALE_SIDECARS: u32 = 2;
 pub const DCLG_SUMMARY: u32 = 1;
@@ -418,6 +419,9 @@ unsafe extern "C" {
     pub fn dclg_node_remove_attribute(self_: *mut dclg_node, name: dclg_span) -> dclg_status;
 }
 unsafe extern "C" {
+    pub fn dclg_node_set_text(self_: *mut dclg_node, text_value: dclg_span) -> dclg_status;
+}
+unsafe extern "C" {
     pub fn dclg_node_append_text(self_: *mut dclg_node, text_value: dclg_span) -> dclg_status;
 }
 unsafe extern "C" {
@@ -467,6 +471,21 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     pub fn dclg_document_insert_after(
+        self_: *mut dclg_document,
+        xpath: dclg_span,
+        content: *const dclg_node,
+        out: *mut *mut dclg_buffer,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_node_at(
+        self_: *const dclg_document,
+        xpath: dclg_span,
+        out: *mut *mut dclg_node,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_replace(
         self_: *mut dclg_document,
         xpath: dclg_span,
         content: *const dclg_node,

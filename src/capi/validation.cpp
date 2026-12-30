@@ -37,6 +37,8 @@ namespace
         return native::insertion_site::before(std::move(path));
       case DCLG_AFTER:
         return native::insertion_site::after(std::move(path));
+      case DCLG_REPLACE:
+        return native::insertion_site::replace(std::move(path));
       default:
         throw std::invalid_argument("unknown insertion site");
       }

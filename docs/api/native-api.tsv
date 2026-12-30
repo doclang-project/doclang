@@ -102,9 +102,11 @@ DoclangDocument.iter_nodes	iter_nodes(self: DoclangDocument, xpath: str | None =
 DoclangDocument.iterate_items	iterate_items(self: DoclangDocument, xpath: str | None = None) -> _DoclangIterator	iterate_items(self, xpath: str | None=None) -> Iterator[Any]	yes	test_native_document::test_bounding_boxes_pages_and_iteration
 DoclangDocument.iterate_items_on_page	iterate_items_on_page(self: DoclangDocument, page_no: typing.SupportsInt | typing.SupportsIndex) -> _DoclangIterator	iterate_items_on_page(self, page_no: int) -> Iterator[Any]	yes	test_native_document::test_bounding_boxes_pages_and_iteration
 DoclangDocument.last_error	last_error(self: DoclangDocument) -> str	last_error(self) -> str	yes	test_native_document::test_parse_and_lookup
+DoclangDocument.node_at	node_at(self: DoclangDocument, xpath: str) -> DoclangNode	node_at(self, xpath: str) -> DoclangNode	yes	test_native_editing::test_replace_detached_element
 DoclangDocument.page_number	page_number(self: DoclangDocument, xpath: str) -> int | None	page_number(self, xpath: str) -> int | None	yes	test_native_document::test_bounding_boxes_pages_and_iteration
 DoclangDocument.prepend_child	prepend_child(self: DoclangDocument, parent_xpath: str, node: DoclangNode) -> str	prepend_child(self, parent_xpath: str, node: DoclangNode) -> str	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
 DoclangDocument.read_xml	read_xml(self: DoclangDocument, dclg: str) -> bool	read_xml(self, dclg: str) -> bool	yes	test_native_document::test_parse_errors_and_recovery
+DoclangDocument.replace	replace(self: DoclangDocument, xpath: str, node: DoclangNode) -> str	replace(self, xpath: str, node: DoclangNode) -> str	yes	test_native_editing::test_replace_detached_element
 DoclangDocument.schematron_errors	schematron_errors(self: DoclangDocument, allow_empty_namespace: bool = False) -> list	schematron_errors(self, allow_empty_namespace: bool=False) -> list[dict[str, Any]]	yes	test_native_validation::test_document_validation_is_explicit
 DoclangDocument.valid	valid(self: DoclangDocument) -> bool	valid(self) -> bool	yes	test_native_document::test_parse_and_lookup
 DoclangDocument.validate	validate(self: DoclangDocument, allow_empty_namespace: bool = False, xsd_only: bool = False, schematron_only: bool = False) -> ValidationReport	validate(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False) -> ValidationReport	yes	test_native_validation::test_validate_document_checks_in_memory_xml (indirect)
@@ -153,11 +155,14 @@ DoclangNode.element	element(name: str) -> DoclangNode | element(tag: ElementTag)
 DoclangNode.from_xml	from_xml(fragment: str) -> DoclangNode	from_xml(fragment: str) -> DoclangNode	yes	gap: DoclangNode.from_xml
 DoclangNode.insert_after	insert_after(self: DoclangNode, child_xpath: str, sibling: DoclangNode) -> None	insert_after(self, child_xpath: str, sibling: DoclangNode) -> None	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
 DoclangNode.insert_before	insert_before(self: DoclangNode, child_xpath: str, sibling: DoclangNode) -> None	insert_before(self, child_xpath: str, sibling: DoclangNode) -> None	yes	test_native_editing::test_empty_parent_and_failed_edits
+DoclangNode.is_valid_in	is_valid_in(self: DoclangNode, document: DoclangDocument, site: InsertionSite) -> tuple[bool, str]	is_valid_in(self, document: DoclangDocument, site: InsertionSite) -> tuple[bool, str]	yes	test_native_editing::test_replace_detached_element
 DoclangNode.name	name(self: DoclangNode) -> str	name(self) -> str	yes	gap: DoclangNode.name
 DoclangNode.prepend_child	prepend_child(self: DoclangNode, child: DoclangNode) -> None	prepend_child(self, child: DoclangNode) -> None	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
 DoclangNode.remove_attribute	remove_attribute(self: DoclangNode, name: str) -> None | remove_attribute(self: DoclangNode, name: AttributeName) -> None	remove_attribute(self, name: str | AttributeName) -> None	yes	gap: DoclangNode.remove_attribute
 DoclangNode.set_attribute	set_attribute(self: DoclangNode, name: str, value: str) -> None | set_attribute(self: DoclangNode, name: AttributeName, value: str) -> None	set_attribute(self, name: str | AttributeName, value: str) -> None	yes	test_native_editing::test_local_xsd_errors_and_contextual_checks_do_not_mutate_inputs
+DoclangNode.set_text	set_text(self: DoclangNode, text: str) -> None	set_text(self, text: str) -> None	yes	test_native_editing::test_set_text_preserves_metadata_and_replaces_all_character_data
 DoclangNode.to_xml	to_xml(self: DoclangNode) -> str	to_xml(self) -> str	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangNode.validate_in	validate_in(self: DoclangNode, document: DoclangDocument, site: InsertionSite) -> ValidationReport	validate_in(self, document: DoclangDocument, site: InsertionSite) -> ValidationReport	yes	test_native_editing::test_replace_detached_element
 DoclangPictureNode.__init__	__init__(self: DoclangPictureNode, src: str = '') -> None	__init__(self, src: str='') -> None	yes	test_native_editing::test_list_item_ranges_and_table_grid
 DoclangPictureNode.is_valid	is_valid(self: DoclangPictureNode) -> tuple[bool, str]	is_valid(self) -> tuple[bool, str]	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
 DoclangPictureNode.is_valid_in	is_valid_in(self: DoclangPictureNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> tuple[bool, str]	is_valid_in(self, document: DoclangDocument, site: InsertionSite) -> tuple[bool, str]	yes	test_native_editing::test_picture_tabular_and_validation_scopes
@@ -279,6 +284,7 @@ InsertionSite.after	after(sibling_xpath: str) -> InsertionSite	after(sibling_xpa
 InsertionSite.append_child	append_child(parent_xpath: str) -> InsertionSite	append_child(parent_xpath: str) -> InsertionSite	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
 InsertionSite.before	before(sibling_xpath: str) -> InsertionSite	before(sibling_xpath: str) -> InsertionSite	yes	gap: InsertionSite.before
 InsertionSite.prepend_child	prepend_child(parent_xpath: str) -> InsertionSite	prepend_child(parent_xpath: str) -> InsertionSite	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+InsertionSite.replace	replace(xpath: str) -> InsertionSite	replace(xpath: str) -> InsertionSite	yes	test_native_editing::test_replace_detached_element
 OtslToken.__eq__	__eq__(self: OtslToken, other: OtslToken, /) -> bool | __eq__(self: OtslToken, other: object, /) -> bool	runtime only	yes	gap: OtslToken.__eq__
 OtslToken.__hash__	__hash__(self: object, /) -> int	runtime only	yes	gap: OtslToken.__hash__
 OtslToken.__init__	__init__(self: OtslToken, value: typing.SupportsInt | typing.SupportsIndex) -> None	runtime only	yes	gap: OtslToken.__init__

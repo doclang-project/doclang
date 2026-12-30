@@ -15,7 +15,8 @@ namespace doclang::native
     append_child,
     prepend_child,
     before,
-    after
+    after,
+    replace
   };
 
   struct insertion_site
@@ -25,6 +26,7 @@ namespace doclang::native
     static insertion_site prepend_child(std::string path);
     static insertion_site before(std::string path);
     static insertion_site after(std::string path);
+    static insertion_site replace(std::string path);
 
     /* state */
     insertion_kind kind;
@@ -49,6 +51,11 @@ namespace doclang::native
   inline insertion_site insertion_site::after(std::string path)
   {
     return { insertion_kind::after, std::move(path) };
+  }
+
+  inline insertion_site insertion_site::replace(std::string path)
+  {
+    return { insertion_kind::replace, std::move(path) };
   }
 
   inline validation_report validate_local_element(const dclg_node& node)
@@ -93,6 +100,9 @@ namespace doclang::native
             break;
           case insertion_kind::after:
             candidate.insert_after(site.xpath, node);
+            break;
+          case insertion_kind::replace:
+            candidate.replace(site.xpath, node);
             break;
           }
       }
