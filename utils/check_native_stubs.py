@@ -66,18 +66,18 @@ def check_public(generated: str) -> None:
             raise SystemExit(f"Missing runtime export {key}")
 
     # These dictionaries have a stronger contract than stubgen's list/dict.
-    package = next(c for c in maintained.body if isinstance(c, ast.ClassDef) and c.name.endswith("XDocument"))
+    dclx = next(c for c in maintained.body if isinstance(c, ast.ClassDef) and c.name.endswith("XDocument"))
     records = {
         "properties": "PropertyRecord",
         "entities": "EntityRecord",
         "instances": "InstanceRecord",
         "relations": "RelationRecord",
     }
-    annotations = {"validate_package": "PackageReport", "iter_nodes": "list[DoclangNodeRecord]"}
+    annotations = {"validate_dclx": "DclxReport", "iter_nodes": "list[DoclangNodeRecord]"}
     for method, record in records.items():
         annotations[method] = annotations["query_" + method] = f"list[{record}]"
     for cls in maintained.body:
-        if not isinstance(cls, ast.ClassDef) or cls.name not in {package.name, "DoclangDocument"}:
+        if not isinstance(cls, ast.ClassDef) or cls.name not in {dclx.name, "DoclangDocument"}:
             continue
         for fn in cls.body:
             if isinstance(fn, ast.FunctionDef) and fn.name in annotations:

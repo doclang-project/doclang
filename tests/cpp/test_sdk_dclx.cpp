@@ -63,10 +63,10 @@ namespace
     DoclangXDocument d;
     for(auto path : { "unsafe.dclx", "duplicate.dclx", "embedded-zero.dclx" })
       {
-        CHECK_THROWS_AS(d.read_bytes(zip_file(path)), InvalidPackage);
+        CHECK_THROWS_AS(d.read_bytes(zip_file(path)), InvalidDclxDocument);
         CHECK(!d.last_error().empty());
       }
-    CHECK_THROWS_AS(d.read_bytes("bad zip"), InvalidPackage);
+    CHECK_THROWS_AS(d.read_bytes("bad zip"), InvalidDclxDocument);
     const auto payload = zip_file("compressed.dclx");
     for(auto field : { &ArchiveLimits::max_archive_bytes, &ArchiveLimits::max_entries,
                        &ArchiveLimits::max_entry_bytes, &ArchiveLimits::max_total_bytes,
@@ -74,26 +74,26 @@ namespace
       {
         ArchiveLimits bounds;
         bounds.*field = 1;
-        CHECK_THROWS_AS(d.read_bytes(payload, bounds), InvalidPackage);
+        CHECK_THROWS_AS(d.read_bytes(payload, bounds), InvalidDclxDocument);
       }
-    CHECK_THROWS_AS(d.read_bytes(payload), InvalidPackage);
+    CHECK_THROWS_AS(d.read_bytes(payload), InvalidDclxDocument);
     ArchiveLimits reviewed;
     // The 10000-byte fixture occupies 28 compressed bytes.
     reviewed.max_compression_ratio = 357;
-    CHECK_THROWS_AS(d.read_bytes(payload, reviewed), InvalidPackage);
+    CHECK_THROWS_AS(d.read_bytes(payload, reviewed), InvalidDclxDocument);
     ++reviewed.max_compression_ratio;
     d.read_bytes(payload, reviewed);
     CHECK(d.get_part_text("assets/large.txt")->size() == 10000);
     CHECK_THROWS_AS(d.read("missing-file.dclx"), IoError);
     d.read_bytes(zip_file("metadata.dclx"));
-    auto report = d.validate_package();
+    auto report = d.validate_dclx();
     CHECK(!report.ok());
     CHECK(std::ranges::any_of(report.errors, [](const auto& e) {
       return e.code == "missing_source_part" and e.path == "assets/missing.png";
     }));
     d.set_part_bytes("assets/missing.png", "image", "image/png");
     d.read_bytes(d.write_bytes());
-    CHECK(d.validate_package().ok());
+    CHECK(d.validate_dclx().ok());
   }
   void roles()
   {
@@ -114,9 +114,9 @@ namespace
     DoclangDocument alias = p;
     alias.append_child("/doclang[1]", Text("edit"));
     CHECK(p.sidecars_stale() and !p.annotations_stale());
-    CHECK_THROWS_AS(p.write_bytes(), StalePackage);
+    CHECK_THROWS_AS(p.write_bytes(), StaleDclxDocument);
     CHECK(p.last_error().find("sidecars") != std::string::npos);
-    CHECK_THROWS_AS(p.write_bytes({ .allow_stale_annotations = true }), StalePackage);
+    CHECK_THROWS_AS(p.write_bytes({ .allow_stale_annotations = true }), StaleDclxDocument);
     CHECK(p.sidecars_stale());
     auto archive = p.write_bytes({ .allow_stale_sidecars = true });
     CHECK(!p.sidecars_stale());

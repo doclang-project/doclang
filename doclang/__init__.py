@@ -30,7 +30,7 @@ from doclang.migration import MigrationError, MigrationResult, migrate
 from doclang.packaging import PackagingError, pack
 from doclang.schematron import SchematronBackendNotFound, SchematronValidator, SchematronViolation
 from doclang.tokenization import get_special_tokens
-from doclang.types import DoclangNodeRecord, PackageIssue, PackageReport
+from doclang.types import DclxIssue, DclxReport, DoclangNodeRecord
 from doclang.validation import UnsupportedVersionError, ValidationError, validate, validate_document
 
 DoclangXDocument = DocLangXDocument
@@ -38,6 +38,8 @@ DoclangXDocument = DocLangXDocument
 __all__ = [
     "ArchiveLimits",
     "AttributeName",
+    "DclxIssue",
+    "DclxReport",
     "DocLangXDocument",
     "DocLangXDocumentRole",
     "DoclangDocument",
@@ -59,8 +61,6 @@ __all__ = [
     "MigrationError",
     "MigrationResult",
     "OtslToken",
-    "PackageIssue",
-    "PackageReport",
     "PackagingError",
     "SchematronBackendNotFound",
     "SchematronValidator",

@@ -32,13 +32,13 @@ fn run(fixture_name: &str, op: &str, args: &Value, expected: &Value) -> Result<V
     } else {
         DoclangDocument::empty()?
     };
-    let mut pkg = DoclangXDocument::new()?;
+    let mut dclx = DoclangXDocument::new()?;
     if fixture_name.ends_with(".dclx") {
         let mut limits = ArchiveLimits::native_defaults()?;
         if args.get("max_compression_ratio").is_some() {
             limits.max_compression_ratio = number(args, "max_compression_ratio");
         }
-        pkg.read_bytes(&fixture(fixture_name), Some(&limits))?;
+        dclx.read_bytes(&fixture(fixture_name), Some(&limits))?;
     }
     let path = || string(args, "xpath");
     let value = match op {
@@ -169,18 +169,18 @@ fn run(fixture_name: &str, op: &str, args: &Value, expected: &Value) -> Result<V
             json!(Vocabulary::Attribute.name(id)?)
         }
         "source_roundtrip" => {
-            let mut package = DoclangXDocument::from_document(&doc)?;
+            let mut original = DoclangXDocument::from_document(&doc)?;
             let data = string(args, "hex")
                 .as_bytes()
                 .chunks_exact(2)
                 .map(|v| u8::from_str_radix(std::str::from_utf8(v).unwrap(), 16).unwrap())
                 .collect::<Vec<_>>();
-            package.set_source(&data, string(args, "mime"))?;
-            pkg.read_bytes(
-                package.write_bytes(WriteOptions::default())?.as_bytes(),
+            original.set_source(&data, string(args, "mime"))?;
+            dclx.read_bytes(
+                original.write_bytes(WriteOptions::default())?.as_bytes(),
                 None,
             )?;
-            let source = pkg.source()?.unwrap();
+            let source = dclx.source()?.unwrap();
             let encoded = source
                 .data
                 .as_bytes()
@@ -197,11 +197,11 @@ fn run(fixture_name: &str, op: &str, args: &Value, expected: &Value) -> Result<V
             json!(copy.document().children()?.count())
         }
         "read_bytes" => {
-            let data = pkg.part(string(expected, "part"))?.unwrap();
+            let data = dclx.part(string(expected, "part"))?.unwrap();
             json!({"part":expected["part"],"size":data.as_bytes().len()})
         }
-        "validate_package" => {
-            let errors = pkg.validate_package()?;
+        "validate_dclx" => {
+            let errors = dclx.validate_dclx()?;
             let issue = errors
                 .iter()
                 .find(|e| e.code == expected["issue"])
@@ -210,10 +210,10 @@ fn run(fixture_name: &str, op: &str, args: &Value, expected: &Value) -> Result<V
         }
         "replace_copy" => {
             let mut original = summary(string(args, "text"))?;
-            pkg.set_role(Role::Summary, &original)?;
+            dclx.set_role(Role::Summary, &original)?;
             original.read_xml(&summary(string(args, "replacement"))?.xml()?)?;
-            let copy = pkg.get_role(Role::Summary)?.unwrap();
-            pkg.clear_role(Role::Summary)?;
+            let copy = dclx.get_role(Role::Summary)?.unwrap();
+            dclx.clear_role(Role::Summary)?;
             json!(copy.at("/doclang[1]/text[1]", "text")?)
         }
         "edit_then_write" => {
@@ -226,9 +226,9 @@ fn run(fixture_name: &str, op: &str, args: &Value, expected: &Value) -> Result<V
             })?;
             panic!("expected stale sidecar")
         }
-        "table_coordinates" => json!(pkg.table_coordinates(path())?),
+        "table_coordinates" => json!(dclx.table_coordinates(path())?),
         "query_properties" => {
-            let records = pkg.query_properties(&PropertyFilter {
+            let records = dclx.query_properties(&PropertyFilter {
                 type_: args["type"].as_str().unwrap_or_default(),
                 label: args["label"].as_str().unwrap_or_default(),
                 xpath: args["xpath"].as_str().unwrap_or_default(),
@@ -249,7 +249,7 @@ fn run(fixture_name: &str, op: &str, args: &Value, expected: &Value) -> Result<V
             )
         }
         "query_instances" => {
-            let records = pkg.query_instances(&InstanceFilter {
+            let records = dclx.query_instances(&InstanceFilter {
                 type_: args["type"].as_str().unwrap_or_default(),
                 subtype: args["subtype"].as_str().unwrap_or_default(),
                 name: args["name"].as_str().unwrap_or_default(),
@@ -279,7 +279,7 @@ fn run(fixture_name: &str, op: &str, args: &Value, expected: &Value) -> Result<V
             )
         }
         "query_entities" => {
-            let records = pkg.query_entities(&EntityFilter {
+            let records = dclx.query_entities(&EntityFilter {
                 type_: args["type"].as_str().unwrap_or_default(),
                 subtype: args["subtype"].as_str().unwrap_or_default(),
                 name: args["name"].as_str().unwrap_or_default(),
@@ -302,7 +302,7 @@ fn run(fixture_name: &str, op: &str, args: &Value, expected: &Value) -> Result<V
             )
         }
         "query_relations" => {
-            let records = pkg.query_relations(&RelationFilter {
+            let records = dclx.query_relations(&RelationFilter {
                 name: args["name"].as_str().unwrap_or_default(),
                 name_contains: args["name_contains"].as_str().unwrap_or_default(),
                 min_conf: args["min_conf"].as_f64().unwrap_or_default() as f32,
@@ -365,9 +365,9 @@ fn shared_cases() {
             _ => {
                 let expected_status = match status {
                     "invalid_argument" => ErrorKind::InvalidArgument,
-                    "invalid_package" => ErrorKind::InvalidPackage,
+                    "invalid_dclx_document" => ErrorKind::InvalidDclxDocument,
                     "stale" => ErrorKind::StaleCursor,
-                    "stale_package" => ErrorKind::StalePackage,
+                    "stale_dclx_document" => ErrorKind::StaleDclxDocument,
                     _ => panic!("unhandled outcome {status} in {id}"),
                 };
                 let err = actual.expect_err(id);

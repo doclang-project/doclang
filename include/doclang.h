@@ -32,9 +32,9 @@ extern "C"
 #define DCLG_INTERNAL_ERROR 5
 #define DCLG_OUT_OF_RANGE 6
 #define DCLG_STALE_CURSOR 7
-#define DCLG_INVALID_PACKAGE 8
+#define DCLG_INVALID_DCLX_DOCUMENT 8
 #define DCLG_IO_ERROR 9
-#define DCLG_STALE_PACKAGE 10
+#define DCLG_STALE_DCLX_DOCUMENT 10
 
   typedef struct dclg_document dclg_document;
   typedef struct dclg_buffer dclg_buffer;
@@ -340,38 +340,38 @@ extern "C"
   DCLG_API dclg_status dclx_document_create(uint32_t abi, uint32_t major, uint32_t minor,
                                             dclx_document** out);
   DCLG_API dclg_status dclg_archive_limits_init(size_t size, dclg_archive_limits* out);
-  DCLG_API dclg_status dclx_document_read(dclx_document* pkg, dclg_span path,
+  DCLG_API dclg_status dclx_document_read(dclx_document* dclx, dclg_span path,
                                           const dclg_archive_limits* limits);
-  DCLG_API dclg_status dclx_document_read_bytes(dclx_document* pkg, dclg_span zip,
+  DCLG_API dclg_status dclx_document_read_bytes(dclx_document* dclx, dclg_span zip,
                                                 const dclg_archive_limits* limits);
-  DCLG_API dclg_status dclx_document_write(dclx_document* pkg, dclg_span path, uint32_t flags);
-  DCLG_API dclg_status dclx_document_write_bytes(dclx_document* pkg, uint32_t flags,
+  DCLG_API dclg_status dclx_document_write(dclx_document* dclx, dclg_span path, uint32_t flags);
+  DCLG_API dclg_status dclx_document_write_bytes(dclx_document* dclx, uint32_t flags,
                                                  dclg_buffer** out);
-  DCLG_API dclg_status dclx_document_stale(const dclx_document* pkg, uint32_t* out);
-  DCLG_API dclg_status dclx_document_source_path(const dclx_document* pkg, dclg_buffer** out);
-  DCLG_API dclg_status dclx_document_has_archive(const dclx_document* pkg, uint8_t* out);
-  DCLG_API dclg_status dclx_document_has_annotations(const dclx_document* pkg, uint8_t* out);
-  DCLG_API dclg_status dclx_document_has_source(const dclx_document* pkg, uint8_t* out);
-  DCLG_API dclg_status dclx_document_get_source(const dclx_document* pkg, dclg_buffer** data,
+  DCLG_API dclg_status dclx_document_stale(const dclx_document* dclx, uint32_t* out);
+  DCLG_API dclg_status dclx_document_source_path(const dclx_document* dclx, dclg_buffer** out);
+  DCLG_API dclg_status dclx_document_has_archive(const dclx_document* dclx, uint8_t* out);
+  DCLG_API dclg_status dclx_document_has_annotations(const dclx_document* dclx, uint8_t* out);
+  DCLG_API dclg_status dclx_document_has_source(const dclx_document* dclx, uint8_t* out);
+  DCLG_API dclg_status dclx_document_get_source(const dclx_document* dclx, dclg_buffer** data,
                                                 dclg_buffer** mimetype);
-  DCLG_API dclg_status dclx_document_set_source(dclx_document* pkg, dclg_span data,
+  DCLG_API dclg_status dclx_document_set_source(dclx_document* dclx, dclg_span data,
                                                 dclg_span mimetype);
-  DCLG_API dclg_status dclx_document_clear_source(dclx_document* pkg);
-  DCLG_API dclg_status dclx_document_part(const dclx_document* pkg, dclg_span path,
+  DCLG_API dclg_status dclx_document_clear_source(dclx_document* dclx);
+  DCLG_API dclg_status dclx_document_part(const dclx_document* dclx, dclg_span path,
                                           dclg_buffer** out);
-  DCLG_API dclg_status dclx_document_part_text(const dclx_document* pkg, dclg_span path,
+  DCLG_API dclg_status dclx_document_part_text(const dclx_document* dclx, dclg_span path,
                                                dclg_buffer** out);
-  DCLG_API dclg_status dclx_document_set_part(dclx_document* pkg, dclg_span path, dclg_span data,
+  DCLG_API dclg_status dclx_document_set_part(dclx_document* dclx, dclg_span path, dclg_span data,
                                               dclg_span content_type);
-  DCLG_API dclg_status dclx_document_remove_part(dclx_document* pkg, dclg_span path);
-  DCLG_API dclg_status dclx_document_set_role(dclx_document* pkg, uint32_t role,
+  DCLG_API dclg_status dclx_document_remove_part(dclx_document* dclx, dclg_span path);
+  DCLG_API dclg_status dclx_document_set_role(dclx_document* dclx, uint32_t role,
                                               const dclg_document* value);
-  DCLG_API dclg_status dclx_document_get_role(const dclx_document* pkg, uint32_t role,
+  DCLG_API dclg_status dclx_document_get_role(const dclx_document* dclx, uint32_t role,
                                               dclg_document** out);
-  DCLG_API dclg_status dclx_document_clear_role(dclx_document* pkg, uint32_t role);
+  DCLG_API dclg_status dclx_document_clear_role(dclx_document* dclx, uint32_t role);
 
   typedef struct dclg_strings dclg_strings;
-  DCLG_API dclg_status dclx_document_archive_paths(const dclx_document* pkg, dclg_strings** out);
+  DCLG_API dclg_status dclx_document_archive_paths(const dclx_document* dclx, dclg_strings** out);
   DCLG_API dclg_status dclx_document_annotation_paths(dclg_strings** out);
   DCLG_API size_t dclg_strings_size(const dclg_strings* strings);
   DCLG_API dclg_status dclg_strings_get(const dclg_strings* strings, size_t index, dclg_span* out);
@@ -382,7 +382,8 @@ extern "C"
   {
     dclg_span code, path, message;
   } dclx_document_issue;
-  DCLG_API dclg_status dclx_document_validate(const dclx_document* pkg, dclx_document_report** out);
+  DCLG_API dclg_status dclx_document_validate(const dclx_document* dclx,
+                                              dclx_document_report** out);
   DCLG_API size_t dclx_document_report_size(const dclx_document_report* report);
   DCLG_API dclg_status dclx_document_report_get(const dclx_document_report* report, size_t index,
                                                 dclx_document_issue* out);
@@ -422,7 +423,7 @@ extern "C"
      Query views remain valid until their owning result is released. */
 
   /* Null filter selects all rows. Use dclg_*_filter_init(sizeof(filter), &filter) for filtered
-     queries. Row spans borrow from an independent snapshot, even if the package is edited or
+     queries. Row spans borrow from an independent snapshot, even if the DCLX document is edited or
      released. */
   typedef struct dclg_properties dclg_properties;
   typedef struct dclg_property_filter
@@ -448,7 +449,7 @@ extern "C"
   DCLG_API dclg_status dclx_document_update_property(dclx_document* doc, size_t index,
                                                      const dclg_property_view* row);
   DCLG_API dclg_status dclx_document_delete_property(dclx_document* doc, size_t index);
-  DCLG_API dclg_status dclx_document_query_properties(const dclx_document* package,
+  DCLG_API dclg_status dclx_document_query_properties(const dclx_document* dclx,
                                                       const dclg_property_filter* filter,
                                                       dclg_properties** out);
   DCLG_API size_t dclg_properties_size(const dclg_properties* result);
@@ -489,7 +490,7 @@ extern "C"
   DCLG_API dclg_status dclx_document_update_instance(dclx_document* doc, size_t index,
                                                      const dclg_instance_view* row);
   DCLG_API dclg_status dclx_document_delete_instance(dclx_document* doc, size_t index);
-  DCLG_API dclg_status dclx_document_query_instances(const dclx_document* package,
+  DCLG_API dclg_status dclx_document_query_instances(const dclx_document* dclx,
                                                      const dclg_instance_filter* filter,
                                                      dclg_instances** out);
   DCLG_API size_t dclg_instances_size(const dclg_instances* result);
@@ -522,7 +523,7 @@ extern "C"
   DCLG_API dclg_status dclx_document_update_entity(dclx_document* doc, size_t index,
                                                    const dclg_entity_view* row);
   DCLG_API dclg_status dclx_document_delete_entity(dclx_document* doc, size_t index);
-  DCLG_API dclg_status dclx_document_query_entities(const dclx_document* package,
+  DCLG_API dclg_status dclx_document_query_entities(const dclx_document* dclx,
                                                     const dclg_entity_filter* filter,
                                                     dclg_entities** out);
   DCLG_API size_t dclg_entities_size(const dclg_entities* result);
@@ -555,7 +556,7 @@ extern "C"
   DCLG_API dclg_status dclx_document_update_relation(dclx_document* doc, size_t index,
                                                      const dclg_relation_view* row);
   DCLG_API dclg_status dclx_document_delete_relation(dclx_document* doc, size_t index);
-  DCLG_API dclg_status dclx_document_query_relations(const dclx_document* package,
+  DCLG_API dclg_status dclx_document_query_relations(const dclx_document* dclx,
                                                      const dclg_relation_filter* filter,
                                                      dclg_relations** out);
   DCLG_API size_t dclg_relations_size(const dclg_relations* result);

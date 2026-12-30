@@ -33,9 +33,9 @@ pub enum ErrorKind {
     InternalError,
     OutOfRange,
     StaleCursor,
-    InvalidPackage,
+    InvalidDclxDocument,
     IoError,
-    StalePackage,
+    StaleDclxDocument,
     Unknown,
 }
 
@@ -49,9 +49,9 @@ impl Error {
             sys::DCLG_INTERNAL_ERROR => ErrorKind::InternalError,
             sys::DCLG_OUT_OF_RANGE => ErrorKind::OutOfRange,
             sys::DCLG_STALE_CURSOR => ErrorKind::StaleCursor,
-            sys::DCLG_INVALID_PACKAGE => ErrorKind::InvalidPackage,
+            sys::DCLG_INVALID_DCLX_DOCUMENT => ErrorKind::InvalidDclxDocument,
             sys::DCLG_IO_ERROR => ErrorKind::IoError,
-            sys::DCLG_STALE_PACKAGE => ErrorKind::StalePackage,
+            sys::DCLG_STALE_DCLX_DOCUMENT => ErrorKind::StaleDclxDocument,
             _ => ErrorKind::Unknown,
         }
     }
@@ -269,13 +269,13 @@ impl Vocabulary {
     }
 }
 
+mod dclx_document;
 mod document;
 mod editing;
-mod package;
 mod queries;
 mod validation;
+pub use dclx_document::*;
 pub use document::*;
 pub use editing::*;
-pub use package::*;
 pub use queries::*;
 pub use validation::*;

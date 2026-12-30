@@ -77,7 +77,7 @@ add_library(doclang_c SHARED
   src/capi/traversal.cpp
   src/capi/editing.cpp
   src/capi/validation.cpp
-  src/capi/package.cpp
+  src/capi/dclx_document.cpp
   src/capi/queries.cpp)
 add_library(Doclang::c ALIAS doclang_c)
 target_link_libraries(doclang_c PRIVATE doclang_native)

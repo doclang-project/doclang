@@ -100,6 +100,28 @@ namespace
     CHECK(!restored.has_annotations());
   }
 
+  void dclx_sidecar_review()
+  {
+    dclx_document doc;
+    CHECK(doc.read_xml("<doclang><text>Body</text></doclang>"));
+    dclg_document summary;
+    CHECK(summary.read("<doclang><text>Summary</text></doclang>"));
+    CHECK(doc.set(dclx_role::SUMMARY, summary));
+    CHECK(!doc.sidecars_stale());
+    CHECK(doc.append_child("/doclang[1]", dclg_text("Added")) == "/doclang[1]/text[2]");
+    CHECK(doc.sidecars_stale());
+    CHECK(!doc.check_staleness(false, false));
+
+    CHECK(doc.set(dclx_role::SUMMARY, summary));
+    CHECK(!doc.sidecars_stale());
+    const auto bytes = doc.write_bytes(false, false);
+    dclx_document restored;
+    CHECK(restored.read_bytes(bytes, {}));
+    CHECK(!restored.sidecars_stale());
+    CHECK(restored.get(dclx_role::SUMMARY).value()->at("/doclang[1]/text[1]") == "Summary");
+    CHECK(restored.at("/doclang[1]/text[2]") == "Added");
+  }
+
   void writer_options_and_bad_input()
   {
     dclx_document document;
@@ -124,5 +146,6 @@ int main()
   return test_support::run(
       { { "original source round trip", original_source_round_trip },
         { "archive and annotation round trip", archive_and_annotation_round_trip },
+        { "DCLX sidecar review", dclx_sidecar_review },
         { "writer options and bad input", writer_options_and_bad_input } });
 }

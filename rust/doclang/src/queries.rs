@@ -15,7 +15,7 @@ pub struct Overview {
     pub source_path: String,
 }
 #[derive(Debug, PartialEq, Eq)]
-pub struct PackageIssue {
+pub struct DclxIssue {
     pub code: String,
     pub path: String,
     pub message: String,
@@ -39,8 +39,8 @@ impl DoclangXDocument {
             has_concepts: info.has_concepts != 0,
         })
     }
-    /// Returns every issue. An empty list means that the package passed validation.
-    pub fn validate_package(&self) -> Result<Vec<PackageIssue>> {
+    /// Returns every issue. An empty list means that the DCLX document passed validation.
+    pub fn validate_dclx(&self) -> Result<Vec<DclxIssue>> {
         let report = owned!(
             dclx_document_report_release,
             dclx_document_validate(self.ptr())
@@ -50,7 +50,7 @@ impl DoclangXDocument {
             .map(|i| {
                 let issue = output!(dclx_document_report_get(report.ptr(), i));
                 unsafe {
-                    Ok(PackageIssue {
+                    Ok(DclxIssue {
                         code: text(issue.code)?,
                         path: text(issue.path)?,
                         message: text(issue.message)?,

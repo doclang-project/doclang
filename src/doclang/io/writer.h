@@ -11,7 +11,7 @@
 
 #include <doclang/annotations.h>
 #include <doclang/content.h>
-#include <doclang/dclx_document.h>
+#include <doclang/dclx_model.h>
 #include <doclang/opc.h>
 
 namespace doclang::native

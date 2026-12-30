@@ -1,6 +1,6 @@
 //-*-C++-*-
-#ifndef DOCLANG_NATIVE_PACKAGE_QUERIES_H_
-#define DOCLANG_NATIVE_PACKAGE_QUERIES_H_
+#ifndef DOCLANG_NATIVE_DCLX_QUERIES_H_
+#define DOCLANG_NATIVE_DCLX_QUERIES_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -19,28 +19,28 @@
 
 namespace doclang::native
 {
-  struct package_issue
+  struct dclx_issue
   {
     std::string code;
     std::string path;
     std::string message;
   };
 
-  struct package_report
+  struct dclx_report
   {
-    std::vector<package_issue> errors;
+    std::vector<dclx_issue> errors;
     bool ok() const;
   };
 
-  inline bool package_report::ok() const
+  inline bool dclx_report::ok() const
   {
     return errors.empty();
   }
 
-  inline package_report validate_package(const dclx_document& doc, bool annotations_stale,
-                                         bool sidecars_stale)
+  inline dclx_report validate_dclx(const dclx_document& doc, bool annotations_stale,
+                                   bool sidecars_stale)
   {
-    package_report result;
+    dclx_report result;
     const auto add_error
         = [&](const std::string& code, const std::string& path, const std::string& message) {
             result.errors.push_back({ code, path, message });
@@ -310,7 +310,7 @@ namespace doclang::native
     return result;
   }
 
-  struct package_overview
+  struct dclx_overview
   {
     bool valid;
     std::string source_path;
@@ -338,17 +338,17 @@ namespace doclang::native
     doc.set_last_error("");
     return table_coordinates(lookup.node);
   }
-  inline std::string package_source_path(const dclx_document& doc)
+  inline std::string dclx_source_path(const dclx_document& doc)
   {
     const auto path = doc.get_source_path().u8string();
     return std::string(path.begin(), path.end());
   }
 
-  inline package_overview overview(const dclx_document& doc)
+  inline dclx_overview overview(const dclx_document& doc)
   {
     return {
       .valid = doc.valid(),
-      .source_path = package_source_path(doc),
+      .source_path = dclx_source_path(doc),
       .has_archive = doc.has_archive(),
       .has_annotations = doc.has_annotations(),
       .properties = doc.get_properties().size(),

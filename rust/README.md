@@ -1,6 +1,6 @@
 # DocLang for Rust
 
-The workspace consumes an installed shared DocLang library. `doclang-sys` provides the generated C declarations. `doclang` provides safe documents, traversal, detached nodes, validation, packages and annotation queries. Both crates are experimental path dependencies.
+The workspace consumes an installed shared DocLang library. `doclang-sys` provides the generated C declarations. `doclang` provides safe DCLG and DCLX document types, traversal, detached nodes, validation and annotation queries. Both crates are experimental path dependencies.
 
 Use the same SDK release for the [C99 program](../tests/install/document.c), [C++20 program](../tests/install/document.cpp) and Rust clients. The [Python wheel](../docs/api/native.md#building-the-python-extension) ships its own paired runtime.
 
@@ -46,9 +46,9 @@ fn main() -> Result<()> {
         println!("{}", entry?.text);
     }
 
-    let mut package = DoclangXDocument::from_document(&doc)?;
-    package.set_source(b"A\0B", "application/pdf")?;
-    let archive = package.write_bytes(WriteOptions::default())?;
+    let mut dclx = DoclangXDocument::from_document(&doc)?;
+    dclx.set_source(b"A\0B", "application/pdf")?;
+    let archive = dclx.write_bytes(WriteOptions::default())?;
     let mut copy = DoclangXDocument::new()?;
     copy.read_bytes(archive.as_bytes(), None)?;
     assert_eq!(copy.source()?.unwrap().data.as_bytes(), b"A\0B");
@@ -57,7 +57,7 @@ fn main() -> Result<()> {
 ```
 
 - Clone retains a shared document or node. Edits through any alias invalidate open cursors. Each cursor retains the document, returns owned items and stops after exhaustion or a terminal error. Native handles stay on the creating thread. Owned record strings and diagnostics can outlive their source.
-- `DoclangXDocument::from_document` snapshots XML. `DoclangXDocument::document` borrows the live package document. Role reads produce independent copies. Archive writes reject stale annotations and sidecars until their respective write options permit reuse.
+- `DoclangXDocument::from_document` snapshots XML. `DoclangXDocument::document` borrows the live XML document. Role reads produce independent copies. Archive writes reject stale annotations and sidecars until their respective write options permit reuse.
 - `Buffer::as_bytes` borrows the buffer. `Buffer::as_str` checks UTF-8. Source files and parts retain arbitrary bytes. Missing optional values use `None`. A failed operation has an `ErrorKind`, the original numeric status and a copied diagnostic. A negative validation report is a successful call.
 - An unfiltered query returns a vector of typed owned records. Use the corresponding filter with `..Default::default()` for a subset. Hashes and offsets use `u64`.
 

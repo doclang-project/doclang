@@ -1,4 +1,4 @@
-#include <doclang/package_queries.h>
+#include <doclang/dclx_queries.h>
 
 #include "test_support.h"
 
@@ -6,18 +6,18 @@ using namespace doclang::native;
 
 namespace
 {
-  void package_diagnostics()
+  void dclx_diagnostics()
   {
     dclx_document doc;
-    const auto invalid = validate_package(doc, false, false);
+    const auto invalid = validate_dclx(doc, false, false);
     CHECK(not invalid.ok());
     CHECK(invalid.errors.size() == 1);
     CHECK(invalid.errors[0].code == "invalid_document");
     CHECK(invalid.errors[0].path == "document.xml");
     CHECK(not invalid.errors[0].message.empty());
     CHECK(doc.read("<doclang><text>Body</text></doclang>"));
-    CHECK(validate_package(doc, false, false).ok());
-    const auto stale = validate_package(doc, true, true);
+    CHECK(validate_dclx(doc, false, false).ok());
+    const auto stale = validate_dclx(doc, true, true);
     CHECK(stale.errors.size() == 2);
     CHECK(stale.errors[0].code == "stale_annotations");
     CHECK(stale.errors[1].code == "stale_sidecars");
@@ -55,6 +55,6 @@ namespace
 
 int main()
 {
-  return test_support::run({ { "package diagnostics", package_diagnostics },
-                             { "annotation filters", annotation_filters } });
+  return test_support::run(
+      { { "DCLX diagnostics", dclx_diagnostics }, { "annotation filters", annotation_filters } });
 }

@@ -57,7 +57,7 @@ fn absence_binary_and_utf8_are_distinct() -> Result<()> {
 }
 
 #[test]
-fn records_survive_failed_filters_and_package_edits() -> Result<()> {
+fn records_survive_failed_filters_and_dclx_edits() -> Result<()> {
     let mut p = DoclangXDocument::new()?;
     let data = include_bytes!("../../../tests/conformance/annotations.dclx");
     p.read_bytes(data, None)?;
@@ -121,27 +121,27 @@ fn reports_and_diagnostics_survive_errors() -> Result<()> {
 
 #[test]
 fn annotation_edits_are_owned_and_persisted() -> Result<()> {
-    let mut package = DoclangXDocument::new()?;
-    package.read_bytes(
+    let mut dclx = DoclangXDocument::new()?;
+    dclx.read_bytes(
         include_bytes!("../../../tests/conformance/annotations.dclx"),
         None,
     )?;
-    let mut hits = package.instances()?;
-    package.set_instances(&hits)?;
+    let mut hits = dclx.instances()?;
+    dclx.set_instances(&hits)?;
     hits[0].original = "Fe,Se".into();
-    package.update_instance(0, &hits[0])?;
-    let mut links = package.relations()?;
-    package.append_relation(&links[0])?;
+    dclx.update_instance(0, &hits[0])?;
+    let mut links = dclx.relations()?;
+    dclx.append_relation(&links[0])?;
     links[0].hash_j = u64::MAX - 1;
-    package.update_relation(1, &links[0])?;
-    package.delete_relation(0)?;
+    dclx.update_relation(1, &links[0])?;
+    dclx.delete_relation(0)?;
     assert_eq!(
-        package.delete_relation(1).unwrap_err().kind(),
+        dclx.delete_relation(1).unwrap_err().kind(),
         ErrorKind::OutOfRange
     );
-    package.set_properties(&[])?;
-    package.delete_entity(0)?;
-    let bytes = package.write_bytes(WriteOptions::default())?;
+    dclx.set_properties(&[])?;
+    dclx.delete_entity(0)?;
+    let bytes = dclx.write_bytes(WriteOptions::default())?;
     let mut copy = DoclangXDocument::new()?;
     copy.read_bytes(bytes.as_bytes(), None)?;
     assert_eq!(copy.instances()?, hits);

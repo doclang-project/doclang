@@ -12,9 +12,9 @@ pub const DCLG_OUT_OF_MEMORY: u32 = 4;
 pub const DCLG_INTERNAL_ERROR: u32 = 5;
 pub const DCLG_OUT_OF_RANGE: u32 = 6;
 pub const DCLG_STALE_CURSOR: u32 = 7;
-pub const DCLG_INVALID_PACKAGE: u32 = 8;
+pub const DCLG_INVALID_DCLX_DOCUMENT: u32 = 8;
 pub const DCLG_IO_ERROR: u32 = 9;
-pub const DCLG_STALE_PACKAGE: u32 = 10;
+pub const DCLG_STALE_DCLX_DOCUMENT: u32 = 10;
 pub const DCLG_ELEMENT: u32 = 1;
 pub const DCLG_ATTRIBUTE: u32 = 2;
 pub const DCLG_OTSL: u32 = 3;
@@ -655,105 +655,108 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     pub fn dclx_document_read(
-        pkg: *mut dclx_document,
+        dclx: *mut dclx_document,
         path: dclg_span,
         limits: *const dclg_archive_limits,
     ) -> dclg_status;
 }
 unsafe extern "C" {
     pub fn dclx_document_read_bytes(
-        pkg: *mut dclx_document,
+        dclx: *mut dclx_document,
         zip: dclg_span,
         limits: *const dclg_archive_limits,
     ) -> dclg_status;
 }
 unsafe extern "C" {
-    pub fn dclx_document_write(pkg: *mut dclx_document, path: dclg_span, flags: u32)
-        -> dclg_status;
+    pub fn dclx_document_write(
+        dclx: *mut dclx_document,
+        path: dclg_span,
+        flags: u32,
+    ) -> dclg_status;
 }
 unsafe extern "C" {
     pub fn dclx_document_write_bytes(
-        pkg: *mut dclx_document,
+        dclx: *mut dclx_document,
         flags: u32,
         out: *mut *mut dclg_buffer,
     ) -> dclg_status;
 }
 unsafe extern "C" {
-    pub fn dclx_document_stale(pkg: *const dclx_document, out: *mut u32) -> dclg_status;
+    pub fn dclx_document_stale(dclx: *const dclx_document, out: *mut u32) -> dclg_status;
 }
 unsafe extern "C" {
     pub fn dclx_document_source_path(
-        pkg: *const dclx_document,
+        dclx: *const dclx_document,
         out: *mut *mut dclg_buffer,
     ) -> dclg_status;
 }
 unsafe extern "C" {
-    pub fn dclx_document_has_archive(pkg: *const dclx_document, out: *mut u8) -> dclg_status;
+    pub fn dclx_document_has_archive(dclx: *const dclx_document, out: *mut u8) -> dclg_status;
 }
 unsafe extern "C" {
-    pub fn dclx_document_has_annotations(pkg: *const dclx_document, out: *mut u8) -> dclg_status;
+    pub fn dclx_document_has_annotations(dclx: *const dclx_document, out: *mut u8) -> dclg_status;
 }
 unsafe extern "C" {
-    pub fn dclx_document_has_source(pkg: *const dclx_document, out: *mut u8) -> dclg_status;
+    pub fn dclx_document_has_source(dclx: *const dclx_document, out: *mut u8) -> dclg_status;
 }
 unsafe extern "C" {
     pub fn dclx_document_get_source(
-        pkg: *const dclx_document,
+        dclx: *const dclx_document,
         data: *mut *mut dclg_buffer,
         mimetype: *mut *mut dclg_buffer,
     ) -> dclg_status;
 }
 unsafe extern "C" {
     pub fn dclx_document_set_source(
-        pkg: *mut dclx_document,
+        dclx: *mut dclx_document,
         data: dclg_span,
         mimetype: dclg_span,
     ) -> dclg_status;
 }
 unsafe extern "C" {
-    pub fn dclx_document_clear_source(pkg: *mut dclx_document) -> dclg_status;
+    pub fn dclx_document_clear_source(dclx: *mut dclx_document) -> dclg_status;
 }
 unsafe extern "C" {
     pub fn dclx_document_part(
-        pkg: *const dclx_document,
+        dclx: *const dclx_document,
         path: dclg_span,
         out: *mut *mut dclg_buffer,
     ) -> dclg_status;
 }
 unsafe extern "C" {
     pub fn dclx_document_part_text(
-        pkg: *const dclx_document,
+        dclx: *const dclx_document,
         path: dclg_span,
         out: *mut *mut dclg_buffer,
     ) -> dclg_status;
 }
 unsafe extern "C" {
     pub fn dclx_document_set_part(
-        pkg: *mut dclx_document,
+        dclx: *mut dclx_document,
         path: dclg_span,
         data: dclg_span,
         content_type: dclg_span,
     ) -> dclg_status;
 }
 unsafe extern "C" {
-    pub fn dclx_document_remove_part(pkg: *mut dclx_document, path: dclg_span) -> dclg_status;
+    pub fn dclx_document_remove_part(dclx: *mut dclx_document, path: dclg_span) -> dclg_status;
 }
 unsafe extern "C" {
     pub fn dclx_document_set_role(
-        pkg: *mut dclx_document,
+        dclx: *mut dclx_document,
         role: u32,
         value: *const dclg_document,
     ) -> dclg_status;
 }
 unsafe extern "C" {
     pub fn dclx_document_get_role(
-        pkg: *const dclx_document,
+        dclx: *const dclx_document,
         role: u32,
         out: *mut *mut dclg_document,
     ) -> dclg_status;
 }
 unsafe extern "C" {
-    pub fn dclx_document_clear_role(pkg: *mut dclx_document, role: u32) -> dclg_status;
+    pub fn dclx_document_clear_role(dclx: *mut dclx_document, role: u32) -> dclg_status;
 }
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
@@ -762,7 +765,7 @@ pub struct dclg_strings {
 }
 unsafe extern "C" {
     pub fn dclx_document_archive_paths(
-        pkg: *const dclx_document,
+        dclx: *const dclx_document,
         out: *mut *mut dclg_strings,
     ) -> dclg_status;
 }
@@ -796,7 +799,7 @@ pub struct dclx_document_issue {
 }
 unsafe extern "C" {
     pub fn dclx_document_validate(
-        pkg: *const dclx_document,
+        dclx: *const dclx_document,
         out: *mut *mut dclx_document_report,
     ) -> dclg_status;
 }
@@ -902,7 +905,7 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     pub fn dclx_document_query_properties(
-        package: *const dclx_document,
+        dclx: *const dclx_document,
         filter: *const dclg_property_filter,
         out: *mut *mut dclg_properties,
     ) -> dclg_status;
@@ -979,7 +982,7 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     pub fn dclx_document_query_instances(
-        package: *const dclx_document,
+        dclx: *const dclx_document,
         filter: *const dclg_instance_filter,
         out: *mut *mut dclg_instances,
     ) -> dclg_status;
@@ -1049,7 +1052,7 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     pub fn dclx_document_query_entities(
-        package: *const dclx_document,
+        dclx: *const dclx_document,
         filter: *const dclg_entity_filter,
         out: *mut *mut dclg_entities,
     ) -> dclg_status;
@@ -1118,7 +1121,7 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     pub fn dclx_document_query_relations(
-        package: *const dclx_document,
+        dclx: *const dclx_document,
         filter: *const dclg_relation_filter,
         out: *mut *mut dclg_relations,
     ) -> dclg_status;

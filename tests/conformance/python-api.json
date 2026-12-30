@@ -348,7 +348,7 @@
     "has_toc": false,
     "has_concepts": false
   },
-  "package": {
+  "dclx": {
     "ok": false,
     "errors": [
       {

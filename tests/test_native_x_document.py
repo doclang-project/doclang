@@ -214,7 +214,7 @@ def test_byte_round_trip_custom_parts_and_opc():
     assert restored.read_bytes(data)
     assert restored.get_part_text("assets/note.txt") == "caf\u00e9"
     assert restored.get_part_bytes("context/provenance.json") == b'{"source":"test"}'
-    assert restored.validate_package()["ok"]
+    assert restored.validate_dclx()["ok"]
     restored.remove_part("assets/note.txt")
     assert restored.get_part_text("assets/note.txt") is None
     with pytest.raises(ValueError, match="reserved"):
@@ -222,7 +222,7 @@ def test_byte_round_trip_custom_parts_and_opc():
 
 
 def test_archive_rejects_bad_paths_duplicates_and_limits():
-    def package(*parts):
+    def dclx_bytes(*parts):
         buffer = io.BytesIO()
         with ZipFile(buffer, "w", ZIP_DEFLATED) as archive:
             archive.writestr("document.xml", "<doclang><text>Body</text></doclang>")
@@ -232,16 +232,16 @@ def test_archive_rejects_bad_paths_duplicates_and_limits():
 
     for path in ("../outside", "/absolute", "a/../b", "a\\b"):
         doc = DocLangXDocument()
-        assert not doc.read_bytes(package((path, b"x")))
+        assert not doc.read_bytes(dclx_bytes((path, b"x")))
     doc = DocLangXDocument()
-    assert not doc.read_bytes(package(("document.xml", b"duplicate")))
+    assert not doc.read_bytes(dclx_bytes(("document.xml", b"duplicate")))
     assert "duplicate" in doc.last_error()
     bounds = ArchiveLimits()
     bounds.max_entry_bytes = 10
-    assert not DocLangXDocument().read_bytes(package(("assets/large", b"01234567890")), bounds)
+    assert not DocLangXDocument().read_bytes(dclx_bytes(("assets/large", b"01234567890")), bounds)
     ratio_bounds = ArchiveLimits()
     ratio_bounds.max_compression_ratio = 2
-    assert not DocLangXDocument().read_bytes(package(("assets/repetitive", b"x" * 1000)), ratio_bounds)
+    assert not DocLangXDocument().read_bytes(dclx_bytes(("assets/repetitive", b"x" * 1000)), ratio_bounds)
 
 
 def test_sidecar_staleness_and_structured_nodes():
@@ -266,7 +266,7 @@ def test_sidecar_staleness_and_structured_nodes():
     assert doc.write_bytes()
 
 
-def test_package_validation_reports_bad_metadata_and_source_refs():
+def test_dclx_validation_reports_bad_metadata_and_source_refs():
     buffer = io.BytesIO()
     with ZipFile(buffer, "w", ZIP_DEFLATED) as archive:
         archive.writestr(
@@ -277,7 +277,7 @@ def test_package_validation_reports_bad_metadata_and_source_refs():
         archive.writestr("_rels/.rels", "<Relationships></Relationships>")
     doc = DocLangXDocument()
     assert doc.read_bytes(buffer.getvalue())
-    codes = {item["code"] for item in doc.validate_package()["errors"]}
+    codes = {item["code"] for item in doc.validate_dclx()["errors"]}
     assert {
         "invalid_document_type",
         "invalid_relationship_type",
@@ -287,16 +287,16 @@ def test_package_validation_reports_bad_metadata_and_source_refs():
     doc.set_part_bytes("assets/missing.png", b"image", "image/png")
     restored = DocLangXDocument()
     assert restored.read_bytes(doc.write_bytes())
-    assert restored.validate_package()["ok"]
+    assert restored.validate_dclx()["ok"]
 
 
-def test_package_validation_checks_page_alignment():
+def test_dclx_validation_checks_page_alignment():
     doc = DocLangXDocument()
     assert doc.read_xml('<doclang version="0.7"><text>One page</text></doclang>')
     doc.set_part_bytes("pages/2.png", b"image", "image/png")
     restored = DocLangXDocument()
     assert restored.read_bytes(doc.write_bytes())
-    assert "invalid_media_index" in {issue["code"] for issue in restored.validate_package()["errors"]}
+    assert "invalid_media_index" in {issue["code"] for issue in restored.validate_dclx()["errors"]}
 
 
 def test_native_round_trip_of_python_packed_media(tmp_path):
@@ -304,10 +304,10 @@ def test_native_round_trip_of_python_packed_media(tmp_path):
     source = pack(demo / "document.xml", output=tmp_path / "source.dclx", pages=demo / "pages", audio=demo / "audio")
     doc = DocLangXDocument()
     assert doc.read(str(source))
-    assert doc.validate_package()["ok"]
+    assert doc.validate_dclx()["ok"]
     restored = DocLangXDocument()
     assert restored.read_bytes(doc.write_bytes())
-    assert restored.validate_package()["ok"]
+    assert restored.validate_dclx()["ok"]
     assert restored.get_part_bytes("pages/1.png") == (demo / "pages" / "1.png").read_bytes()
     assert restored.get_part_bytes("audio/1.wav") == (demo / "audio" / "1.wav").read_bytes()
 

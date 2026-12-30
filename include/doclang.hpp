@@ -64,7 +64,7 @@ namespace doclang
     using Error::Error;
   };
 
-  class InvalidPackage : public Error
+  class InvalidDclxDocument : public Error
   {
   public:
 
@@ -76,7 +76,7 @@ namespace doclang
 
     using Error::Error;
   };
-  class StalePackage : public Error
+  class StaleDclxDocument : public Error
   {
   public:
 
@@ -111,12 +111,12 @@ namespace doclang
           throw OutOfRange(status, dclg_last_error());
         case DCLG_STALE_CURSOR:
           throw StaleCursor(status, dclg_last_error());
-        case DCLG_INVALID_PACKAGE:
-          throw InvalidPackage(status, dclg_last_error());
+        case DCLG_INVALID_DCLX_DOCUMENT:
+          throw InvalidDclxDocument(status, dclg_last_error());
         case DCLG_IO_ERROR:
           throw IoError(status, dclg_last_error());
-        case DCLG_STALE_PACKAGE:
-          throw StalePackage(status, dclg_last_error());
+        case DCLG_STALE_DCLX_DOCUMENT:
+          throw StaleDclxDocument(status, dclg_last_error());
         case DCLG_OUT_OF_MEMORY:
           throw std::bad_alloc();
         default:
@@ -1136,21 +1136,21 @@ namespace doclang
     concepts = DCLG_CONCEPTS,
     references = DCLG_REFERENCES
   };
-  struct PackageIssue
+  struct DclxIssue
   {
     std::string code, path, message;
   };
-  struct PackageReport
+  struct DclxReport
   {
     bool ok() const noexcept;
-    std::vector<PackageIssue> errors;
+    std::vector<DclxIssue> errors;
   };
-  inline bool PackageReport::ok() const noexcept
+  inline bool DclxReport::ok() const noexcept
   {
     return errors.empty();
   }
 
-  struct PackageOverview
+  struct DclxOverview
   {
     std::string source_path;
     bool valid{};
@@ -1274,15 +1274,15 @@ namespace doclang
     void set_part_text(std::string_view path, std::string_view data, std::string_view content_type);
     void remove_part(std::string_view path);
 
-    /* sidecars and package diagnostics */
+    /* sidecars and DCLX diagnostics */
     void set(Role role, const DoclangDocument& value);
     std::optional<DoclangDocument> get(Role role) const;
     void clear(Role role);
-    PackageReport validate_package() const;
+    DclxReport validate_dclx() const;
 
     /* annotation tables */
     static std::uint64_t hash(std::string_view value);
-    PackageOverview overview() const;
+    DclxOverview overview() const;
     std::optional<std::pair<std::size_t, std::size_t>>
     table_coordinates(std::string_view xpath) const;
     std::vector<PropertyRecord> properties() const;
@@ -1313,7 +1313,7 @@ namespace doclang
 
   private:
 
-    static DoclangDocument create_package();
+    static DoclangDocument create_dclx();
     std::uint32_t stale_flags() const;
   };
 
@@ -1339,14 +1339,14 @@ namespace doclang
       return values;
     }
   }
-  inline DoclangDocument DoclangXDocument::create_package()
+  inline DoclangDocument DoclangXDocument::create_dclx()
   {
     dclx_document* raw = nullptr;
     detail::check(
         dclx_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &raw));
     return DoclangDocument::adopt(raw);
   }
-  inline DoclangXDocument::DoclangXDocument() : DoclangDocument(create_package())
+  inline DoclangXDocument::DoclangXDocument() : DoclangDocument(create_dclx())
   {
   }
   inline DoclangXDocument::DoclangXDocument(std::string_view xml) : DoclangXDocument()
@@ -1497,12 +1497,12 @@ namespace doclang
   {
     detail::check(dclx_document_clear_role(get(), static_cast<uint32_t>(role)));
   }
-  inline PackageReport DoclangXDocument::validate_package() const
+  inline DclxReport DoclangXDocument::validate_dclx() const
   {
     dclx_document_report* raw = nullptr;
     detail::check(dclx_document_validate(get(), &raw));
     detail::Owner<dclx_document_report, dclx_document_report_release> owner(raw);
-    PackageReport report;
+    DclxReport report;
     const auto count = dclx_document_report_size(raw);
     report.errors.reserve(count);
     for(size_t i = 0; i < count; ++i)
@@ -1521,7 +1521,7 @@ namespace doclang
     detail::check(dclg_hash(detail::span(value), &out));
     return out;
   }
-  inline PackageOverview DoclangXDocument::overview() const
+  inline DclxOverview DoclangXDocument::overview() const
   {
     dclg_overview data{};
     detail::check(dclx_document_overview(get(), &data));

@@ -1,4 +1,4 @@
-"""Typed records returned by the native DocLang package and traversal APIs."""
+"""Typed records returned by the native DCLX and traversal APIs."""
 
 from __future__ import annotations
 
@@ -15,15 +15,15 @@ class DoclangNodeRecord(TypedDict):
     bbox: tuple[tuple[float, float], tuple[float, float]] | None
 
 
-class PackageIssue(TypedDict):
+class DclxIssue(TypedDict):
     code: str
     path: str
     message: str
 
 
-class PackageReport(TypedDict):
+class DclxReport(TypedDict):
     ok: bool
-    errors: list[PackageIssue]
+    errors: list[DclxIssue]
 
 
 class PropertyRecord(TypedDict):

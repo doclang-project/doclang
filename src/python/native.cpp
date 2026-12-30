@@ -50,7 +50,7 @@ namespace
       {
         return false;
       }
-    catch(const InvalidPackage&)
+    catch(const InvalidDclxDocument&)
       {
         return false;
       }
@@ -58,7 +58,7 @@ namespace
       {
         return false;
       }
-    catch(const StalePackage&)
+    catch(const StaleDclxDocument&)
       {
         return false;
       }
@@ -780,26 +780,25 @@ namespace
 
   using Source = std::optional<nb::bytes>;
   using Mime = std::optional<std::string>;
-  DoclangXDocument make_package(std::optional<std::string_view> xml, Source source,
-                                const Mime& mime)
+  DoclangXDocument make_dclx(std::optional<std::string_view> xml, Source source, const Mime& mime)
   {
     if(source.has_value() != mime.has_value())
       {
         throw nb::value_error("source and source_mimetype must be supplied together");
       }
-    DoclangXDocument pkg;
+    DoclangXDocument dclx;
     if(source)
       {
-        pkg.set_source(bytes(*source), *mime);
+        dclx.set_source(bytes(*source), *mime);
       }
     if(xml)
       {
-        succeeded([&] { pkg.read_xml(*xml); });
+        succeeded([&] { dclx.read_xml(*xml); });
       }
-    return pkg;
+    return dclx;
   }
 
-  void bind_package(nb::module_& m)
+  void bind_dclx(nb::module_& m)
   {
     nb::class_<ArchiveLimits>(m, "ArchiveLimits")
         .def(nb::init<>())
@@ -812,20 +811,20 @@ namespace
     cls.def(
            "__init__",
            [](DoclangXDocument* self, Source source, const Mime& mime) {
-             new(self) DoclangXDocument(make_package(std::nullopt, source, mime));
+             new(self) DoclangXDocument(make_dclx(std::nullopt, source, mime));
            },
            nb::kw_only(), "source"_a = nb::none(), "source_mimetype"_a = nb::none())
         .def(
             "__init__",
             [](DoclangXDocument* self, std::string_view xml, Source source, const Mime& mime) {
-              new(self) DoclangXDocument(make_package(xml, source, mime));
+              new(self) DoclangXDocument(make_dclx(xml, source, mime));
             },
             "xml"_a, nb::kw_only(), "source"_a = nb::none(), "source_mimetype"_a = nb::none())
         .def(
             "__init__",
             [](DoclangXDocument* self, const DoclangDocument& doc, Source source,
                const Mime& mime) {
-              new(self) DoclangXDocument(make_package(doc.xml(), source, mime));
+              new(self) DoclangXDocument(make_dclx(doc.xml(), source, mime));
             },
             "dclg"_a, nb::kw_only(), "source"_a = nb::none(), "source_mimetype"_a = nb::none())
         .def("has_source", &DoclangXDocument::has_source)
@@ -913,10 +912,10 @@ namespace
         .def("set_part_text", &DoclangXDocument::set_part_text, "path"_a, "data"_a,
              "content_type"_a)
         .def("remove_part", &DoclangXDocument::remove_part, "path"_a)
-        .def("validate_package",
+        .def("validate_dclx",
              [](const DoclangXDocument& p) {
-               const auto report = p.validate_package();
-               auto errors = rows(report.errors, [](const PackageIssue& e) {
+               const auto report = p.validate_dclx();
+               auto errors = rows(report.errors, [](const DclxIssue& e) {
                  nb::dict row;
                  row["code"] = e.code;
                  row["path"] = e.path;
@@ -972,5 +971,5 @@ NB_MODULE(_native, m)
   bind_validation(m);
   bind_document(m);
   bind_nodes(m);
-  bind_package(m);
+  bind_dclx(m);
 }

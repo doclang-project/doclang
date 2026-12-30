@@ -366,13 +366,13 @@ Note that this approach does not cover Schematron validation rules.
 - [ISO Schematron](http://schematron.com/)
 - [XPath 3.1 Specification](https://www.w3.org/TR/xpath-31/)
 
-# Native DCLX editing and package access
+# Native DCLX editing and archive access
 
 The wheel bundles a nanobind module and the matching DocLang shared runtime.
 The [native build guide](../docs/api/native.md#building-the-python-extension) covers source builds and installed wheel checks.
 
 The Python API exposes `DoclangDocument` for DocLang XML and
-`DoclangXDocument` (also exported as `DocLangXDocument`) for DCLX packages.
+`DoclangXDocument` (also exported as `DocLangXDocument`) for DCLX documents.
 `DoclangXDocument.read_bytes()` and `write_bytes()` operate on complete DCLX
 archives in memory; `read()` and `write()` operate on files. Both read methods
 accept optional `ArchiveLimits`. The default limits are 256 MiB compressed,
@@ -396,7 +396,7 @@ limits = ArchiveLimits()
 assert copy.read_bytes(payload, limits)
 assert copy.get_part_text("context/source.json") == '{"kind":"example"}'
 assert copy.get(DocLangXDocumentRole.SUMMARY).at(xpath="/doclang[1]/text[1]") == "Short summary"
-assert copy.validate_package()["ok"]
+assert copy.validate_dclx()["ok"]
 ```
 
 `DocLangXDocumentRole` also provides `TABLE_OF_CONTENTS`, `CONCEPTS`, and
@@ -404,7 +404,7 @@ assert copy.validate_package()["ok"]
 their XML against DocLang's bundled XSD and Schematron rules. Use
 `get(role)` and `clear(role)` for the same roles. The main document stays on
 `read_xml()` and the inherited `DoclangDocument` API because replacing it
-affects the package's archive and annotations. Table of contents entries are
+affects the archive and its annotations. Table of contents entries are
 DocLang headings with percent-encoded source XPaths in `href` fragments.
 
 Original source documents belong exclusively to `DocLangXDocument`:
@@ -413,21 +413,21 @@ Original source documents belong exclusively to `DocLangXDocument`:
 from doclang import DoclangXDocument
 
 xml = '<doclang><text>Converted content</text></doclang>'
-package = DoclangXDocument(xml, source=b"original bytes", source_mimetype="application/pdf")
-assert package.get_source() == (b"original bytes", "application/pdf")
-package.set_source(b"replacement bytes", mimetype="application/pdf")
-assert package.has_source()
-package.clear_source()
+dclx = DoclangXDocument(xml, source=b"original bytes", source_mimetype="application/pdf")
+assert dclx.get_source() == (b"original bytes", "application/pdf")
+dclx.set_source(b"replacement bytes", mimetype="application/pdf")
+assert dclx.has_source()
+dclx.clear_source()
 ```
 
 The constructor accepts an XML string or a `DoclangDocument`, with optional
 keyword-only `source` and `source_mimetype` arguments supplied together.
 Constructing from a `DoclangDocument` copies its current XML into an independent
-package. Empty and source-only construction are also supported.
+DCLX document. Empty and source-only construction are also supported.
 `get_source()` returns
 `(bytes, mimetype)` or `None`; an empty byte string is a valid source.
 Source data survives XML edits and `read_xml()`. Reading another file or
-archive replaces the source along with the package. DCLX writes store
+archive replaces the source and other archive contents. DCLX writes store
 `source/document` and `source/mimetype` with explicit OPC content types;
 `clear_source()` removes both parts and their declarations. Generic part
 setters and removal cannot modify these two managed paths.
@@ -437,7 +437,7 @@ setters and removal cannot modify these two managed paths.
 document, OPC metadata, and DocLang-managed `annotations/` paths. Setters
 require an explicit content type and update `[Content_Types].xml`; `write`
 also supplies declarations for parts carried over from an existing archive.
-Unknown parts survive read/write unless removed. `validate_package()` returns
+Unknown parts survive read/write unless removed. `validate_dclx()` returns
 `{"ok": bool, "errors": [{"code", "path", "message"}, ...]}` and checks
 the document, TOC targets, staleness, OPC metadata, and part declarations.
 Legacy DCLX files without OPC metadata can still be read; writing them adds

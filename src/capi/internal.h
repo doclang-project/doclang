@@ -19,7 +19,7 @@
 
 namespace doclang::native
 {
-  class package_document;
+  class dclx_document;
 }
 
 struct dclg_document
@@ -27,8 +27,8 @@ struct dclg_document
   std::shared_ptr<doclang::native::dclg_document> value
       = std::make_shared<doclang::native::dclg_document>();
   std::size_t references = 1;
-  // A package shares its base document with editing and traversal operations.
-  std::shared_ptr<doclang::native::package_document> package;
+  // A DCLX handle shares its base document with editing and traversal operations.
+  std::shared_ptr<doclang::native::dclx_document> dclx;
 };
 
 struct dclg_buffer
@@ -39,7 +39,7 @@ struct dclg_buffer
 namespace doclang::capi
 {
   bool read_xml(dclg_document& owner, std::string_view xml);
-  native::package_document& package_of(const dclg_document* handle);
+  native::dclx_document& dclx_of(const dclg_document* handle);
   // Even reporting an allocation failure must work without heap storage.
   inline thread_local char diagnostic[1024] = {};
 

@@ -13,7 +13,7 @@
 #include <string_view>
 #include <vector>
 
-#include <doclang/dclx_document.h>
+#include <doclang/dclx_model.h>
 #include <doclang/annotations.h>
 
 namespace doclang::native

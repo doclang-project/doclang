@@ -27,9 +27,9 @@ def test_native_snapshot():
     """Preserve the last matching outputs, including record order and full-width hashes."""
     doc = DoclangDocument.empty()
     doc.append_child("/doclang[1]", DoclangTextNode("É🙂"))
-    package = DocLangXDocument(doc, source=b"\0\xff", source_mimetype="application/pdf")
+    dclx = DocLangXDocument(doc, source=b"\0\xff", source_mimetype="application/pdf")
     copy = DocLangXDocument()
-    assert copy.read_bytes(package.write_bytes())
+    assert copy.read_bytes(dclx.write_bytes())
     source = copy.get_source()
     assert source is not None
     annotations = DocLangXDocument()
@@ -44,12 +44,12 @@ def test_native_snapshot():
         "source": (source[0].hex(), source[1]),
         "paths": sorted(copy.archive_paths()),
         "overview": annotations.overview(),
-        "package": annotations.validate_package(),
+        "dclx": annotations.validate_dclx(),
         "properties": annotations.properties(),
         "instances": annotations.instances(),
         "entities": annotations.entities(),
         "relations": annotations.relations(),
-        "hash": package.hash("é🙂"),
+        "hash": dclx.hash("é🙂"),
     }
     expected = (ROOT / "tests/conformance/python-api.json").read_text(encoding="utf-8")
     assert json.dumps(values, ensure_ascii=False, indent=2) + "\n" == expected
@@ -114,12 +114,12 @@ def test_binding_validation():
 
 def test_constructor_and_binary_roundtrip():
     doc = DoclangDocument.empty()
-    package = DocLangXDocument(dclg=doc, source=None, source_mimetype=None)
-    assert isinstance(package, DoclangDocument)
-    assert package.get_source() is None
-    package.set_source(b"\0\xff", "application/pdf")
+    dclx = DocLangXDocument(dclg=doc, source=None, source_mimetype=None)
+    assert isinstance(dclx, DoclangDocument)
+    assert dclx.get_source() is None
+    dclx.set_source(b"\0\xff", "application/pdf")
     restored = DocLangXDocument()
-    assert restored.read_bytes(package.write_bytes())
+    assert restored.read_bytes(dclx.write_bytes())
     assert restored.get_source() == (b"\0\xff", "application/pdf")
     assert restored.get_part_bytes("absent") is None
     with pytest.raises(TypeError):
@@ -135,9 +135,9 @@ def test_annotation_cases():
         ]
     assert cases
     for case in cases:
-        package = DocLangXDocument()
-        assert package.read(str(ROOT / case["fixture"]))
-        result = getattr(package, case["operation"])(**json.loads(case["arguments"]))
+        dclx = DocLangXDocument()
+        assert dclx.read(str(ROOT / case["fixture"]))
+        result = getattr(dclx, case["operation"])(**json.loads(case["arguments"]))
         expected = json.loads(case["expected"])
         if isinstance(result, tuple):
             result = list(result)

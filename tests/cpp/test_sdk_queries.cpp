@@ -6,9 +6,9 @@ namespace
 {
   DoclangXDocument sample()
   {
-    DoclangXDocument package;
-    package.read(test_support::fixture("../conformance/annotations.dclx").string());
-    return package;
+    DoclangXDocument dclx;
+    dclx.read(test_support::fixture("../conformance/annotations.dclx").string());
+    return dclx;
   }
   void annotations()
   {
@@ -79,7 +79,7 @@ namespace
     p.set_entities(p.entities());
     p.set_relations({});
     CHECK(p.annotations_stale());
-    CHECK_THROWS_AS(p.write_bytes(), StalePackage);
+    CHECK_THROWS_AS(p.write_bytes(), StaleDclxDocument);
     p.set_properties(p.properties());
     CHECK(!p.annotations_stale());
     p.append_relation({ "new", 1.0f, 1, 2 });
@@ -103,8 +103,8 @@ namespace
     p.set(Role::summary, DoclangDocument("<doclang><text>Summary</text></doclang>"));
     p.append_child("/doclang[1]", Text("edit"));
     CHECK(p.annotations_stale() && p.sidecars_stale());
-    CHECK_THROWS_AS(p.write_bytes({ .allow_stale_sidecars = true }), StalePackage);
-    CHECK_THROWS_AS(p.write_bytes({ .allow_stale_annotations = true }), StalePackage);
+    CHECK_THROWS_AS(p.write_bytes({ .allow_stale_sidecars = true }), StaleDclxDocument);
+    CHECK_THROWS_AS(p.write_bytes({ .allow_stale_annotations = true }), StaleDclxDocument);
     DoclangXDocument restored;
     restored.read_bytes(
         p.write_bytes({ .allow_stale_annotations = true, .allow_stale_sidecars = true }));

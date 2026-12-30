@@ -1,485 +1,306 @@
 //-*-C++-*-
-
 #ifndef DOCLANG_NATIVE_DCLX_DOCUMENT_H_
 #define DOCLANG_NATIVE_DCLX_DOCUMENT_H_
 
-#include <filesystem>
-#include <stdexcept>
-#include <memory>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-
-#include <pugixml.hpp>
-
-#include <doclang/records.h>
-#include <doclang/archive.h>
-#include <doclang/content.h>
-#include <doclang/dclg_document.h>
-#include <doclang/opc.h>
-#include <doclang/source.h>
+#include <doclang/dclx_model.h>
+#include <doclang/annotations.h>
+#include <doclang/io/reader.h>
+#include <doclang/io/writer.h>
 
 namespace doclang::native
 {
-
-  // Keep the review generation with its own table. Replacing one table cannot
-  // acknowledge stale rows in any of the other three.
-  template <typename Row> class annotation_table
+  // The readers, writers and annotation helpers depend on the document model.
+  inline bool dclx_document::read_file(const std::filesystem::path& path,
+                                       const archive::limits& bounds)
   {
-  public:
-
-    /* storage and review */
-    std::shared_ptr<std::vector<Row>> shared_rows() const;
-    std::vector<Row>& rows();
-    const std::vector<Row>& rows() const;
-    bool stale(std::size_t generation) const;
-    void review(std::size_t generation);
-
-    /* editing */
-    void set(std::vector<Row> values, std::size_t generation);
-    void append(Row value, std::size_t generation);
-    void update(std::size_t index, Row value, std::size_t generation);
-    void erase(std::size_t index);
-
-  private:
-
-    std::shared_ptr<std::vector<Row>> values = std::make_shared<std::vector<Row>>();
-    std::size_t reviewed = 0;
-  };
-
-  template <typename Row>
-  std::shared_ptr<std::vector<Row>> annotation_table<Row>::shared_rows() const
-  {
-    return values;
-  }
-  template <typename Row> std::vector<Row>& annotation_table<Row>::rows()
-  {
-    return *values;
-  }
-  template <typename Row> const std::vector<Row>& annotation_table<Row>::rows() const
-  {
-    return *values;
-  }
-  template <typename Row> bool annotation_table<Row>::stale(std::size_t generation) const
-  {
-    return not values->empty() and reviewed != generation;
-  }
-  template <typename Row> void annotation_table<Row>::review(std::size_t generation)
-  {
-    reviewed = generation;
-  }
-  template <typename Row>
-  void annotation_table<Row>::set(std::vector<Row> rows, std::size_t generation)
-  {
-    *values = std::move(rows);
-    review(generation);
-  }
-  template <typename Row> void annotation_table<Row>::append(Row value, std::size_t generation)
-  {
-    values->push_back(std::move(value));
-    if(values->size() == 1)
+    const bool result = reader::read(path, *this, bounds);
+    if(result)
       {
-        review(generation);
+        reset_generations();
       }
+    return result;
   }
-  template <typename Row>
-  void annotation_table<Row>::update(std::size_t index, Row value, std::size_t generation)
+
+  inline bool dclx_document::read_bytes(std::span<const std::byte> data,
+                                        const archive::limits& bounds)
   {
-    values->at(index) = std::move(value);
-    if(values->size() == 1)
+    const bool result = reader::read_dclx_buffer(data, *this, bounds);
+    if(result)
       {
-        review(generation);
+        reset_generations();
       }
+    return result;
   }
-  template <typename Row> void annotation_table<Row>::erase(std::size_t index)
+
+  inline bool dclx_document::read_xml(std::string_view xml)
   {
-    if(index >= values->size())
+    // A source view points into the archive that clear() is about to destroy.
+    const auto source = get_source();
+    archive::bytes_type preserved;
+    if(source and not source->first.empty())
       {
-        throw std::out_of_range("annotation row index out of range");
+        preserved.assign(source->first.begin(), source->first.end());
       }
-    values->erase(values->begin() + index);
+    clear();
+    const bool result = read(xml);
+    if(source)
+      {
+        const auto error = get_last_error();
+        if(!set_source(preserved, source->second))
+          {
+            throw std::invalid_argument(get_last_error());
+          }
+        set_last_error(error);
+      }
+    if(result)
+      {
+        reset_generations();
+      }
+    return result;
   }
 
-  class dclx_document : public dclg_document
+  inline bool dclx_document::write_file(const std::filesystem::path& path,
+                                        bool allow_stale_annotations, bool allow_stale_sidecars)
   {
-  public:
-
-    // Named companion documents are parsed DCLG, never raw strings.
-    typedef std::optional<std::shared_ptr<dclg_document>> sidecar_type;
-
-    dclx_document();
-
-    /* state */
-    void clear();
-
-    void set_source_path(std::filesystem::path path);
-    const std::filesystem::path& get_source_path() const;
-
-    /* archive parts */
-    bool has_archive() const;
-
-    archive& artifacts();
-    const archive& artifacts() const;
-
-    void set_archive(archive value);
-    void clear_archive();
-
-    /* original source */
-    bool has_source() const;
-    std::optional<std::pair<std::span<const std::byte>, std::string>> get_source() const;
-    bool set_source(std::span<const std::byte> data, std::string_view mimetype);
-    void clear_source();
-
-    /* graph annotations */
-    std::shared_ptr<std::vector<base_property>> shared_properties();
-    std::shared_ptr<std::vector<base_instance>> shared_instances();
-    std::shared_ptr<std::vector<base_entity>> shared_entities();
-    std::shared_ptr<std::vector<base_relation>> shared_relations();
-
-    /* graph annotations: writing */
-    std::vector<base_property>& mutable_properties();
-    std::vector<base_instance>& mutable_instances();
-    std::vector<base_entity>& mutable_entities();
-    std::vector<base_relation>& mutable_relations();
-
-    annotation_table<base_property>& edit_properties();
-    annotation_table<base_instance>& edit_instances();
-    annotation_table<base_entity>& edit_entities();
-    annotation_table<base_relation>& edit_relations();
-
-    /* graph annotations: reading */
-    const std::vector<base_property>& get_properties() const;
-    const std::vector<base_instance>& get_instances() const;
-    const std::vector<base_entity>& get_entities() const;
-    const std::vector<base_relation>& get_relations() const;
-
-    /* graph annotations: maintenance */
-    bool has_annotations() const;
-    void clear_annotations();
-    void compute_entities();
-    bool has_entity_table() const;
-    void mark_entity_table();
-    bool annotations_stale() const;
-    void review_annotations();
-
-    /* companion documents: reading */
-    bool has_references() const;
-    bool has_summary() const;
-    bool has_toc() const;
-    bool has_concepts() const;
-
-    const sidecar_type& get_references() const;
-    const sidecar_type& get_summary() const;
-    const sidecar_type& get_toc() const;
-    const sidecar_type& get_concepts() const;
-
-    /* companion documents: writing */
-    void set_references(std::shared_ptr<dclg_document> value);
-    void set_summary(std::shared_ptr<dclg_document> value);
-    void set_toc(std::shared_ptr<dclg_document> value);
-    void set_concepts(std::shared_ptr<dclg_document> value);
-
-    void clear_references();
-    void clear_summary();
-    void clear_toc();
-    void clear_concepts();
-
-  private:
-
-    /* state */
-    annotation_table<base_property> properties;
-    annotation_table<base_instance> instances;
-    annotation_table<base_entity> entities;
-    annotation_table<base_relation> relations;
-
-    bool explicit_entities = false;
-
-    sidecar_type references;
-    sidecar_type summary;
-    sidecar_type toc;
-    sidecar_type concepts;
-
-    std::optional<archive> artifact_archive;
-    std::filesystem::path source_path;
-  };
-
-  inline dclx_document::dclx_document() = default;
-
-  inline bool dclx_document::has_source() const
-  {
-    return has_archive() and artifacts().has(SOURCE_MIMETYPE) and artifacts().has(SOURCE_DOCUMENT);
+    if(not can_write(allow_stale_annotations, allow_stale_sidecars))
+      {
+        return false;
+      }
+    const bool result = writer::write_dclx(path, *this);
+    if(result)
+      {
+        reset_generations();
+      }
+    return result;
   }
 
-  inline std::optional<std::pair<std::span<const std::byte>, std::string>>
-  dclx_document::get_source() const
+  inline std::vector<std::byte> dclx_document::write_bytes(bool allow_stale_annotations,
+                                                           bool allow_stale_sidecars)
   {
+    if(not can_write(allow_stale_annotations, allow_stale_sidecars))
+      {
+        throw std::invalid_argument(get_last_error());
+      }
+    std::vector<std::byte> buffer;
+    if(not writer::write_dclx_buffer(*this, buffer))
+      {
+        throw std::invalid_argument(get_last_error());
+      }
+    reset_generations();
+    return buffer;
+  }
+
+  inline bool dclx_document::sidecars_stale() const
+  {
+    return (has_summary() and summary_generation != generation())
+           or (has_toc() and toc_generation != generation())
+           or (has_concepts() and concepts_generation != generation())
+           or (has_references() and references_generation != generation());
+  }
+
+  inline std::vector<std::string> dclx_document::archive_paths() const
+  {
+    return has_archive() ? artifacts().paths() : std::vector<std::string>{};
+  }
+
+  inline std::optional<std::span<const std::byte>>
+  dclx_document::get_part_bytes(const std::string& path) const
+  {
+    if(not archive::valid_path(path))
+      {
+        throw std::invalid_argument("invalid dclx part path");
+      }
     if(not has_archive())
       {
         return std::nullopt;
       }
-    std::string error;
-    if(not validate_source_parts(artifacts(), error))
-      {
-        throw std::runtime_error(error);
-      }
-    if(not has_source())
-      {
-        return std::nullopt;
-      }
-    const auto data = artifacts().bytes(SOURCE_DOCUMENT);
-    if(not data)
-      {
-        throw std::runtime_error("could not read source/document");
-      }
-    return std::make_pair(*data, source_mimetype(artifacts()));
+    return artifacts().bytes(path);
   }
 
-  inline bool dclx_document::set_source(std::span<const std::byte> data, std::string_view mimetype)
+  inline void dclx_document::set_part_bytes(const std::string& path,
+                                            std::span<const std::byte> data,
+                                            const std::string& content_type)
   {
-    if(not valid_source_mimetype(mimetype))
+    if(not archive::valid_path(path) or protected_part(path))
       {
-        set_last_error("invalid source MIME type; expected type/subtype");
-        return false;
+        throw std::invalid_argument("reserved or invalid dclx part path");
       }
-    archive updated = has_archive() ? artifacts() : archive{};
+
+    archive created;
+    auto& updated = has_archive() ? artifacts() : created;
     std::string error;
-    if(not set_part_content_type(updated, SOURCE_MIMETYPE, "text/plain", error)
-       or not set_part_content_type(updated, SOURCE_DOCUMENT, mimetype, error))
+    if(!set_part_content_type(updated, path, content_type, error))
       {
-        set_last_error(error);
+        throw std::invalid_argument(error);
+      }
+    updated.set_bytes(path, data);
+    if(!has_archive())
+      {
+        set_archive(std::move(created));
+      }
+  }
+
+  inline void dclx_document::remove_part(const std::string& path)
+  {
+    if(not archive::valid_path(path) or protected_part(path))
+      {
+        throw std::invalid_argument("reserved or invalid dclx part path");
+      }
+    if(has_archive())
+      {
+        artifacts().erase(path);
+        remove_part_content_type(artifacts(), path);
+      }
+  }
+
+  inline std::vector<std::string> dclx_document::annotation_paths()
+  {
+    return { PROPERTIES_CSV,  INSTANCES_CSV, ENTITIES_CSV, RELATIONS_CSV,
+             REFERENCES_DCLG, SUMMARY_DCLG,  TOC_DCLG,     CONCEPTS_DCLG };
+  }
+
+  inline bool dclx_document::set(dclx_role role, const dclg_document& value)
+  {
+    bool result = false;
+    switch(role)
+      {
+      case dclx_role::SUMMARY:
+        result = set_summary_dclg(*this, value.raw());
+        if(result)
+          {
+            summary_generation = generation();
+          }
+        break;
+      case dclx_role::TABLE_OF_CONTENTS:
+        result = set_toc_dclg(*this, value.raw());
+        if(result)
+          {
+            toc_generation = generation();
+          }
+        break;
+      case dclx_role::CONCEPTS:
+        result = set_concepts_dclg(*this, value.raw());
+        if(result)
+          {
+            concepts_generation = generation();
+          }
+        break;
+      case dclx_role::REFERENCES:
+        result = set_references_dclg(*this, value.raw());
+        if(result)
+          {
+            references_generation = generation();
+          }
+        break;
+      default:
+        throw std::invalid_argument("invalid DCLX document role");
+      }
+    return result;
+  }
+
+  inline const dclx_document::sidecar_type& dclx_document::get(dclx_role role) const
+  {
+    switch(role)
+      {
+      case dclx_role::SUMMARY:
+        return get_summary();
+      case dclx_role::TABLE_OF_CONTENTS:
+        return get_toc();
+      case dclx_role::CONCEPTS:
+        return get_concepts();
+      case dclx_role::REFERENCES:
+        return get_references();
+      default:
+        throw std::invalid_argument("invalid DCLX document role");
+      }
+  }
+
+  inline std::shared_ptr<dclg_document> dclx_document::snapshot(dclx_role role) const
+  {
+    const auto& companion = get(role);
+    if(!companion)
+      {
+        return nullptr;
+      }
+    auto copy = std::make_shared<dclg_document>();
+    if(!copy->read(companion.value()->raw()))
+      {
+        throw std::invalid_argument(copy->get_last_error());
+      }
+    return copy;
+  }
+  inline void dclx_document::clear_role(dclx_role role)
+  {
+    switch(role)
+      {
+      case dclx_role::SUMMARY:
+        clear_summary();
+        break;
+      case dclx_role::TABLE_OF_CONTENTS:
+        clear_toc();
+        break;
+      case dclx_role::CONCEPTS:
+        clear_concepts();
+        break;
+      case dclx_role::REFERENCES:
+        clear_references();
+        break;
+      default:
+        throw std::invalid_argument("invalid DCLX document role");
+      }
+  }
+
+  inline void dclx_document::reset_generations()
+  {
+    review_annotations();
+    summary_generation = generation();
+    toc_generation = generation();
+    concepts_generation = generation();
+    references_generation = generation();
+  }
+
+  inline bool dclx_document::check_staleness(bool allow_stale_annotations,
+                                             bool allow_stale_sidecars)
+  {
+    if(annotations_stale() and not allow_stale_annotations)
+      {
+        set_last_error("DocLang edits may have shifted annotation XPath references; "
+                       "pass allow_stale_annotations=True after reviewing them");
         return false;
       }
-    updated.set_text(SOURCE_MIMETYPE, mimetype);
-    updated.set_bytes(SOURCE_DOCUMENT, data);
-    set_archive(std::move(updated));
-    set_last_error("");
+    if(sidecars_stale() and not allow_stale_sidecars)
+      {
+        set_last_error("DocLang edits may have invalidated sidecars; "
+                       "repair them or pass allow_stale_sidecars=True after review");
+        return false;
+      }
     return true;
   }
 
-  inline void dclx_document::clear_source()
+  inline bool dclx_document::can_write(bool allow_stale_annotations, bool allow_stale_sidecars)
   {
-    if(has_archive())
+    if(not check_staleness(allow_stale_annotations, allow_stale_sidecars))
       {
-        artifacts().erase(SOURCE_MIMETYPE);
-        artifacts().erase(SOURCE_DOCUMENT);
-        remove_part_content_type(artifacts(), SOURCE_MIMETYPE);
-        remove_part_content_type(artifacts(), SOURCE_DOCUMENT);
+        return false;
       }
+    if(has_toc())
+      {
+        std::string error;
+        if(not validate_toc_targets(*this, *get_toc().value(), error))
+          {
+            set_last_error(error);
+            return false;
+          }
+      }
+    return true;
   }
 
-  inline void dclx_document::set_source_path(std::filesystem::path path)
+  inline bool dclx_document::protected_part(const std::string& path)
   {
-    source_path = std::move(path);
-  }
-  inline const std::filesystem::path& dclx_document::get_source_path() const
-  {
-    return source_path;
-  }
-  inline bool dclx_document::has_archive() const
-  {
-    return artifact_archive.has_value();
-  }
-  inline archive& dclx_document::artifacts()
-  {
-    return artifact_archive.value();
-  }
-  inline const archive& dclx_document::artifacts() const
-  {
-    return artifact_archive.value();
-  }
-  inline void dclx_document::set_archive(archive value)
-  {
-    artifact_archive = std::move(value);
-  }
-  inline void dclx_document::clear_archive()
-  {
-    artifact_archive.reset();
-  }
-  inline std::shared_ptr<std::vector<base_property>> dclx_document::shared_properties()
-  {
-    return properties.shared_rows();
-  }
-  inline std::shared_ptr<std::vector<base_instance>> dclx_document::shared_instances()
-  {
-    return instances.shared_rows();
-  }
-  inline std::shared_ptr<std::vector<base_entity>> dclx_document::shared_entities()
-  {
-    return entities.shared_rows();
-  }
-  inline std::shared_ptr<std::vector<base_relation>> dclx_document::shared_relations()
-  {
-    return relations.shared_rows();
-  }
-  inline std::vector<base_property>& dclx_document::mutable_properties()
-  {
-    return properties.rows();
-  }
-  inline std::vector<base_instance>& dclx_document::mutable_instances()
-  {
-    return instances.rows();
-  }
-  inline std::vector<base_entity>& dclx_document::mutable_entities()
-  {
-    return entities.rows();
-  }
-  inline std::vector<base_relation>& dclx_document::mutable_relations()
-  {
-    return relations.rows();
-  }
-  inline annotation_table<base_property>& dclx_document::edit_properties()
-  {
-    return properties;
-  }
-  inline annotation_table<base_instance>& dclx_document::edit_instances()
-  {
-    return instances;
-  }
-  inline annotation_table<base_entity>& dclx_document::edit_entities()
-  {
-    return entities;
-  }
-  inline annotation_table<base_relation>& dclx_document::edit_relations()
-  {
-    return relations;
-  }
-  inline const std::vector<base_property>& dclx_document::get_properties() const
-  {
-    return properties.rows();
-  }
-  inline const std::vector<base_instance>& dclx_document::get_instances() const
-  {
-    return instances.rows();
-  }
-  inline const std::vector<base_entity>& dclx_document::get_entities() const
-  {
-    return entities.rows();
-  }
-  inline const std::vector<base_relation>& dclx_document::get_relations() const
-  {
-    return relations.rows();
-  }
-  inline bool dclx_document::has_references() const
-  {
-    return references.has_value();
-  }
-  inline bool dclx_document::has_summary() const
-  {
-    return summary.has_value();
-  }
-  inline bool dclx_document::has_toc() const
-  {
-    return toc.has_value();
-  }
-  inline bool dclx_document::has_concepts() const
-  {
-    return concepts.has_value();
-  }
-  inline const dclx_document::sidecar_type& dclx_document::get_references() const
-  {
-    return references;
-  }
-  inline const dclx_document::sidecar_type& dclx_document::get_summary() const
-  {
-    return summary;
-  }
-  inline const dclx_document::sidecar_type& dclx_document::get_toc() const
-  {
-    return toc;
-  }
-  inline const dclx_document::sidecar_type& dclx_document::get_concepts() const
-  {
-    return concepts;
-  }
-  inline void dclx_document::set_references(std::shared_ptr<dclg_document> value)
-  {
-    references = std::move(value);
-  }
-  inline void dclx_document::set_summary(std::shared_ptr<dclg_document> value)
-  {
-    summary = std::move(value);
-  }
-  inline void dclx_document::set_toc(std::shared_ptr<dclg_document> value)
-  {
-    toc = std::move(value);
-  }
-  inline void dclx_document::set_concepts(std::shared_ptr<dclg_document> value)
-  {
-    concepts = std::move(value);
-  }
-  inline void dclx_document::clear_references()
-  {
-    references.reset();
-  }
-  inline void dclx_document::clear_summary()
-  {
-    summary.reset();
-  }
-  inline void dclx_document::clear_toc()
-  {
-    toc.reset();
-  }
-  inline void dclx_document::clear_concepts()
-  {
-    concepts.reset();
-  }
-
-  inline void dclx_document::clear()
-  {
-    dclg_document::clear();
-
-    clear_annotations();
-    clear_references();
-    clear_summary();
-    clear_toc();
-    clear_concepts();
-    artifact_archive.reset();
-    source_path.clear();
-  }
-
-  inline bool dclx_document::has_annotations() const
-  {
-    return (not properties.rows().empty()) or (not instances.rows().empty())
-           or (not entities.rows().empty()) or (not relations.rows().empty()) or has_references()
-           or has_summary() or has_toc() or has_concepts();
-  }
-
-  inline void dclx_document::clear_annotations()
-  {
-    mutable_properties().clear();
-    mutable_instances().clear();
-    mutable_entities().clear();
-    mutable_relations().clear();
-    explicit_entities = false;
-  }
-
-  inline void dclx_document::compute_entities()
-  {
-    mutable_entities() = compute_entities_from_instances(get_instances());
-  }
-  inline bool dclx_document::has_entity_table() const
-  {
-    return explicit_entities or not get_entities().empty();
-  }
-  inline void dclx_document::mark_entity_table()
-  {
-    explicit_entities = true;
-  }
-  inline bool dclx_document::annotations_stale() const
-  {
-    return properties.stale(generation()) or instances.stale(generation())
-           or entities.stale(generation()) or relations.stale(generation());
-  }
-  inline void dclx_document::review_annotations()
-  {
-    properties.review(generation());
-    instances.review(generation());
-    entities.review(generation());
-    relations.review(generation());
+    return path == "document.xml" or path == "[Content_Types].xml" or path == "_rels/.rels"
+           or path.rfind("annotations/", 0) == 0 or path == SOURCE_MIMETYPE
+           or path == SOURCE_DOCUMENT;
   }
 
 }
-
 #endif

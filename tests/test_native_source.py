@@ -1,4 +1,4 @@
-"""Original source storage belongs exclusively to DCLX packages."""
+"""Original source storage belongs exclusively to DCLX documents."""
 
 import io
 from xml.etree import ElementTree
@@ -25,22 +25,22 @@ def test_constructor_with_xml_or_document(as_document, payload):
     assert restored.read_bytes(doc.write_bytes())
     assert restored.valid()
     assert restored.at(xpath="/doclang[1]/text[1]") == "Body"
-    assert restored.validate_package()["ok"]
+    assert restored.validate_dclx()["ok"]
     assert restored.get_source() == doc.get_source()
 
 
 def test_document_constructor_copies_current_xml_independently():
     original = DoclangDocument(XML)
     original.append_child("/doclang[1]", DoclangTextNode("Before copy"))
-    package = DocLangXDocument(dclg=original, source=PAYLOAD, source_mimetype="application/pdf")
-    copied_xml = package.xml()
+    dclx = DocLangXDocument(dclg=original, source=PAYLOAD, source_mimetype="application/pdf")
+    copied_xml = dclx.xml()
     assert "Before copy" in copied_xml
     original.append_child("/doclang[1]", DoclangTextNode("Original only"))
-    assert package.xml() == copied_xml
-    package.append_child("/doclang[1]", DoclangTextNode("Package only"))
-    assert "Package only" not in original.xml()
-    assert "Original only" not in package.xml()
-    assert package.get_source() == (PAYLOAD, "application/pdf")
+    assert dclx.xml() == copied_xml
+    dclx.append_child("/doclang[1]", DoclangTextNode("DCLX only"))
+    assert "DCLX only" not in original.xml()
+    assert "Original only" not in dclx.xml()
+    assert dclx.get_source() == (PAYLOAD, "application/pdf")
 
 
 def test_xml_keyword_constructor_and_invalid_xml():
@@ -85,7 +85,7 @@ def test_source_round_trip_and_clear(tmp_path, payload):
     restored = DocLangXDocument()
     assert restored.read_bytes(data)
     assert restored.get_source() == (payload, "application/pdf")
-    assert restored.validate_package()["ok"]
+    assert restored.validate_dclx()["ok"]
     assert restored.write(str(tmp_path / "source.dclx"))
     assert restored.read(str(tmp_path / "source.dclx"))
     assert restored.get_source() == (payload, "application/pdf")
@@ -180,10 +180,10 @@ def test_source_line_ending_metadata_validation_and_archive_limits():
     doc = DocLangXDocument()
     assert doc.read_bytes(data)
     assert doc.get_source() == (PAYLOAD, "application/pdf")
-    assert any(error["code"] == "invalid_source_type" for error in doc.validate_package()["errors"])
+    assert any(error["code"] == "invalid_source_type" for error in doc.validate_dclx()["errors"])
     repaired = doc.write_bytes()
     assert doc.read_bytes(repaired)
-    assert doc.validate_package()["ok"]
+    assert doc.validate_dclx()["ok"]
     limits = ArchiveLimits()
     limits.max_entry_bytes = 10
     assert not doc.read_bytes(data, limits)

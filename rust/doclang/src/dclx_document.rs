@@ -84,15 +84,15 @@ impl DoclangXDocument {
         ))))
     }
     pub fn from_xml(xml: &str) -> Result<Self> {
-        let mut package = Self::new()?;
-        package.0.read_xml(xml)?;
-        Ok(package)
+        let mut dclx = Self::new()?;
+        dclx.0.read_xml(xml)?;
+        Ok(dclx)
     }
-    /// Copies the current XML. The package starts without source, roles or parts.
+    /// Copies the current XML. The DCLX document starts without source, roles or parts.
     pub fn from_document(doc: &DoclangDocument) -> Result<Self> {
         Self::from_xml(&doc.xml()?)
     }
-    /// An alias for traversal, validation and editing. Mutations affect package staleness.
+    /// An alias for traversal, validation and editing. Edits can make annotations and sidecars stale.
     pub fn document(&self) -> &DoclangDocument {
         &self.0
     }

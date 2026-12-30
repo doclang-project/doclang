@@ -1,6 +1,7 @@
 #include "internal.h"
 
-#include <doclang/package_document.h>
+#include <doclang/dclx_document.h>
+#include <doclang/dclx_queries.h>
 #include <libxml/xmlstring.h>
 
 #include <filesystem>
@@ -16,25 +17,25 @@ struct dclg_strings
 
 struct dclx_document_report
 {
-  native::package_report result;
+  native::dclx_report result;
 };
 
 namespace doclang::capi
 {
-  native::package_document& package_of(const dclx_document* handle)
+  native::dclx_document& dclx_of(const dclx_document* handle)
   {
-    auto& ptr = required(handle).package;
+    auto& ptr = required(handle).dclx;
     if(!ptr)
       {
-        throw std::invalid_argument("expected a package handle");
+        throw std::invalid_argument("expected a DCLX document handle");
       }
     return *ptr;
   }
   bool read_xml(dclg_document& owner, std::string_view xml)
   {
-    if(owner.package)
+    if(owner.dclx)
       {
-        return owner.package->read_xml(xml);
+        return owner.dclx->read_xml(xml);
       }
     return owner.value->read(xml);
   }
@@ -81,29 +82,29 @@ namespace
       }
     return std::string(reinterpret_cast<const char*>(data.data()), data.size());
   }
-  native::package_role role_of(uint32_t code)
+  native::dclx_role role_of(uint32_t code)
   {
     switch(code)
       {
       case DCLG_SUMMARY:
-        return native::package_role::SUMMARY;
+        return native::dclx_role::SUMMARY;
       case DCLG_TABLE_OF_CONTENTS:
-        return native::package_role::TABLE_OF_CONTENTS;
+        return native::dclx_role::TABLE_OF_CONTENTS;
       case DCLG_CONCEPTS:
-        return native::package_role::CONCEPTS;
+        return native::dclx_role::CONCEPTS;
       case DCLG_REFERENCES:
-        return native::package_role::REFERENCES;
+        return native::dclx_role::REFERENCES;
 
       default:
-        throw std::invalid_argument("invalid package role");
+        throw std::invalid_argument("invalid DCLX document role");
       }
   }
-  uint32_t stale(const native::package_document& doc)
+  uint32_t stale(const native::dclx_document& doc)
   {
     return (doc.annotations_stale() ? DCLG_ALLOW_STALE_ANNOTATIONS : 0)
            | (doc.sidecars_stale() ? DCLG_ALLOW_STALE_SIDECARS : 0);
   }
-  dclg_status prepare_write(native::package_document& doc, uint32_t flags)
+  dclg_status prepare_write(native::dclx_document& doc, uint32_t flags)
   {
     if(flags & ~(DCLG_ALLOW_STALE_ANNOTATIONS | DCLG_ALLOW_STALE_SIDECARS))
       {
@@ -112,14 +113,14 @@ namespace
     if(not doc.check_staleness(flags & DCLG_ALLOW_STALE_ANNOTATIONS,
                                flags & DCLG_ALLOW_STALE_SIDECARS))
       {
-        return fail(DCLG_STALE_PACKAGE, doc.get_last_error());
+        return fail(DCLG_STALE_DCLX_DOCUMENT, doc.get_last_error());
       }
     return DCLG_OK;
   }
-  dclg_status get_part(const dclx_document* pkg, dclg_span path, dclg_buffer** out, bool utf8)
+  dclg_status get_part(const dclx_document* dclx, dclg_span path, dclg_buffer** out, bool utf8)
   {
     return result(out, [&]() -> dclg_buffer* {
-      auto part = package_of(pkg).get_part_bytes(std::string(text(path)));
+      auto part = dclx_of(dclx).get_part_bytes(std::string(text(path)));
       if(!part)
         {
           return nullptr;
@@ -160,8 +161,8 @@ extern "C"
         {
           return fail(DCLG_VERSION_MISMATCH, "incompatible DocLang ABI or release");
         }
-      auto pkg = std::make_shared<native::package_document>();
-      slot = new dclg_document{ pkg, 1, pkg };
+      auto dclx = std::make_shared<native::dclx_document>();
+      slot = new dclg_document{ dclx, 1, dclx };
       return DCLG_OK;
     });
   }
@@ -178,11 +179,11 @@ extern "C"
                         defaults.max_total_bytes,    defaults.max_compression_ratio };
     });
   }
-  dclg_status dclx_document_read(dclx_document* pkg, dclg_span path,
+  dclg_status dclx_document_read(dclx_document* dclx, dclg_span path,
                                  const dclg_archive_limits* bounds)
   {
     return guarded([&]() -> dclg_status {
-      auto& doc = package_of(pkg);
+      auto& doc = dclx_of(dclx);
       if(!doc.read_file(file_path(path), limits(bounds)))
         {
           return fail(DCLG_IO_ERROR, doc.get_last_error());
@@ -190,22 +191,22 @@ extern "C"
       return DCLG_OK;
     });
   }
-  dclg_status dclx_document_read_bytes(dclx_document* pkg, dclg_span archive,
+  dclg_status dclx_document_read_bytes(dclx_document* dclx, dclg_span archive,
                                        const dclg_archive_limits* bounds)
   {
     return guarded([&]() -> dclg_status {
-      auto& doc = package_of(pkg);
+      auto& doc = dclx_of(dclx);
       if(!doc.read_bytes(binary(archive), limits(bounds)))
         {
-          return fail(DCLG_INVALID_PACKAGE, doc.get_last_error());
+          return fail(DCLG_INVALID_DCLX_DOCUMENT, doc.get_last_error());
         }
       return DCLG_OK;
     });
   }
-  dclg_status dclx_document_write(dclx_document* pkg, dclg_span path, uint32_t flags)
+  dclg_status dclx_document_write(dclx_document* dclx, dclg_span path, uint32_t flags)
   {
     return guarded([&]() -> dclg_status {
-      auto& doc = package_of(pkg);
+      auto& doc = dclx_of(dclx);
       auto status = prepare_write(doc, flags);
       if(status != DCLG_OK)
         {
@@ -219,11 +220,11 @@ extern "C"
       return DCLG_OK;
     });
   }
-  dclg_status dclx_document_write_bytes(dclx_document* pkg, uint32_t flags, dclg_buffer** out)
+  dclg_status dclx_document_write_bytes(dclx_document* dclx, uint32_t flags, dclg_buffer** out)
   {
     return guarded([&]() -> dclg_status {
       auto& slot = output(out);
-      auto& doc = package_of(pkg);
+      auto& doc = dclx_of(dclx);
       auto status = prepare_write(doc, flags);
       if(status != DCLG_OK)
         {
@@ -237,28 +238,28 @@ extern "C"
       return DCLG_OK;
     });
   }
-  dclg_status dclx_document_stale(const dclx_document* pkg, uint32_t* out)
+  dclg_status dclx_document_stale(const dclx_document* dclx, uint32_t* out)
   {
-    return result(out, [&] { return stale(package_of(pkg)); });
+    return result(out, [&] { return stale(dclx_of(dclx)); });
   }
-  dclg_status dclx_document_source_path(const dclx_document* pkg, dclg_buffer** out)
+  dclg_status dclx_document_source_path(const dclx_document* dclx, dclg_buffer** out)
   {
-    return buffer_result(out, [&] { return native::package_source_path(package_of(pkg)); });
+    return buffer_result(out, [&] { return native::dclx_source_path(dclx_of(dclx)); });
   }
-  dclg_status dclx_document_has_archive(const dclx_document* pkg, uint8_t* out)
+  dclg_status dclx_document_has_archive(const dclx_document* dclx, uint8_t* out)
   {
-    return result(out, [&] { return package_of(pkg).has_archive(); });
+    return result(out, [&] { return dclx_of(dclx).has_archive(); });
   }
-  dclg_status dclx_document_has_annotations(const dclx_document* pkg, uint8_t* out)
+  dclg_status dclx_document_has_annotations(const dclx_document* dclx, uint8_t* out)
   {
-    return result(out, [&] { return package_of(pkg).has_annotations(); });
+    return result(out, [&] { return dclx_of(dclx).has_annotations(); });
   }
-  dclg_status dclx_document_has_source(const dclx_document* pkg, uint8_t* out)
+  dclg_status dclx_document_has_source(const dclx_document* dclx, uint8_t* out)
   {
-    return result(out, [&] { return package_of(pkg).has_source(); });
+    return result(out, [&] { return dclx_of(dclx).has_source(); });
   }
 
-  dclg_status dclx_document_get_source(const dclx_document* pkg, dclg_buffer** data,
+  dclg_status dclx_document_get_source(const dclx_document* dclx, dclg_buffer** data,
                                        dclg_buffer** mimetype)
   {
     return call([&] {
@@ -274,7 +275,7 @@ extern "C"
         {
           throw std::invalid_argument("two distinct source outputs are required");
         }
-      if(const auto src = package_of(pkg).get_source())
+      if(const auto src = dclx_of(dclx).get_source())
         {
           auto owned = std::make_unique<dclg_buffer>(dclg_buffer{ binary_copy(src->first) });
           *mimetype = new dclg_buffer{ src->second };
@@ -282,10 +283,10 @@ extern "C"
         }
     });
   }
-  dclg_status dclx_document_set_source(dclx_document* pkg, dclg_span data, dclg_span mimetype)
+  dclg_status dclx_document_set_source(dclx_document* dclx, dclg_span data, dclg_span mimetype)
   {
     return guarded([&]() -> dclg_status {
-      auto& doc = package_of(pkg);
+      auto& doc = dclx_of(dclx);
       if(!doc.set_source(binary(data), bytes(mimetype)))
         {
           return fail(DCLG_INVALID_ARGUMENT, doc.get_last_error());
@@ -293,34 +294,34 @@ extern "C"
       return DCLG_OK;
     });
   }
-  dclg_status dclx_document_clear_source(dclx_document* pkg)
+  dclg_status dclx_document_clear_source(dclx_document* dclx)
   {
-    return call([&] { package_of(pkg).clear_source(); });
+    return call([&] { dclx_of(dclx).clear_source(); });
   }
-  dclg_status dclx_document_part(const dclx_document* pkg, dclg_span path, dclg_buffer** out)
+  dclg_status dclx_document_part(const dclx_document* dclx, dclg_span path, dclg_buffer** out)
   {
-    return get_part(pkg, path, out, false);
+    return get_part(dclx, path, out, false);
   }
-  dclg_status dclx_document_part_text(const dclx_document* pkg, dclg_span path, dclg_buffer** out)
+  dclg_status dclx_document_part_text(const dclx_document* dclx, dclg_span path, dclg_buffer** out)
   {
-    return get_part(pkg, path, out, true);
+    return get_part(dclx, path, out, true);
   }
-  dclg_status dclx_document_set_part(dclx_document* pkg, dclg_span path, dclg_span data,
+  dclg_status dclx_document_set_part(dclx_document* dclx, dclg_span path, dclg_span data,
                                      dclg_span content_type)
   {
     return call([&] {
-      package_of(pkg).set_part_bytes(std::string(text(path)), binary(data),
-                                     std::string(text(content_type)));
+      dclx_of(dclx).set_part_bytes(std::string(text(path)), binary(data),
+                                   std::string(text(content_type)));
     });
   }
-  dclg_status dclx_document_remove_part(dclx_document* pkg, dclg_span path)
+  dclg_status dclx_document_remove_part(dclx_document* dclx, dclg_span path)
   {
-    return call([&] { package_of(pkg).remove_part(std::string(text(path))); });
+    return call([&] { dclx_of(dclx).remove_part(std::string(text(path))); });
   }
-  dclg_status dclx_document_set_role(dclx_document* pkg, uint32_t role, const dclg_document* value)
+  dclg_status dclx_document_set_role(dclx_document* dclx, uint32_t role, const dclg_document* value)
   {
     return guarded([&]() -> dclg_status {
-      auto& doc = package_of(pkg);
+      auto& doc = dclx_of(dclx);
       if(!doc.set(role_of(role), *required(value).value))
         {
           return fail(DCLG_INVALID_XML, doc.get_last_error());
@@ -328,10 +329,10 @@ extern "C"
       return DCLG_OK;
     });
   }
-  dclg_status dclx_document_get_role(const dclx_document* pkg, uint32_t role, dclg_document** out)
+  dclg_status dclx_document_get_role(const dclx_document* dclx, uint32_t role, dclg_document** out)
   {
     return result(out, [&]() -> dclg_document* {
-      auto copy = package_of(pkg).snapshot(role_of(role));
+      auto copy = dclx_of(dclx).snapshot(role_of(role));
       if(!copy)
         {
           return nullptr;
@@ -339,19 +340,19 @@ extern "C"
       return new dclg_document{ std::move(copy) };
     });
   }
-  dclg_status dclx_document_clear_role(dclx_document* pkg, uint32_t role)
+  dclg_status dclx_document_clear_role(dclx_document* dclx, uint32_t role)
   {
-    return call([&] { package_of(pkg).clear_role(role_of(role)); });
+    return call([&] { dclx_of(dclx).clear_role(role_of(role)); });
   }
 
-  dclg_status dclx_document_archive_paths(const dclx_document* pkg, dclg_strings** out)
+  dclg_status dclx_document_archive_paths(const dclx_document* dclx, dclg_strings** out)
   {
-    return result(out, [&] { return new dclg_strings{ package_of(pkg).archive_paths() }; });
+    return result(out, [&] { return new dclg_strings{ dclx_of(dclx).archive_paths() }; });
   }
   dclg_status dclx_document_annotation_paths(dclg_strings** out)
   {
     return result(out,
-                  [] { return new dclg_strings{ native::package_document::annotation_paths() }; });
+                  [] { return new dclg_strings{ native::dclx_document::annotation_paths() }; });
   }
   size_t dclg_strings_size(const dclg_strings* strings)
   {
@@ -366,12 +367,12 @@ extern "C"
     delete strings;
   }
 
-  dclg_status dclx_document_validate(const dclx_document* pkg, dclx_document_report** out)
+  dclg_status dclx_document_validate(const dclx_document* dclx, dclx_document_report** out)
   {
     return result(out, [&] {
-      const auto& doc = package_of(pkg);
-      return new dclx_document_report{ native::validate_package(doc, doc.annotations_stale(),
-                                                                doc.sidecars_stale()) };
+      const auto& doc = dclx_of(dclx);
+      return new dclx_document_report{ native::validate_dclx(doc, doc.annotations_stale(),
+                                                             doc.sidecars_stale()) };
     });
   }
   size_t dclx_document_report_size(const dclx_document_report* report)
