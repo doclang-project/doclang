@@ -384,21 +384,9 @@ Third line</content>
       <acme_assessment>positive</acme_assessment>
       <acme_confidence_score value="0.98"/>
     </custom>
-    <fcel/>
-    <text>A</text>
-    <fcel/>
-    <text>B</text>
-    <ecel/>
-    <text>C</text>
-    <nl/>
-    <lcel/>
-    <text>D</text>
-    <lcel/>
-    <text>E</text>
-    <ucel/>
-    <text>F</text>
-    <xcel/>
-    <text>G</text>
+    <fcel/><text>A</text><lcel/><fcel/><text>B</text><ecel/><nl/>
+    <ucel/><xcel/><fcel/><text>C</text><fcel/><text>D</text><nl/>
+    <fcel/><text>E</text><fcel/><text>F</text><fcel/><text>G</text><ecel/><nl/>
   </table>
 
   <!-- Example 23: All new formatting elements together -->

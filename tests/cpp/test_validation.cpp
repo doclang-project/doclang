@@ -37,7 +37,7 @@ namespace
   void every_schematron_assertion()
   {
     const auto cases = test_support::validation_cases();
-    CHECK(std::size(cases) == 28);
+    CHECK(std::size(cases) == 30);
     for(const auto& item : cases)
       {
         CHECK(!has_assertion(validate_schematron_xml(xml(item.valid)), item.id));

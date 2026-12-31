@@ -57,6 +57,33 @@ def test_annex_a(tag, positive, negative, good):
     assert report.ok() == good, report.first_error()
 
 
+CONTEXTS = rows("contexts.tsv")
+
+
+@pytest.mark.parametrize("case,positive,negative", CONTEXTS, ids=[x[0] for x in CONTEXTS])
+def test_contexts(case, positive, negative):
+    for expected, body in [(True, positive), (False, negative)]:
+        doc = DoclangDocument(f'<doclang version="0.12">{body}</doclang>')
+        report = doc.validate()
+        assert report.loaded and report.complete
+        assert report.ok() == expected, (case, report.issues)
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("case,positive,negative", CONTEXTS, ids=[x[0] for x in CONTEXTS])
+def test_contexts_public_validator(tmp_path, case, positive, negative):
+    from doclang import ValidationError, validate
+
+    target = tmp_path / f"{case}.dclg"
+    for expected, body in [(True, positive), (False, negative)]:
+        target.write_text(f'<doclang xmlns="{NS}" version="0.12">{body}</doclang>', encoding="utf-8")
+        if expected:
+            validate(target)
+        else:
+            with pytest.raises(ValidationError):
+                validate(target)
+
+
 def decode(value):
     return value.replace(r"\n", "\n").replace(r"\t", "\t").replace(r"\r", "\r")
 
@@ -156,6 +183,14 @@ def test_unknown_encoding_and_entity_reference():
         b'<!DOCTYPE doclang [<!ENTITY ext SYSTEM "urn:never">]><doclang><text>&ext;</text></doclang>'
     )
     assert not doc.valid()
+
+
+def test_comprehensive_merged_table():
+    doc = DoclangDocument((HERE.parent / "data/valid/ok_comprehensive.dclg").read_text(encoding="utf-8"))
+    table = doc.document_index().table_at(ROOT + "/table[4]")
+    assert table.complete, table.diagnostics
+    assert table.cell_at(1, 1).text == "A"
+    assert table.cell_at(2, 2).text == "G"
 
 
 def test_version_selection():

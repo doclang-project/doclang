@@ -190,9 +190,9 @@ static int reading(const char* xml, const char* expected, const char* owners)
   dclg_document_release(toc);
   return 0;
 }
-static int matrix(int language)
+static int matrix(const char* path, int language, int expected_rows)
 {
-  FILE* f = fopen(language ? FIXTURE "language.tsv" : FIXTURE "readings.tsv", "rb");
+  FILE* f = fopen(path, "rb");
   char row[4096], xml[8192];
   int count = 0;
   CHECK(f && fgets(row, sizeof(row), f));
@@ -225,7 +225,7 @@ static int matrix(int language)
         }
       ++count;
     }
-  CHECK(!ferror(f) && !fclose(f) && count == (language ? 69 : 14));
+  CHECK(!ferror(f) && !fclose(f) && count == expected_rows);
   return 0;
 }
 static int encoded_xml(dclg_document* doc)
@@ -403,7 +403,8 @@ int main(void)
   CHECK(!table_views());
   CHECK(!shared_index());
   CHECK(!original());
-  CHECK(!matrix(0));
-  CHECK(!matrix(1));
+  CHECK(!matrix(FIXTURE "readings.tsv", 0, 14));
+  CHECK(!matrix(FIXTURE "language.tsv", 1, 69));
+  CHECK(!matrix(FIXTURE "contexts.tsv", 1, 24));
   return 0;
 }

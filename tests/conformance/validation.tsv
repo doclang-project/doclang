@@ -1,4 +1,6 @@
 assertion	valid_body	invalid_body
+document-head	<head><title>Title</title><default_resolution width="128"/></head>	<head><text>Body</text></head>
+location-resolution	<head><default_resolution width="0"/></head><text><location value="1" resolution="8"/><location value="2"/><location value="3" resolution="8"/><location value="4"/></text>	<head><default_resolution width="0"/></head><text><location value="1"/><location value="2"/><location value="3"/><location value="4"/></text>
 list-structure	<list><ldiv/></list>	<list><text/><ldiv/></list>
 table-structure	<table><fcel/></table>	<table><nl/></table>
 table-rectangular-grid	<table><fcel/><lcel/><nl/><fcel/><lcel/><nl/></table>	<table><fcel/><lcel/><nl/><fcel/><nl/></table>

@@ -67,15 +67,8 @@ namespace doclang::native
 
     inline bool is_head(pugi::xml_node node, bool accept_empty_namespace)
     {
-      for(const std::string_view name : { "label", "thread", "xref", "href", "layer", "location",
-                                          "caption", "description", "summary", "custom" })
-        {
-          if(named(node, name, accept_empty_namespace))
-            {
-              return true;
-            }
-        }
-      return false;
+      return head_property(local_name(node))
+             && named(node, local_name(node), accept_empty_namespace);
     }
 
     inline bool is_cell(pugi::xml_node node, bool accept_empty_namespace)
@@ -175,8 +168,8 @@ namespace doclang::native
       return {};
     }
 
-    inline bool text_before_first_header(pugi::xml_node first, pugi::xml_node stop,
-                                         bool accept_empty_namespace)
+    inline bool text_before_header(pugi::xml_node first, pugi::xml_node stop,
+                                   bool accept_empty_namespace)
     {
       bool text_seen = false;
       for(pugi::xml_node node = first; node and node != stop; node = node.next_sibling())
@@ -186,9 +179,9 @@ namespace doclang::native
             {
               text_seen = true;
             }
-          if(is_head(node, accept_empty_namespace))
+          if(text_seen && is_head(node, accept_empty_namespace))
             {
-              return text_seen;
+              return true;
             }
         }
       return false;
@@ -236,7 +229,8 @@ namespace doclang::native
           for(pugi::xml_node child : parent.children())
             {
               if(child.type() != pugi::node_element
-                 or named(child, "field_item", accept_empty_namespace))
+                 or named(child, "field_item", accept_empty_namespace)
+                 or named(child, "custom", accept_empty_namespace))
                 {
                   continue;
                 }
@@ -250,34 +244,100 @@ namespace doclang::native
       return count;
     }
 
-    inline std::string thread_host(pugi::xml_node thread, bool accept_empty_namespace)
+    // Compare the value of xs:positiveInteger independently of its spelling
+    // or the size of an integer in the host language.
+    inline std::string thread_key(pugi::xml_node node, doclang_version version)
     {
-      const pugi::xml_node parent = thread.parent();
-      if(named(parent, "list", accept_empty_namespace))
+      std::string id = node.attribute("thread_id").value();
+      if(version.minor >= 12)
         {
-          for(pugi::xml_node previous = thread.previous_sibling(); previous;
-              previous = previous.previous_sibling())
+          id = strip_content(std::move(id));
+          auto first = id.find_first_not_of('0', id.starts_with('+') ? 1 : 0);
+          if(first != id.npos)
             {
-              if(named(previous, "ldiv", accept_empty_namespace))
-                {
-                  return "list-item";
-                }
-            }
-          return "list";
-        }
-      if(named(parent, "table", accept_empty_namespace)
-         or named(parent, "index", accept_empty_namespace))
-        {
-          for(pugi::xml_node previous = thread.previous_sibling(); previous;
-              previous = previous.previous_sibling())
-            {
-              if(is_cell(previous, accept_empty_namespace))
-                {
-                  return "table-cell";
-                }
+              id.erase(0, first);
             }
         }
-      return std::string(local_name(parent));
+      return id;
+    }
+
+    inline std::string thread_host(pugi::xml_node thread, bool accept_empty_namespace,
+                                   doclang_version version)
+    {
+      const auto host = local_name(thread.parent());
+      if(host == "list" || host == "table" || host == "index"
+         || (version.minor >= 12 && (host == "tabular" || host == "track")))
+        {
+          for(auto n = thread.previous_sibling(); n; n = n.previous_sibling())
+            {
+              if(virtual_boundary(host, local_name(n))
+                 && named(n, local_name(n), accept_empty_namespace))
+                {
+                  return host == "list" ? "list-item" : host == "track" ? "turn" : "table-cell";
+                }
+            }
+        }
+      return std::string(host);
+    }
+
+    inline bool conflicting_links(pugi::xml_node node, bool accept_empty_namespace,
+                                  doclang_version version)
+    {
+      bool href = false, xref = false;
+      for(auto child : node.children())
+        {
+          if(child.type() != pugi::node_element)
+            {
+              continue;
+            }
+          if(version.minor >= 12 && virtual_boundary(local_name(node), local_name(child)))
+            {
+              href = xref = false;
+            }
+          else if(named(child, "href", accept_empty_namespace))
+            {
+              href = true;
+            }
+          else if(named(child, "xref", accept_empty_namespace))
+            {
+              xref = true;
+            }
+          if(href && xref)
+            {
+              return true;
+            }
+        }
+      return false;
+    }
+
+    // Before the first delimiter and after a row boundary, no item or
+    // cell owns raw text. The container head is allowed only at the start.
+    inline bool orphan_content(pugi::xml_node host, bool accept_empty_namespace)
+    {
+      bool in_head = local_name(host) != "tabular";
+      const bool list = local_name(host) == "list";
+      bool active = false;
+      for(auto n : host.children())
+        {
+          if(trivia(n) || (in_head && is_head(n, accept_empty_namespace)))
+            {
+              continue;
+            }
+          in_head = false;
+          if(list ? named(n, "ldiv", accept_empty_namespace) : is_cell(n, accept_empty_namespace))
+            {
+              active = true;
+            }
+          else if(!active)
+            {
+              return true;
+            }
+          else if(!list && named(n, "nl", accept_empty_namespace))
+            {
+              active = false;
+            }
+        }
+      return false;
     }
 
     inline pugi::xml_node previous_element(pugi::xml_node node)
@@ -398,7 +458,8 @@ namespace doclang::native
     // the selected resource, so a new pattern cannot silently appear covered.
     inline bool supported_rules(std::string_view rules, doclang_version version)
     {
-      static const std::set<std::string_view> known = { "list-structure",
+      static const std::set<std::string_view> known = { "document-head",
+                                                        "list-structure",
                                                         "table-structure",
                                                         "table-rectangular-grid",
                                                         "element-head-placement",
@@ -439,7 +500,7 @@ namespace doclang::native
              == (version.minor == 7    ? 13
                  : version.minor <= 10 ? 19
                  : version.minor == 11 ? 18
-                                       : 17);
+                                       : 18);
     }
     inline void validate_track(pugi::xml_node track, bool accept_empty_namespace,
                                doclang_version version, std::vector<validation_issue>& issues)
@@ -461,31 +522,18 @@ namespace doclang::native
               break;
             }
         }
-      if(first_bdiv)
+      if(version.minor >= 12 && !first_bdiv && named(first_body, "cover", accept_empty_namespace))
         {
-          for(auto child = track.first_child(); child and child != first_bdiv;
-              child = child.next_sibling())
-            {
-              if((child.type() == pugi::node_pcdata or child.type() == pugi::node_cdata)
-                 and not is_xml_whitespace(child.value()))
-                {
-                  add(issues, "track-structure", track,
-                      "Track must not contain text before its first cue block.");
-                  break;
-                }
-            }
+          add(issues, "track-structure", track, "A track cover must precede a cue block.");
         }
-
-      if(!first_bdiv)
+      for(auto child = track.first_child(); child && child != first_bdiv;
+          child = child.next_sibling())
         {
-          for(auto child : track.children())
+          if(character_data(child) && !is_xml_whitespace(child.value()))
             {
-              if(character_data(child) && !is_xml_whitespace(child.value()))
-                {
-                  add(issues, "track-structure", track,
-                      "A transcript requires a bdiv before its text.");
-                  break;
-                }
+              add(issues, "track-structure", track,
+                  "Track must not contain text before its first cue block.");
+              break;
             }
         }
       double previous = -1, chapter_time = -1;
@@ -494,8 +542,7 @@ namespace doclang::native
           pugi::xml_node next_bdiv;
           std::vector<pugi::xml_node> seconds;
           bool audio = false, chapter = false;
-          bool text_before_element = false;
-          pugi::xml_node first_element;
+          bool text_seen = false, misplaced = false, seen_element = false;
           for(auto child = bdiv.next_sibling(); child; child = child.next_sibling())
             {
               if(named(child, "bdiv", accept_empty_namespace))
@@ -505,10 +552,16 @@ namespace doclang::native
                 }
               if(child.type() == pugi::node_element)
                 {
-                  if(not first_element)
+                  const auto name = local_name(child);
+                  if(text_seen
+                     && (version.minor >= 12
+                             ? cue_prefix(name)
+                             : !seen_element
+                                   && (name == "hours" || name == "minutes" || name == "seconds")))
                     {
-                      first_element = child;
+                      misplaced = true;
                     }
+                  seen_element = true;
                   if(named(child, "seconds", accept_empty_namespace))
                     {
                       seconds.push_back(child);
@@ -516,19 +569,15 @@ namespace doclang::native
                   audio = audio or named(child, "audio", accept_empty_namespace);
                   chapter = chapter || named(child, "chapter", accept_empty_namespace);
                 }
-              else if((child.type() == pugi::node_pcdata or child.type() == pugi::node_cdata)
-                      and not first_element and not is_xml_whitespace(child.value()))
+              else if(character_data(child) && !is_xml_whitespace(child.value()))
                 {
-                  text_before_element = true;
+                  text_seen = true;
                 }
             }
-          if(text_before_element
-             and (named(first_element, "hours", accept_empty_namespace)
-                  or named(first_element, "minutes", accept_empty_namespace)
-                  or named(first_element, "seconds", accept_empty_namespace)))
+          if(misplaced)
             {
               add(issues, "track-cue-block", bdiv,
-                  "A track cue block must not contain text before its start timestamp.");
+                  "Transcript text must follow the cue timestamps, chapter, frame and audio.");
             }
           if(seconds.size() == 2
              and not(timestamp_ms(seconds[1], accept_empty_namespace)
@@ -643,13 +692,31 @@ namespace doclang::native
         = allow_empty_namespace and detail::namespace_uri(root).empty();
     const auto nodes = detail::descendants(root);
 
+    if(version.minor >= 12)
+      {
+        const auto head = detail::first_child(root, "head", accept_empty_namespace);
+        for(auto child : head.children())
+          {
+            const auto name = detail::local_name(child);
+            if((character_data(child) && !is_xml_whitespace(child.value()))
+               || (child.type() == pugi::node_element && name != "default_resolution"
+                   && name != "summary" && element_tag_from_string(name)))
+              {
+                detail::add(issues, "document-head", head,
+                            "The document head can contain metadata only.");
+                break;
+              }
+          }
+      }
+
     // list-structure, track-structure, and table-structure
     for(const auto node : nodes)
       {
         if(detail::named(node, "list", accept_empty_namespace))
           {
             const auto first = detail::first_body_element(node, accept_empty_namespace);
-            if(first and not detail::named(first, "ldiv", accept_empty_namespace))
+            if((first && !detail::named(first, "ldiv", accept_empty_namespace))
+               || (version.minor >= 12 && detail::orphan_content(node, accept_empty_namespace)))
               {
                 detail::add(issues, "list-structure", node,
                             "List must have ldiv as first element after optional element head.");
@@ -662,27 +729,21 @@ namespace doclang::native
       }
     for(const auto node : nodes)
       {
-        if(detail::named(node, "table", accept_empty_namespace)
-           or detail::named(node, "index", accept_empty_namespace))
-          {
-            const auto first = detail::first_body_element(node, accept_empty_namespace);
-            if(first and not detail::is_cell(first, accept_empty_namespace))
-              {
-                detail::add(issues, "table-structure", node,
-                            "Table and index must have cell-starting token as first element after "
-                            "optional element head.");
-              }
-          }
-      }
-
-    // table-rectangular-grid: rows ending at nl tokens must agree.
-    for(const auto node : nodes)
-      {
-        if(not detail::named(node, "table", accept_empty_namespace)
-           and not detail::named(node, "index", accept_empty_namespace))
+        if(!detail::named(node, "table", accept_empty_namespace)
+           && !detail::named(node, "index", accept_empty_namespace)
+           && !(version.minor >= 12 && detail::named(node, "tabular", accept_empty_namespace)))
           {
             continue;
           }
+        const auto first = detail::first_body_element(node, accept_empty_namespace);
+        if((first && !detail::is_cell(first, accept_empty_namespace))
+           || (version.minor >= 12 && detail::orphan_content(node, accept_empty_namespace)))
+          {
+            detail::add(issues, "table-structure", node,
+                        "Grid content must follow a cell token in its own row.");
+          }
+
+        // A last row without a trailing nl still contributes its width.
         std::size_t first_row = 0;
         std::size_t cells = 0;
         bool seen_first_nl = false;
@@ -707,21 +768,14 @@ namespace doclang::native
                 cells = 0;
               }
           }
-        if(mismatch)
+        if(mismatch || (version.minor >= 12 && seen_first_nl && cells && cells != first_row))
           {
             detail::add(issues, "table-rectangular-grid", node,
-                        "Table and index must follow the rectangular rule: all rows must have the "
-                        "same number of cells.");
+                        "Each grid row must contain " + std::to_string(first_row) + " cells.");
           }
       }
 
     // element-head-placement
-    const std::set<std::string_view> head_hosts
-        = { "text",    "heading",      "code",          "formula",    "caption", "description",
-            "summary", "page_header",  "page_footer",   "footnote",   "picture", "marker",
-            "hint",    "field_region", "field_heading", "field_item", "key",     "value",
-            "list",    "table",        "index",         "group",      "surface", "track",
-            "voice",   "chapter",      "cover",         "frame",      "audio" };
     for(const auto node : nodes)
       {
         if(detail::namespace_uri(node) != detail::doclang_namespace
@@ -729,7 +783,7 @@ namespace doclang::native
           {
             continue;
           }
-        if(not head_hosts.contains(detail::local_name(node)))
+        if(!has_element_head(detail::local_name(node), version))
           {
             continue;
           }
@@ -775,13 +829,12 @@ namespace doclang::native
       {
         if(detail::named(node, "thread", accept_empty_namespace))
           {
-            if(const auto id = node.attribute("thread_id"))
+            if(node.attribute("thread_id"))
               {
-                thread_ids.insert(id.value());
+                thread_ids.insert(detail::thread_key(node, version));
               }
           }
-        if(detail::first_child(node, "xref", accept_empty_namespace)
-           and detail::first_child(node, "href", accept_empty_namespace))
+        if(detail::conflicting_links(node, accept_empty_namespace, version))
           {
             detail::add(issues, "xref-href-mutual-exclusivity", node,
                         "Element head must not contain both xref and href elements; they are "
@@ -793,10 +846,11 @@ namespace doclang::native
         if(detail::named(node, "xref", accept_empty_namespace))
           {
             const auto id = node.attribute("thread_id");
-            if(not id or not thread_ids.contains(id.value()))
+            if(!id || !thread_ids.contains(detail::thread_key(node, version)))
               {
                 detail::add(issues, "xref-thread-defined", node,
-                            "Element xref references a thread_id that no thread element defines.");
+                            "Element xref references undefined thread_id '"
+                                + std::string(id.value()) + "'.");
               }
           }
       }
@@ -818,19 +872,17 @@ namespace doclang::native
       {
         if(detail::named(node, "thread", accept_empty_namespace))
           {
-            hosts[node.attribute("thread_id").value()].insert(
-                detail::thread_host(node, accept_empty_namespace));
+            hosts[detail::thread_key(node, version)].insert(
+                detail::thread_host(node, accept_empty_namespace, version));
           }
       }
     for(const auto& [id, types] : hosts)
       {
-        (void)id;
         if(types.size() > 1)
           {
-            detail::add(
-                issues, "thread-host-type-consistency", root,
-                "All thread elements with the same thread_id must use the same host element type.");
-            break;
+            detail::add(issues, "thread-host-type-consistency", root,
+                        "Thread " + id + " mixes host types " + *types.begin() + " and "
+                            + *types.rbegin() + ".");
           }
       }
 
@@ -848,7 +900,7 @@ namespace doclang::native
               {
                 stop = stop.next_sibling();
               }
-            if(detail::text_before_first_header(node.next_sibling(), stop, accept_empty_namespace))
+            if(detail::text_before_header(node.next_sibling(), stop, accept_empty_namespace))
               {
                 detail::add(issues, "track-virtual-text-element-head", node,
                             "Transcript turn properties must precede non-whitespace text.");
@@ -866,7 +918,7 @@ namespace doclang::native
                     break;
                   }
               }
-            if(detail::text_before_first_header(node.next_sibling(), stop, accept_empty_namespace))
+            if(detail::text_before_header(node.next_sibling(), stop, accept_empty_namespace))
               {
                 detail::add(issues, "list-virtual-text-element-head", node,
                             "In list items, property elements in the element head must appear "
@@ -875,7 +927,9 @@ namespace doclang::native
           }
         if(detail::is_cell(node, accept_empty_namespace)
            and (detail::named(node.parent(), "table", accept_empty_namespace)
-                or detail::named(node.parent(), "index", accept_empty_namespace)))
+                or detail::named(node.parent(), "index", accept_empty_namespace)
+                or (version.minor >= 12
+                    && detail::named(node.parent(), "tabular", accept_empty_namespace))))
           {
             pugi::xml_node stop;
             for(auto next = node.next_sibling(); next; next = next.next_sibling())
@@ -887,11 +941,10 @@ namespace doclang::native
                     break;
                   }
               }
-            if(detail::text_before_first_header(node.next_sibling(), stop, accept_empty_namespace))
+            if(detail::text_before_header(node.next_sibling(), stop, accept_empty_namespace))
               {
                 detail::add(issues, "table-virtual-text-element-head", node,
-                            "In table and index cells, property elements in the element head must "
-                            "appear before non-whitespace text content.");
+                            "Cell properties must precede non-whitespace text.");
               }
           }
       }

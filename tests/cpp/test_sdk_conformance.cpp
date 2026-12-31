@@ -72,12 +72,15 @@ int main()
     CHECK(index.table_at("/doclang[1]/index[1]").cell_at(0, 0).text == "A");
     CHECK(index.table_at("/doclang[1]/picture[1]/tabular[1]").cell_at(0, 0).text == "A");
   }
-  for(auto& row : test_support::cases("language"))
+  for(auto group : { "language", "contexts" })
     {
-      for(std::size_t i = 1; i <= 2; ++i)
+      for(auto& row : test_support::cases(group))
         {
-          auto report = validate_xml("<doclang version='0.12'>" + row[i] + "</doclang>");
-          CHECK(report.loaded && report.complete && report.ok() == (i == 1));
+          for(std::size_t i = 1; i <= 2; ++i)
+            {
+              auto report = validate_xml("<doclang version='0.12'>" + row[i] + "</doclang>");
+              CHECK(report.loaded && report.complete && report.ok() == (i == 1));
+            }
         }
     }
   const auto h = "/doclang[1]/heading[1]";

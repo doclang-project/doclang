@@ -844,11 +844,11 @@
   <!-- ============================================ -->
 
   <!-- ============================================ -->
-  <!-- HEAD ELEMENT: document-level metadata; TODO: specify content (currently arbitrary) -->
+  <!-- HEAD ELEMENT: document metadata. Schematron excludes body and structural elements. -->
   <!-- ============================================ -->
 
   <xs:element name="head">
-    <xs:complexType mixed="true">
+    <xs:complexType>
       <xs:sequence>
         <xs:any minOccurs="0" maxOccurs="unbounded" processContents="lax"/>
       </xs:sequence>

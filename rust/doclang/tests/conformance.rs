@@ -512,15 +512,18 @@ fn shared_rules() -> Result<()> {
         }
         n += 1;
     }
-    assert_eq!(n, 28);
+    assert_eq!(n, 30);
     Ok(())
 }
 
 #[test]
 fn annex_and_readings() -> Result<()> {
-    for row in include_str!("../../../tests/conformance/language.tsv")
-        .lines()
-        .skip(1)
+    for row in [
+        include_str!("../../../tests/conformance/language.tsv"),
+        include_str!("../../../tests/conformance/contexts.tsv"),
+    ]
+    .into_iter()
+    .flat_map(|table| table.lines().skip(1))
     {
         let fields: Vec<_> = row.split('\t').collect();
         for (i, body) in fields[1..].iter().enumerate() {

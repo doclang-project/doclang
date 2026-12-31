@@ -32,6 +32,7 @@ def test_native_matrix_covers_every_schema_assertion():
         for pattern in patterns
     }
     grouped = {
+        "location-resolution": "location-block",
         "location-block-size": "location-block",
         "location-block-order": "location-block",
         "location-block-convexity": "location-block",
