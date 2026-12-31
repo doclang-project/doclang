@@ -38,6 +38,28 @@ LANGUAGE = rows("language.tsv")
 READINGS = rows("readings.tsv")
 
 
+def test_conformance_register_references() -> None:
+    repo = HERE.parents[1]
+    guide = repo / "docs/api/native-conformance.md"
+    matrix = guide.read_text(encoding="utf-8")
+    witnesses = set(re.findall(r"`([a-z][a-z0-9_-]+)`", matrix))
+    # Every normative assertion, context and reading must have an entry. The
+    # schema-to-assertion check lives in test_native_validation.py.
+    for table in ("validation.tsv", "contexts.tsv", "readings.tsv", "virtual.tsv"):
+        assert {case[0] for case in rows(table)} <= witnesses, table
+    named_tests = {name for name in witnesses if name.startswith("test_")}
+    assert named_tests
+    definitions: set[str] = set()
+    for target in set(re.findall(r"\]\(([^)#]+)(?:#[^)]+)?\)", matrix)):
+        if target.startswith("https://"):
+            continue
+        path = guide.parent / target
+        assert path.exists(), target
+        if path.suffix == ".py":
+            definitions.update(re.findall(r"^def (test_\w+)\(", path.read_text(encoding="utf-8"), re.MULTILINE))
+    assert named_tests <= definitions
+
+
 def test_annex_a_inventory():
     repo = HERE.parents[1]
     spec = (repo / "spec.md").read_text(encoding="utf-8").split("### Annex B (normative)")[0]

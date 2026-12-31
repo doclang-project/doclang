@@ -4,6 +4,8 @@ Python imports `doclang._native` from the wheel. The [nanobind adapter](../../sr
 
 See the [conformance register](native-conformance.md) for specification coverage and the [native performance report](native-performance.md) for reproducible timings, memory use and ZIP preservation checks.
 
+The API guides cover [C](native-c-api.md), [C++](native-cpp-api.md), [Python](native-py-api.md) and [Rust](native-rust-api.md).
+
 ## Choose a consumer
 
 The [installation check](#verify-the-installation) builds the C and C++ examples against a relocated SDK and runs both on [the XML fixture](../../tests/install/sample.dclg). The standalone Cargo workflow is in [the Rust guide](../../rust/README.md#build-and-run).
@@ -212,7 +214,7 @@ Pre-removal results on macOS arm64 with CPython 3.13, using two repaired wheels 
 | `doclang[schematron-saxon]` | Passed | Passed | Install guidance | Passed |
 | `doclang[cli,schematron-saxon]` | Passed | Passed | Help, XSD and full validation | Passed |
 
-Each historical wheel contained a single ABI-versioned runtime beside the extension. The nanobind extension loaded it through `@loader_path`. The historical extension embedded the engine. Both builds used system LibXml2 and statically linked pugixml and miniz. The step 8 suites reproduced the [historical failures](#failures-to-track-before-switching). The final two-backend run resolved all 12 failures.
+Each historical wheel contained a single ABI-versioned runtime beside the extension. The nanobind extension loaded it through `@loader_path`. The historical extension embedded the engine. Both builds used system LibXml2 and statically linked pugixml and miniz. The step 8 suites reproduced the [historical failures](#historical-failures-resolved-during-the-switch). The final two-backend run resolved all 12 failures.
 
 ## Historical baseline
 

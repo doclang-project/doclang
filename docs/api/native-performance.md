@@ -1,8 +1,8 @@
 # Native editing and archive performance
 
-A batch of 1,000 label changes on 20,000 sibling text elements took **34.74 ms** on the first pass and **33.43 ms** on the second. The resolver visited the same **80,001 XML elements once** for 1, 100 and 1,000 targets. A preserving DCLX save with a 250 MB original took **299.71 ms** on the first pass and used **12.5 MiB** peak resident memory for the whole process. It copied the original compressed bytes without expanding them.
+A batch of 1,000 label changes on 20,000 sibling text elements took **34.05 ms** on the first pass and **33.04 ms** on the second. The resolver visited the same **80,001 XML elements once** for 1, 100 and 1,000 targets. A preserving DCLX save with a 250 MB original took **346.85 ms** on the first pass and used **12.6 MiB** peak resident memory for the whole process. It copied the original compressed bytes without expanding them.
 
-These measurements describe the [native core](../../src/doclang/) on one Apple M3 Max with 64 GiB of RAM, macOS 26.6.2 arm64, Apple Clang 21.0.0, CMake 4.4.3 Release (`-O3 -DNDEBUG`), libxml2 2.9.13, CPython 3.13.18 and zlib 1.2.12. Results depend on hardware, file system, allocator, codecs and cache state. They provide a reference for this workload.
+These measurements describe the [native core at e092e70](https://github.com/doclang-project/doclang/commit/e092e70bd90970706576a7b20486559709cbea08) on one Apple M3 Max with 64 GiB of RAM, macOS 26.6.2 arm64, Apple Clang 21.0.0, CMake 4.4.3 Release (`-O3 -DNDEBUG`), libxml2 2.9.13, CPython 3.13.18 and zlib 1.2.12. Results depend on hardware, file system, allocator, codecs and cache state. They provide a reference for this workload.
 
 ## Reproduce
 
@@ -25,18 +25,18 @@ Each of the 12 cases ran in three fresh processes. **Cold** means the first read
 
 | Shape | Edits | Pass | Parse | Resolve | Edit | Serialize | Batch | Validate | Index | Grid | Lookup | Save | Peak MiB | Bytes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| flat | 1 | cold | 22.47 | 9.63 | 20.76 | 0.026 | 31.23 | 103.70 | 89.16 | – | 0.060 | 2.87 | 145.6 | 1,728,931 |
-| flat | 1 | warm | 20.82 | 9.64 | 20.97 | 0.024 | 30.45 | 95.71 | 91.27 | – | 0.063 | 2.95 | 151.3 | 1,728,931 |
-| flat | 100 | cold | 21.97 | 11.07 | 21.39 | 0.18 | 32.69 | 101.33 | 85.97 | – | 0.13 | 3.12 | 147.4 | 1,729,030 |
-| flat | 100 | warm | 20.52 | 10.59 | 20.82 | 0.071 | 31.72 | 94.18 | 81.33 | – | 0.14 | 3.05 | 150.8 | 1,729,030 |
-| flat | 1,000 | cold | 22.29 | 12.43 | 22.05 | 0.19 | 34.74 | 102.86 | 88.65 | – | 0.26 | 2.30 | 147.8 | 1,729,930 |
-| flat | 1,000 | warm | 20.77 | 11.83 | 21.53 | 0.068 | 33.43 | 95.96 | 85.17 | – | 0.29 | 2.50 | 152.9 | 1,729,930 |
-| table | 1 | cold | 12.97 | 5.88 | 12.59 | 0.013 | 18.49 | 75.01 | 76.51 | 3.43 | 0.063 | 1.67 | 103.8 | 931,446 |
-| table | 1 | warm | 12.21 | 5.66 | 11.93 | 0.015 | 17.60 | 70.04 | 67.79 | 3.15 | 0.078 | 2.09 | 104.5 | 931,446 |
-| table | 100 | cold | 12.69 | 6.59 | 12.40 | 0.098 | 19.22 | 75.30 | 71.65 | 3.37 | 0.13 | 2.02 | 103.9 | 931,545 |
-| table | 100 | warm | 12.19 | 6.54 | 11.77 | 0.047 | 18.28 | 68.28 | 68.85 | 3.30 | 0.14 | 1.26 | 104.5 | 931,545 |
-| table | 1,000 | cold | 12.29 | 7.43 | 12.55 | 0.10 | 20.14 | 74.53 | 68.41 | 3.92 | 0.27 | 1.13 | 104.4 | 932,445 |
-| table | 1,000 | warm | 12.00 | 7.38 | 12.13 | 0.037 | 19.56 | 69.84 | 69.15 | 3.19 | 0.23 | 1.16 | 105.1 | 932,445 |
+| flat | 1 | cold | 22.38 | 10.01 | 21.85 | 0.030 | 31.89 | 102.49 | 86.85 | – | 0.064 | 2.94 | 147.0 | 1,728,931 |
+| flat | 1 | warm | 21.10 | 9.43 | 21.12 | 0.028 | 30.58 | 94.93 | 82.91 | – | 0.067 | 3.22 | 150.7 | 1,728,931 |
+| flat | 100 | cold | 22.32 | 11.44 | 21.58 | 0.17 | 33.01 | 102.15 | 86.30 | – | 0.15 | 2.78 | 147.0 | 1,729,030 |
+| flat | 100 | warm | 20.63 | 10.75 | 20.93 | 0.080 | 31.90 | 95.27 | 84.26 | – | 0.13 | 2.85 | 150.7 | 1,729,030 |
+| flat | 1,000 | cold | 22.31 | 12.46 | 21.37 | 0.18 | 34.05 | 102.85 | 87.72 | – | 0.26 | 3.27 | 147.6 | 1,729,930 |
+| flat | 1,000 | warm | 20.69 | 11.71 | 21.37 | 0.062 | 33.04 | 96.80 | 81.04 | – | 0.25 | 2.78 | 151.2 | 1,729,930 |
+| table | 1 | cold | 12.60 | 5.94 | 12.15 | 0.014 | 18.04 | 74.80 | 72.48 | 3.20 | 0.062 | 1.16 | 103.6 | 931,446 |
+| table | 1 | warm | 11.94 | 5.56 | 11.52 | 0.013 | 17.11 | 68.54 | 67.86 | 3.17 | 0.059 | 1.06 | 104.4 | 931,446 |
+| table | 100 | cold | 12.53 | 6.66 | 12.28 | 0.12 | 19.04 | 73.80 | 68.85 | 3.22 | 0.13 | 2.10 | 103.8 | 931,545 |
+| table | 100 | warm | 11.46 | 6.28 | 11.71 | 0.047 | 18.03 | 68.60 | 69.69 | 3.30 | 0.13 | 2.17 | 106.7 | 931,545 |
+| table | 1,000 | cold | 12.66 | 7.65 | 12.83 | 0.097 | 20.47 | 75.79 | 76.74 | 3.75 | 0.27 | 2.03 | 106.3 | 932,445 |
+| table | 1,000 | warm | 11.96 | 7.39 | 12.52 | 0.051 | 20.01 | 71.53 | 75.17 | 3.74 | 0.28 | 2.12 | 109.6 | 932,445 |
 
 ## DCLX
 
@@ -44,18 +44,18 @@ Each ZIP contains 1,000 sibling text elements and receives 100 label changes in 
 
 | Payload | Pass | Parse | Read | Resolve | Edit | Serialize | Batch | Validate | Index | Lookup | Save | Peak MiB | Bytes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 MB | cold | 2.64 | 1.38 | 0.61 | 1.13 | 0.010 | 1.73 | 10.87 | 4.04 | 0.13 | 7.44 | 12.5 | 5,267,797 |
-| 5 MB | warm | 2.25 | 1.39 | 0.63 | 1.02 | 0.004 | 1.65 | 5.15 | 3.89 | 0.14 | 7.33 | 12.9 | 5,267,797 |
-| 5 MB + CRC | cold | 2.73 | 1.45 | 0.62 | 1.13 | 0.010 | 1.76 | 10.86 | 4.15 | 0.14 | 31.64 | 12.5 | 5,267,797 |
-| 5 MB + CRC | warm | 2.35 | 1.41 | 0.63 | 1.09 | 0.004 | 1.72 | 5.05 | 3.92 | 0.14 | 30.98 | 12.9 | 5,267,797 |
-| 50 MB | cold | 2.76 | 1.42 | 0.66 | 1.16 | 0.010 | 1.84 | 11.26 | 4.14 | 0.14 | 69.16 | 12.4 | 50,281,522 |
-| 50 MB | warm | 2.51 | 1.42 | 0.63 | 0.99 | 0.008 | 1.63 | 5.15 | 4.11 | 0.14 | 65.54 | 14.0 | 50,281,522 |
-| 50 MB + CRC | cold | 2.65 | 1.33 | 0.61 | 1.17 | 0.008 | 1.78 | 10.99 | 4.11 | 0.14 | 300.75 | 12.5 | 50,281,522 |
-| 50 MB + CRC | warm | 2.23 | 1.34 | 0.62 | 1.07 | 0.008 | 1.70 | 4.96 | 3.80 | 0.14 | 297.50 | 13.0 | 50,281,522 |
-| 250 MB | cold | 2.55 | 1.42 | 0.63 | 1.07 | 0.011 | 1.71 | 10.97 | 4.10 | 0.13 | 299.71 | 12.5 | 250,342,527 |
-| 250 MB | warm | 2.38 | 1.35 | 0.60 | 1.03 | 0.004 | 1.62 | 5.20 | 3.79 | 0.14 | 319.50 | 12.9 | 250,342,527 |
-| 250 MB + CRC | cold | 2.50 | 1.35 | 0.59 | 1.13 | 0.008 | 1.73 | 11.05 | 4.05 | 0.14 | 1310.36 | 12.4 | 250,342,527 |
-| 250 MB + CRC | warm | 2.20 | 1.35 | 0.62 | 1.07 | 0.005 | 1.70 | 5.08 | 3.69 | 0.13 | 1327.46 | 12.9 | 250,342,527 |
+| 5 MB | cold | 2.76 | 1.43 | 0.66 | 1.17 | 0.010 | 1.85 | 11.60 | 4.25 | 0.15 | 7.32 | 12.8 | 5,267,797 |
+| 5 MB | warm | 2.30 | 1.43 | 0.67 | 1.18 | 0.004 | 1.85 | 5.63 | 3.83 | 0.14 | 7.53 | 13.5 | 5,267,797 |
+| 5 MB + CRC | cold | 2.60 | 1.43 | 0.66 | 1.17 | 0.009 | 1.84 | 11.63 | 4.18 | 0.14 | 33.15 | 12.6 | 5,267,797 |
+| 5 MB + CRC | warm | 2.36 | 1.42 | 0.64 | 1.08 | 0.004 | 1.74 | 5.45 | 3.89 | 0.14 | 32.61 | 13.7 | 5,267,797 |
+| 50 MB | cold | 2.82 | 1.46 | 0.67 | 1.20 | 0.010 | 1.89 | 11.62 | 4.20 | 0.14 | 71.26 | 12.6 | 50,281,522 |
+| 50 MB | warm | 2.43 | 1.43 | 0.64 | 1.09 | 0.004 | 1.74 | 5.36 | 3.91 | 0.14 | 70.38 | 13.4 | 50,281,522 |
+| 50 MB + CRC | cold | 2.75 | 1.43 | 0.66 | 1.21 | 0.011 | 1.88 | 11.47 | 4.31 | 0.14 | 314.96 | 12.6 | 50,281,522 |
+| 50 MB + CRC | warm | 2.56 | 1.41 | 0.64 | 1.08 | 0.011 | 1.72 | 5.40 | 3.82 | 0.14 | 310.55 | 14.1 | 50,281,522 |
+| 250 MB | cold | 2.95 | 1.43 | 0.64 | 1.14 | 0.009 | 1.80 | 11.43 | 4.23 | 0.14 | 346.85 | 12.6 | 250,342,527 |
+| 250 MB | warm | 2.51 | 1.39 | 0.63 | 1.06 | 0.006 | 1.70 | 5.39 | 3.76 | 0.14 | 403.74 | 13.9 | 250,342,527 |
+| 250 MB + CRC | cold | 2.77 | 1.41 | 0.66 | 1.17 | 0.009 | 1.84 | 11.32 | 4.13 | 0.14 | 1414.70 | 12.6 | 250,342,527 |
+| 250 MB + CRC | warm | 2.52 | 1.48 | 0.62 | 1.07 | 0.011 | 1.71 | 5.50 | 3.88 | 0.14 | 1359.96 | 14.2 | 250,342,527 |
 
 | Save policy | Additional members inflated | Members recompressed | Compressed records copied | Copied members CRC-checked, including cache hits |
 | --- | --- | --- | --- | --- |
