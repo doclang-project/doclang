@@ -382,7 +382,7 @@ namespace doclang::native
   }
   inline std::optional<std::string> dclx_document::resolve_src(std::string_view uri) const
   {
-    if(!has_archive() || external_iri(uri))
+    if(!valid() || external_iri(uri))
       {
         return {};
       }
@@ -391,8 +391,10 @@ namespace doclang::native
       {
         return "document.xml";
       }
-    auto path = resolve_part(artifacts(), target);
-    if(artifacts().has(path))
+    // A newly constructed DCLX already has a logical main document, even
+    // before its first file has been materialized.
+    auto path = has_archive() ? resolve_part(artifacts(), target) : resolve_part(archive{}, target);
+    if(path == "document.xml" || (has_archive() && artifacts().has(path)))
       {
         return path;
       }

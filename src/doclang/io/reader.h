@@ -3,6 +3,7 @@
 #ifndef DOCLANG_NATIVE_READER_H_
 #define DOCLANG_NATIVE_READER_H_
 
+#include <cstdint>
 #include <cstddef>
 #include <cctype>
 #include <filesystem>
@@ -46,7 +47,7 @@ namespace doclang::native
     static bool open_archive(archive zip, dclx_document& out);
     /* file input */
     static bool read_file(const std::filesystem::path& path, std::vector<std::byte>& data,
-                          std::string& error);
+                          std::string& error, const archive::limits& bounds);
   };
 
   inline format reader::detect_format(const std::filesystem::path& path)
@@ -96,7 +97,7 @@ namespace doclang::native
       {
         out.set_last_error("unsupported DocLang file extension: " + path.extension().string());
       }
-    else if(!read_file(path, data, error))
+    else if(!read_file(path, data, error, bounds))
       {
         out.set_last_error(error);
       }
@@ -164,7 +165,7 @@ namespace doclang::native
   }
 
   inline bool reader::read_file(const std::filesystem::path& path, std::vector<std::byte>& data,
-                                std::string& error)
+                                std::string& error, const archive::limits& bounds)
   {
     std::ifstream ifs(path, std::ios::binary);
     if(not ifs)
@@ -181,6 +182,13 @@ namespace doclang::native
         return false;
       }
 
+    const auto bytes = static_cast<std::uintmax_t>(size);
+    if(bytes > bounds.max_archive_bytes || bytes > bounds.max_entry_bytes
+       || bytes > bounds.max_total_bytes)
+      {
+        error = "DCLG document exceeds input limit";
+        return false;
+      }
     ifs.seekg(0, std::ios::beg);
     data.resize(static_cast<std::size_t>(size));
 

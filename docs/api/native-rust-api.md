@@ -190,7 +190,7 @@ For untrusted input, start with the native limits and lower the archive size, en
 
 A successful DCLX check returns a vector of issues. An empty vector means the check passed. The [`ErrorKind`](../../rust/doclang/src/lib.rs#L28) enum distinguishes input errors, I/O errors and stale DCLX documents.
 
-The [file reader](../../src/doclang/io/reader.h#L56) selects the format by extension. To convert a plain file, read `note.dclg` into an empty DCLX document and write `note.dclx`. To preserve attachments when revising an existing archive, edit the loaded document directly.
+The [file reader](../../src/doclang/io/reader.h#L57) selects the format by extension. To convert a plain file, read `note.dclg` into an empty DCLX document and write `note.dclx`. To preserve attachments when revising an existing archive, edit the loaded document directly.
 
 ## Edit companion documents
 
@@ -341,11 +341,11 @@ fn main() -> Result<()> {
 }
 ```
 
-Update related records together. Changing or deleting one row leaves other tables as supplied. Without an entity table, the reader groups instances by type, subtype, full name and the original `ehash` on demand. Clearing the entity table explicitly or deleting its last row [preserves an empty table](../../src/doclang/dclx_model.h#L659), even across repeated saves.
+Update related records together. Changing or deleting one row leaves other tables as supplied. Without an entity table, the reader groups instances by type, subtype, full name and the original `ehash` on demand. Clearing the entity table explicitly or deleting its last row [preserves an empty table](../../src/doclang/dclx_model.h#L661), even across repeated saves.
 
 ### Refresh annotations after changing the XML
 
-An XML edit can invalidate XPaths and character offsets. Review the full list for each affected table, correct it and use its whole-table setter. The [stale check](../../src/doclang/dclx_model.h#L667) tracks each nonempty table separately. Editing one row in a multi-row table leaves its previous review status in place. If you change an ID, update its references before saving. Companion documents have a [separate review step](#save-after-edits).
+An XML edit can invalidate XPaths and character offsets. Review the full list for each affected table, correct it and use its whole-table setter. The [stale check](../../src/doclang/dclx_model.h#L669) tracks each nonempty table separately. Editing one row in a multi-row table leaves its previous review status in place. If you change an ID, update its references before saving. Companion documents have a [separate review step](#save-after-edits).
 
 ## Query annotation tables
 
@@ -353,11 +353,11 @@ Read [annotations.dclx](../../tests/conformance/annotations.dclx) to reproduce t
 
 The [DCLX writer](../../src/doclang/io/writer.h) serializes only explicitly edited tables, including headers for empty tables. It also writes attached DCLG companions and omits cleared roles. To check whether a table has rows, inspect the counts in the overview or use the reader for that table.
 
-The [CSV reader](../../src/doclang/annotations.h#L387) expects the headers in their declared order, finite scores and unsigned decimal hashes. [Loading the archive](../../src/doclang/annotations.h#L482) reports malformed rows. The generic attachment setter rejects reserved annotation paths.
+The [CSV reader](../../src/doclang/annotations.h#L387) expects the headers in their declared order, finite scores and unsigned decimal hashes. [Loading the archive](../../src/doclang/annotations.h#L488) reports malformed rows. The generic attachment setter rejects reserved annotation paths.
 
 ### Fields and filters
 
-Each file lives under `annotations/`. Reads return independent snapshots. See the [CSV readers](../../src/doclang/annotations.h#L387) and [serialization code](../../src/doclang/annotations.h#L573).
+Each file lives under `annotations/`. Reads return independent snapshots. See the [CSV readers](../../src/doclang/annotations.h#L387) and [serialization code](../../src/doclang/annotations.h#L579).
 
 | Table and readers | Returned fields | Accepted filters |
 | --- | --- | --- |
@@ -366,7 +366,7 @@ Each file lives under `annotations/`. Reads return independent snapshots. See th
 | [`entities.csv`](../../src/doclang/annotations.h#L30)<br>[`DoclangXDocument.entities`](../../rust/doclang/src/queries.rs#L230) / [`DoclangXDocument.query_entities`](../../rust/doclang/src/queries.rs#L233) | [`EntityRecord`](../../rust/doclang/src/queries.rs#L222)<br>`type_`, `subtype`, `name`, `ehash`, `count` | [`EntityFilter`](../../rust/doclang/src/queries.rs#L214)<br>`type_`, `subtype`, `name`, `name_contains`, `min_count` |
 | [`relations.csv`](../../src/doclang/annotations.h#L31)<br>[`DoclangXDocument.relations`](../../rust/doclang/src/queries.rs#L286) / [`DoclangXDocument.query_relations`](../../rust/doclang/src/queries.rs#L289) | [`RelationRecord`](../../rust/doclang/src/queries.rs#L279)<br>`name`, `conf`, `hash_i`, `hash_j` | [`RelationFilter`](../../rust/doclang/src/queries.rs#L271)<br>`name`, `name_contains`, `min_conf`, `hash_i`, `hash_j` |
 
-[Filters](../../src/doclang/dclx_queries.h#L248) combine with AND. Strings match exactly, except `name_contains` performs a case-sensitive substring search. Empty strings and zero hash filters disable those tests. Minimum confidence and count are inclusive. A property's `confidence` uses the filter `min_conf`. Other scores use `conf`.
+[Filters](../../src/doclang/dclx_queries.h#L256) combine with AND. Strings match exactly, except `name_contains` performs a case-sensitive substring search. Empty strings and zero hash filters disable those tests. Minimum confidence and count are inclusive. A property's `confidence` uses the filter `min_conf`. Other scores use `conf`.
 
 An instance records an occurrence at `xpath` with offsets `char_i` and `char_j`. Its `ehash` groups occurrences of the same entity, while `ihash` identifies the occurrence. Match relation endpoints `hash_i` and `hash_j` to the corresponding identifiers supplied by the producer. Preserve all 64 bits when exporting hashes. The fixture links an entity to its occurrence.
 
@@ -613,7 +613,7 @@ For a combined view, call `combined_table_at`. It stacks nonempty, rectangular f
 
 ## Save after edits
 
-A [main-document edit](../../src/doclang/dclx_model.h#L667) can make both the CSV tables and the companion documents stale. Default writes reject stale data. Review every affected companion and replace or clear it. Recompute annotations if text, offsets or paths changed. This example refreshes the sole summary after appending a paragraph.
+A [main-document edit](../../src/doclang/dclx_model.h#L669) can make both the CSV tables and the companion documents stale. Default writes reject stale data. Review every affected companion and replace or clear it. Recompute annotations if text, offsets or paths changed. This example refreshes the sole summary after appending a paragraph.
 
 ```rust
 use doclang::{DoclangDocument, DoclangXDocument, Node, Role};

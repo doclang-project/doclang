@@ -422,11 +422,17 @@ namespace doclang::native
             error = "unexpected row width in " + INSTANCES_CSV;
             return false;
           }
+        const auto start = parse_integral_cell<base_types::ind_type>(row[6]);
+        const auto end = parse_integral_cell<base_types::ind_type>(row[7]);
+        if(end < start)
+          {
+            error = "annotation end precedes start in " + INSTANCES_CSV;
+            return false;
+          }
         instances.emplace_back(row[0], row[1], row[2], parse_float_cell(row[3]),
                                parse_integral_cell<base_types::hash_type>(row[4]),
-                               parse_integral_cell<base_types::hash_type>(row[5]),
-                               parse_integral_cell<base_types::ind_type>(row[6]),
-                               parse_integral_cell<base_types::ind_type>(row[7]), row[8], row[9]);
+                               parse_integral_cell<base_types::hash_type>(row[5]), start, end,
+                               row[8], row[9]);
       }
     return true;
   }

@@ -77,6 +77,42 @@ namespace doclang::native
       {
         add_error("stale_sidecars", "annotations/", "sidecars may be stale");
       }
+    if(doc.valid())
+      {
+        std::function<void(pugi::xml_node)> check_sources = [&](pugi::xml_node node) {
+          if(std::string_view(node.name()) == "custom")
+            {
+              return;
+            }
+          if(std::string_view(node.name()) == "src")
+            {
+              const std::string uri = node.attribute("uri").value();
+              if(!external_iri(uri))
+                {
+                  try
+                    {
+                      if(!doc.resolve_src(uri))
+                        {
+                          add_error("missing_source_part", uri,
+                                    "relative src URI has no archive part");
+                        }
+                    }
+                  catch(const std::invalid_argument& e)
+                    {
+                      add_error("invalid_source_uri", uri, e.what());
+                    }
+                }
+            }
+          for(auto child : node.children())
+            {
+              if(child.type() == pugi::node_element)
+                {
+                  check_sources(child);
+                }
+            }
+        };
+        check_sources(doc.root());
+      }
     if(doc.has_archive())
       {
         const auto& zip = doc.artifacts();
@@ -102,7 +138,8 @@ namespace doclang::native
             std::size_t page_count = 1;
             std::size_t track_count = 0;
             std::function<void(pugi::xml_node)> count_structure = [&](pugi::xml_node node) {
-              if(std::string_view(node.name()) == "head")
+              if(std::string_view(node.name()) == "head"
+                 || std::string_view(node.name()) == "custom")
                 {
                   return;
                 }
@@ -144,35 +181,6 @@ namespace doclang::native
                                   + std::to_string(item->number));
                   }
               }
-            std::function<void(pugi::xml_node)> check_sources = [&](pugi::xml_node node) {
-              if(std::string_view(node.name()) == "src")
-                {
-                  const std::string uri = node.attribute("uri").value();
-                  if(!external_iri(uri))
-                    {
-                      try
-                        {
-                          if(!doc.resolve_src(uri))
-                            {
-                              add_error("missing_source_part", uri,
-                                        "relative src URI has no archive part");
-                            }
-                        }
-                      catch(const std::invalid_argument& e)
-                        {
-                          add_error("invalid_source_uri", uri, e.what());
-                        }
-                    }
-                }
-              for(auto child : node.children())
-                {
-                  if(child.type() == pugi::node_element)
-                    {
-                      check_sources(child);
-                    }
-                }
-            };
-            check_sources(doc.root());
             auto references = referenced_parts(zip, doc.root(), model, true);
             auto managed = dclx_document::annotation_paths();
             for(const auto& path : zip.paths())

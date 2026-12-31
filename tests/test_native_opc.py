@@ -1,5 +1,6 @@
 """Independent OPC producer and cross-checks against the public Python packer."""
 
+import warnings
 from io import BytesIO
 from pathlib import Path
 from struct import unpack_from
@@ -9,7 +10,7 @@ from zlib import crc32
 
 import pytest
 
-from doclang import ArchiveLimits, DoclangDocument, DoclangXDocument, ValidationError, pack, validate
+from doclang import ArchiveLimits, DoclangDocument, DoclangXDocument, PackagingError, ValidationError, pack, validate
 from doclang import DocLangXDocumentRole as Role
 
 FIXTURE = Path(__file__).parent / "conformance" / "original.dclx"
@@ -497,6 +498,189 @@ def test_invalid_optional_table(csv):
     doc = DoclangXDocument()
     assert not doc.read_bytes(archive(data))
     assert "properties.csv" in doc.last_error()
+
+
+TOC = XML.replace("Example", '<href uri="#%2Fdoclang%5B1%5D%2Fheading%5B1%5D"/>Example')
+SIDECAR_MIME = "application/vnd.doclang.document+xml"
+PROPERTIES = 'type,xpath,label,confidence\r\nlang,/doclang[1]/heading[1],"a, ""b""\r\nc",1.25\r\n'
+INSTANCES = "type,subtype,xpath,conf,ehash,ihash,char_i,char_j,name,original\nperson,,/doclang[1]/heading[1],5,5,6,0,7,Example,Example"
+ENTITIES = "type,subtype,name,ehash,count\nperson,,Example,5,1"
+RELATIONS = "name,conf,hash_i,hash_j\n"
+ANNOTATIONS = {
+    "properties.csv": PROPERTIES,
+    "instances.csv": INSTANCES,
+    "entities.csv": ENTITIES,
+    "relations.csv": RELATIONS,
+    "summary.dclg": XML.replace("0.12", "0.9"),
+    "concepts.dclg": XML,
+    "references.dclg": XML,
+    "toc.dclg": TOC,
+}
+
+
+def annotated_parts(**annotations):
+    data = parts()
+    data[TYPES] = data[TYPES].replace(
+        "</t:Types>",
+        '<t:Default Extension="csv" ContentType="text/csv"/>'
+        f'<t:Default Extension="dclg" ContentType="{SIDECAR_MIME}"/></t:Types>',
+    )
+    data.update({f"annotations/{name}": content for name, content in annotations.items()})
+    return data
+
+
+def test_annex_b_optional_parts(tmp_path):
+    data = annotated_parts(**ANNOTATIONS)
+    data["governance/policy.abc"] = b"arbitrary"
+    original = archive(data)
+    path = tmp_path / "annotated.dclx"
+    path.write_bytes(original)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        validate(path, spec_version="0.12")
+    doc = DoclangXDocument()
+    assert doc.read(str(path)), doc.last_error()
+    assert doc.properties()[0]["label"] == 'a, "b"\r\nc'
+    assert doc.validate_dclx() == {"ok": True, "errors": [], "warnings": []}
+    assert doc.write_updated_bytes() == original
+
+
+@pytest.mark.parametrize(
+    ("filename", "value"),
+    [
+        ("properties.csv", PROPERTIES.replace("label,confidence", "confidence,label")),
+        ("properties.csv", PROPERTIES.replace("1.25", "inf")),
+        ("properties.csv", PROPERTIES + 'x,y,"unclosed'),
+        ("instances.csv", INSTANCES.replace("0,7", "8,7")),
+        ("instances.csv", INSTANCES.replace("5,6,0", "18446744073709551616,6,0")),
+        ("entities.csv", ENTITIES.replace("ehash", "EHASH")),
+        ("relations.csv", RELATIONS + "related,0.8,5"),
+        ("summary.dclg", XML.replace("<heading>", '<heading level="0">')),
+        ("references.dclg", "<wrong/>"),
+        ("concepts.dclg", XML.replace("heading", "bogus")),
+        ("toc.dclg", XML),
+        ("toc.dclg", TOC.replace("heading%5B1", "heading%5B2")),
+        ("toc.dclg", TOC.replace("%2F", "/")),
+        ("toc.dclg", TOC.replace("<heading>", "<text>").replace("</heading>", "</text>")),
+    ],
+)
+def test_annex_b_invalid_annotation(tmp_path, filename, value):
+    path = tmp_path / "invalid.dclx"
+    path.write_bytes(archive(annotated_parts(**{filename: value})))
+    with pytest.raises(ValidationError) as exc:
+        validate(path)
+    assert {e["location"] for e in exc.value.archive_errors} == {f"annotations/{filename}"}
+    assert not exc.value.xsd_errors and not exc.value.schematron_errors
+    validate(path, xsd_only=True)
+    doc = DoclangXDocument()
+    assert not doc.read(str(path))
+    assert filename in doc.last_error()
+
+
+@pytest.mark.parametrize("filename", ANNOTATIONS)
+def test_annex_b_overrides_take_precedence(tmp_path, filename):
+    data = annotated_parts(**{filename: ANNOTATIONS[filename]})
+    part = f"annotations/{filename}"
+    data[TYPES] = data[TYPES].replace(
+        "</t:Types>", f'<t:Override PartName="/{part}" ContentType="text/plain"/></t:Types>'
+    )
+    path = tmp_path / "invalid.dclx"
+    path.write_bytes(archive(data))
+    with pytest.raises(ValidationError) as exc:
+        validate(path)
+    assert [e["location"] for e in exc.value.archive_errors] == [part]
+    doc = DoclangXDocument()
+    assert doc.read(str(path)), doc.last_error()
+    assert [e["path"] for e in doc.validate_dclx()["errors"]] == [part]
+
+
+def test_markup_excludes_custom_payload(tmp_path):
+    data = parts()
+    data["document.xml"] = XML.replace(
+        "<heading>Example</heading>",
+        '<text><custom><data xmlns="urn:vendor"><track/><page_break/><src uri="missing.abc"/></data></custom>Hi</text>',
+    )
+    data["assets/raw%20part.abc"] = b"ok"
+    data[RELS] = data[RELS].replace(
+        "</r:Relationships>",
+        '<r:Relationship Id="extra" Type="urn:extra" Target="assets/raw%20part.abc"/></r:Relationships>',
+    )
+    path = tmp_path / "custom.dclx"
+    path.write_bytes(archive(data))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        validate(path)
+    doc = DoclangXDocument()
+    assert doc.read_bytes(path.read_bytes())
+    report = doc.validate_dclx()
+    assert report["ok"] and not report["warnings"], report
+    data[TYPES] = data[TYPES].replace("</t:Types>", '<t:Default Extension="png" ContentType="image/png"/></t:Types>')
+    data["pages/2.png"] = data["audio/1.abc"] = b"unexpected"
+    path.write_bytes(archive(data))
+    with pytest.raises(ValidationError) as exc:
+        validate(path)
+    expected = {"pages/2.png", "audio/1.abc"}
+    assert {e["location"] for e in exc.value.archive_errors} == expected
+    assert doc.read_bytes(path.read_bytes())
+    assert {e["path"] for e in doc.validate_dclx()["errors"]} == expected
+
+
+@pytest.mark.parametrize("name", ["DOCUMENT.XML", "assets/./other.abc", "a//b.abc", "C:/path.abc"])
+def test_unsafe_or_ambiguous_part_names(tmp_path, name):
+    data = archive({**parts(), name: b""})
+    path = tmp_path / "bad.dclx"
+    path.write_bytes(data)
+    with pytest.raises(PackagingError):
+        validate(path)
+    assert not DoclangXDocument().read_bytes(data)
+
+
+def test_declared_sidecar_version_and_custom_backend(tmp_path):
+    seen = []
+
+    class Backend:
+        def validate(self, xml_path, *, schema_path, allow_empty_namespace=False):
+            seen.append((xml_path, schema_path, allow_empty_namespace))
+            return []
+
+    data = annotated_parts(**{"summary.dclg": ANNOTATIONS["summary.dclg"], "toc.dclg": TOC})
+    path = tmp_path / "documents.dclx"
+    path.write_bytes(archive(data))
+    validate(path, schematron=Backend(), spec_version="0.12")
+    assert [entry.name for entry, _, _ in seen] == ["document.xml", "summary.dclg", "toc.dclg"]
+    assert seen[0][1] == seen[2][1] != seen[1][1]
+    assert all(allow and not entry.exists() for entry, _, allow in seen)
+    data["annotations/summary.dclg"] = XML.replace("0.12", "0.99")
+    path.write_bytes(archive(data))
+    with pytest.raises(ValidationError) as exc:
+        validate(path, strict_declared_version=True)
+    assert [e["location"] for e in exc.value.archive_errors] == ["annotations/summary.dclg"]
+
+
+def test_missing_src_before_first_save():
+    doc = DoclangXDocument(
+        XML.replace("<heading>Example</heading>", '<picture><src uri="assets/missing.png"/></picture>')
+    )
+    for candidate in (doc, DoclangXDocument()):
+        if candidate is not doc:
+            assert candidate.read_bytes(doc.write_bytes())
+        assert candidate.resolve_src("#self") == candidate.resolve_src("document.xml") == "document.xml"
+        assert [e["code"] for e in candidate.validate_dclx()["errors"]] == ["missing_source_part"]
+    doc.set_part_bytes("assets/missing.png", b"payload", "image/png")
+    assert doc.validate_dclx()["ok"]
+
+
+@pytest.mark.parametrize("field", ["max_archive_bytes", "max_entry_bytes", "max_total_bytes"])
+def test_limits_before_standalone_allocation(tmp_path, field):
+    doc = DoclangXDocument()
+    path = tmp_path / "small.dclg"
+    path.write_bytes(XML.encode())
+    limits = ArchiveLimits()
+    setattr(limits, field, len(XML) - 1)
+    assert not doc.read(str(path), limits)
+    assert "limit" in doc.last_error()
+    setattr(limits, field, len(XML))
+    assert doc.read(str(path), limits)
 
 
 def test_failed_save_keeps_review_and_dangling_toc(tmp_path):

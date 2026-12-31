@@ -1,5 +1,6 @@
 ## Unreleased
 
+* Full Python archive validation checks the reserved CSV tables, derived documents and TOC links. Each sidecar selects its own schema. Native and reference validation ignore custom payloads when counting pages, tracks and source links.
 * DocLang 0.12 validators now check each virtual item, cell and transcript turn independently. They check the final row width, chart grids, nested field keys, cue order, usable coordinate resolutions and numeric thread identifiers. The [shared cases](tests/conformance/contexts.tsv) cover valid and invalid examples.
 * [XML byte access](docs/api/native-py-api.md#xml-encodings) preserves declared encodings on clean saves, including UTF-16. Python and Rust now accept byte buffers directly for both document types.
 
