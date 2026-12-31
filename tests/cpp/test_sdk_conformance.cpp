@@ -110,6 +110,20 @@ int main()
             }
         }
     }
+  {
+    DoclangXDocument doc;
+    doc.read(test_support::fixture("../conformance/items.dclg").string());
+    auto index = doc.document_index();
+    doc.read_xml("<doclang/>");
+    const auto item = "/doclang[1]/list[1]/ldiv[1]";
+    CHECK(index.item_text(item) == "See x2 now");
+    CHECK(index.at(item, true).text == "See now");
+    CHECK(index.at("/doclang[1]/list[1]/formula[1]").text == "x2");
+    CHECK(index.item_text("/doclang[1]/list[1]/ldiv[2]") == "A+B");
+    CHECK(index.item_text("/doclang[1]/table[1]/fcel[1]") == "ABC");
+    CHECK(index.item_text("/doclang[1]/track[1]/voice[1]") == "Try y next");
+    CHECK_THROWS_AS(index.item_text("/doclang[1]/list[1]"), OutOfRange);
+  }
   const auto virtuals = test_support::cases("virtual");
   CHECK(virtuals.size() == 5);
   for(const auto& row : virtuals)

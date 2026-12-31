@@ -114,6 +114,10 @@ extern "C"
       return new dclg_element{ { data, &row } };
     });
   }
+  dclg_status dclg_index_item_text(const dclg_index* index, dclg_span xpath, dclg_span* out)
+  {
+    return result(out, [&] { return view(required(index).data->item_text(text(xpath))); });
+  }
   dclg_status dclg_index_span_matches(const dclg_index* index, dclg_span xpath, uint8_t is_virtual,
                                       size_t begin, size_t end, dclg_span value, uint8_t* out)
   {

@@ -85,9 +85,59 @@ def test_virtual_blocks(host, body, first, second):
         desc = next(index.iter_elements(container=entry.xpath, tag="description"))
         assert desc.container_virtual and desc.text == entry.description
     if host == "list":
-        assert virtual[0].marker == "i"
+        assert [e.marker for e in virtual] == ["i", "ii"]
     if host == "track":
         assert [e.marker for e in virtual] == ["X", "Y"]
+
+
+def test_item_text_with_formulas():
+    doc = DoclangXDocument((HERE / "items.dclg").read_text(encoding="utf-8"))
+    assert doc.validate().ok()
+    index = doc.document_index()
+    parent = ROOT + "/list[1]"
+    items = list(index.iter_elements(kind="list_item"))
+    paths = [r.xpath for r in items]
+    expected = ["See x2 now", "A+B", "Here", ""]
+    assert [index.item_text(xpath=p) for p in paths] == expected
+    assert [it["text"] for _, it, _, _ in doc.iterate_items(xpath=parent)] == expected
+    assert doc.at(xpath=parent) == "\n".join(expected[:-1])
+    assert index.item_text("/d:doclang/d:list[1]/d:ldiv[1]") == expected[0]
+    assert [r.text for r in items] == ["See now", "+", "Here", ""]
+    assert items == list(doc.iter_elements(kind="list_item"))
+    first = items[0]
+    assert first.marker == "1." and first.description == "First" and first.length == 7
+    assert index.span_matches(first.xpath, 4, 7, "now", is_virtual=True)
+    assert [(r.start, r.end) for r in first.runs] == [(0, 7)]
+    formula = index.at(parent + "/formula[1]")
+    assert formula.text == "x2" and formula.container_virtual and formula.container_xpath == first.xpath
+    assert index.span_matches(formula.xpath, 1, 2, "2")
+    assert index.item_text(ROOT + "/table[1]/fcel[1]") == "ABC"
+    assert index.item_text(ROOT + "/track[1]/voice[1]") == "Try y next"
+    for bad in (parent, formula.xpath, parent + "/ldiv[5]"):
+        with pytest.raises(IndexError):
+            index.item_text(bad)
+    with pytest.raises(ValueError):
+        doc.document_index(max_bytes=index.bytes - 1)
+    doc.delete(formula.xpath)
+    assert doc.document_index().item_text(first.xpath) == "See now"
+    assert doc.read_bytes(doc.write_updated_bytes())
+    assert doc.document_index().item_text(first.xpath) == "See now"
+    del doc
+    assert index.item_text(first.xpath) == "See x2 now"
+
+
+def test_item_text_keeps_literal_whitespace_and_nested_formula_markup():
+    doc = DoclangDocument(
+        "<doclang><list><ldiv/><bold>Área</bold> <!--ignored-->"
+        "<formula><description>skip</description>π<superscript>2</superscript></formula>"
+        "<content>  m</content><ldiv/>x<formula>y</formula>z</list></doclang>"
+    )
+    index = doc.document_index()
+    first, second = index.iter_elements(kind="list_item")
+    assert index.item_text(first.xpath) == "Área π2  m"
+    assert index.item_text(second.xpath) == "xyz"
+    assert first.text == "Área   m" and second.text == "xz"
+    assert [r.text for r in index.iter_elements(tag="formula")] == ["π2", "y"]
 
 
 def test_shared_index():

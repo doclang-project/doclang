@@ -391,6 +391,36 @@ static int shared_index(void)
   dclg_index_release(index);
   return 0;
 }
+static int complete_item(void)
+{
+  dclx_document* doc = NULL;
+  dclg_index* index = NULL;
+  dclg_element* row = NULL;
+  dclg_element_view info;
+  dclg_span full;
+  const dclg_span item = span("/doclang[1]/list[1]/ldiv[1]");
+  CHECK(dclx_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &doc)
+        == DCLG_OK);
+  CHECK(dclx_document_read(doc, span(FIXTURE "items.dclg"), NULL) == DCLG_OK);
+  CHECK(dclg_document_index(doc, NULL, &index) == DCLG_OK);
+  dclg_document_release(doc);
+  CHECK(dclg_index_item_text(index, item, &full) == DCLG_OK);
+  CHECK(dclg_index_at(index, item, 1, &row) == DCLG_OK);
+  CHECK(dclg_element_get(row, &info) == DCLG_OK && same(info.marker, "1.")
+        && same(info.text, "See now"));
+  dclg_element_release(row);
+  CHECK(dclg_index_at(index, span("/doclang[1]/list[1]/formula[1]"), 0, &row) == DCLG_OK);
+  CHECK(dclg_element_get(row, &info) == DCLG_OK && same(info.text, "x2"));
+  dclg_element_release(row);
+  CHECK(same(full, "See x2 now"));
+  CHECK(dclg_index_item_text(index, span("/doclang[1]/list[1]"), &full) == DCLG_OUT_OF_RANGE);
+  CHECK(!full.data && !full.size);
+  CHECK(dclg_index_item_text(index, item, NULL) == DCLG_INVALID_ARGUMENT);
+  CHECK(dclg_index_item_text(index, span("/doclang[1]/list[1]/ldiv[4]"), &full) == DCLG_OK
+        && !full.size);
+  dclg_index_release(index);
+  return 0;
+}
 static int archive_diagnostics(void)
 {
   dclx_document* doc = NULL;
@@ -515,6 +545,7 @@ int main(void)
         && !report);
   CHECK(!table_views());
   CHECK(!shared_index());
+  CHECK(!complete_item());
   CHECK(!archive_diagnostics());
   CHECK(!producer_spellings());
   CHECK(!original());

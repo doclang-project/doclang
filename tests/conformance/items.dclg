@@ -1,0 +1,11 @@
+<doclang xmlns="https://www.doclang.ai/ns/v0" version="0.12">
+  <list class="ordered">
+    <ldiv> <!-- numbering --><?style roman?><marker>1.</marker> </ldiv>
+    <description>First</description>See <formula><label value="math"/>x<superscript>2</superscript></formula> now
+    <ldiv><marker>2.</marker></ldiv><formula>A</formula>+<formula>B</formula>
+    <ldiv/>Here
+    <ldiv/>
+  </list>
+  <table><fcel/>A<formula>B</formula>C<nl/></table>
+  <track><bdiv/><voice>S</voice>Try <formula>y</formula> next</track>
+</doclang>

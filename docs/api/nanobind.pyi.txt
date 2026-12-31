@@ -688,6 +688,11 @@ class DocumentIndex:
     @property
     def diagnostics(self) -> list[str]: ...
 
+    def item_text(self, xpath: str) -> str:
+        """
+        Read a virtual item at its delimiter XPath, including inline formulas and excluding the marker.
+        """
+
     def at(self, xpath: str, *, is_virtual: bool = False) -> Element: ...
 
     def span_matches(self, xpath: str, begin: int, end: int, value: str, *, is_virtual: bool = False) -> bool: ...

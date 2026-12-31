@@ -573,6 +573,9 @@ namespace
         .def_prop_ro("bytes", [](const DocumentIndex& d) { return d.info().bytes; })
         .def_prop_ro("complete", [](const DocumentIndex& d) { return d.info().complete; })
         .def_prop_ro("diagnostics", [](const DocumentIndex& d) { return d.diagnostics(); })
+        .def("item_text", &DocumentIndex::item_text, "xpath"_a,
+             "Read a virtual item at its delimiter XPath, including inline formulas and excluding "
+             "the marker.")
         .def("at", &DocumentIndex::at, "xpath"_a, nb::kw_only(), "is_virtual"_a = false)
         .def("span_matches", &DocumentIndex::span_matches, "xpath"_a, "begin"_a, "end"_a, "value"_a,
              nb::kw_only(), "is_virtual"_a = false)

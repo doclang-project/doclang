@@ -583,6 +583,29 @@ fn main() -> doclang::Result<()> {
 }
 ```
 
+### Read a complete virtual item
+
+Pass the delimiter XPath to [`DocumentIndex::item_text`](../../rust/doclang/src/index.rs#L325) for the full reading of one list item, table cell or transcript turn. Inline formulas appear in reading order. The [reader](../../src/doclang/reading.h) skips the element head and list marker, even with whitespace or comments around the marker. An empty item yields an empty string. A canonical path without a virtual item returns an error.
+
+```rust
+use doclang::{DoclangDocument, Result};
+
+fn main() -> Result<()> {
+    let doc = DoclangDocument::from_xml(concat!(
+        "<doclang version='0.12'><list><ldiv> <marker>1.</marker> </ldiv>",
+        "See <formula>x<superscript>2</superscript></formula> now</list></doclang>"
+    ))?;
+    let index = doc.document_index()?;
+    let path = "/doclang[1]/list[1]/ldiv[1]";
+    assert_eq!(index.item_text(path)?, "See x2 now");
+    assert_eq!(index.virtual_at(path)?.text, "See now");
+    assert_eq!(index.at("/doclang[1]/list[1]/formula[1]")?.text, "x2");
+    Ok(())
+}
+```
+
+Use `See x2 now` for display. For annotations, the offsets for `now` are still `[4, 7)` in `See now`. The formula has its own path and offsets in `x2`. Both readings belong to the same snapshot and stay available after a document edit.
+
 **Reading and positions**
 
 * The physical XML element and its implied cell, list item or turn are distinct records. On a delimiter path, call `virtual_at` for the implied record. Its one-based ordinal is local to the host. Both records have the same real XPath. The virtual byte range includes the delimiter and stops before the next delimiter or the closing host tag.
@@ -602,7 +625,7 @@ Thread groups use host type and positive ID. Inspect ordered fragments, source p
 
 The [heading view](../../src/doclang/navigation.h) returns labels, levels, hierarchy depth, page, targets and parent paths without modifying the archive. The parent is the nearest preceding heading at a lower level. It skips furniture and scoped field headings unless requested. Optional table and picture caption entries attach to the current heading and leave the hierarchy unchanged. The TOC builder uses this same policy. A direct `head/title` is supported as extension metadata in the published 0.7–0.12 schemas.
 
-**API links** · [`DoclangDocument::from_xml`](../../rust/doclang/src/document.rs#L113), [`DoclangDocument::document_index`](../../rust/doclang/src/index.rs#L268), [`DoclangDocument::iter_elements`](../../rust/doclang/src/index.rs#L284), [`DoclangDocument::headings`](../../rust/doclang/src/index.rs#L294), [`DoclangDocument::document_index_with`](../../rust/doclang/src/index.rs#L271), [`DocumentIndex::at`](../../rust/doclang/src/index.rs#L324), [`DocumentIndex::iter_elements`](../../rust/doclang/src/index.rs#L353), [`DocumentIndex::span_matches`](../../rust/doclang/src/index.rs#L337), [`DocumentIndex::headings`](../../rust/doclang/src/index.rs#L363), [`DocumentIndex::thread_at`](../../rust/doclang/src/index.rs#L391), [`DocumentIndex::threads`](../../rust/doclang/src/index.rs#L395), [`DocumentIndex::virtual_at`](../../rust/doclang/src/index.rs#L331), [`DocumentIndex::info`](../../rust/doclang/src/index.rs#L303), [`DocumentIndex::diagnostics`](../../rust/doclang/src/index.rs#L314), [`ElementCursor::resume`](../../rust/doclang/src/index.rs#L248), [`ElementCursor::status`](../../rust/doclang/src/index.rs#L234), [`Element`](../../rust/doclang/src/index.rs#L25), [`TextRun`](../../rust/doclang/src/index.rs#L19), [`HeadingEntry`](../../rust/doclang/src/index.rs#L116), [`LogicalThread`](../../rust/doclang/src/index.rs#L135), [`Fragment`](../../rust/doclang/src/index.rs#L128), [`ElementStatus`](../../rust/doclang/src/index.rs#L87), [`IndexLimits`](../../rust/doclang/src/index.rs#L5), [`ElementFilter`](../../rust/doclang/src/index.rs#L53), [`HeadingOptions`](../../rust/doclang/src/index.rs#L98)
+**API links** · [`DoclangDocument::from_xml`](../../rust/doclang/src/document.rs#L113), [`DoclangDocument::document_index`](../../rust/doclang/src/index.rs#L268), [`DoclangDocument::iter_elements`](../../rust/doclang/src/index.rs#L284), [`DoclangDocument::headings`](../../rust/doclang/src/index.rs#L294), [`DoclangDocument::document_index_with`](../../rust/doclang/src/index.rs#L271), [`DocumentIndex::at`](../../rust/doclang/src/index.rs#L331), [`DocumentIndex::iter_elements`](../../rust/doclang/src/index.rs#L360), [`DocumentIndex::span_matches`](../../rust/doclang/src/index.rs#L344), [`DocumentIndex::headings`](../../rust/doclang/src/index.rs#L370), [`DocumentIndex::thread_at`](../../rust/doclang/src/index.rs#L398), [`DocumentIndex::threads`](../../rust/doclang/src/index.rs#L402), [`DocumentIndex::virtual_at`](../../rust/doclang/src/index.rs#L338), [`DocumentIndex::info`](../../rust/doclang/src/index.rs#L303), [`DocumentIndex::diagnostics`](../../rust/doclang/src/index.rs#L314), [`ElementCursor::resume`](../../rust/doclang/src/index.rs#L248), [`ElementCursor::status`](../../rust/doclang/src/index.rs#L234), [`Element`](../../rust/doclang/src/index.rs#L25), [`TextRun`](../../rust/doclang/src/index.rs#L19), [`HeadingEntry`](../../rust/doclang/src/index.rs#L116), [`LogicalThread`](../../rust/doclang/src/index.rs#L135), [`Fragment`](../../rust/doclang/src/index.rs#L128), [`ElementStatus`](../../rust/doclang/src/index.rs#L87), [`IndexLimits`](../../rust/doclang/src/index.rs#L5), [`ElementFilter`](../../rust/doclang/src/index.rs#L53), [`HeadingOptions`](../../rust/doclang/src/index.rs#L98)
 
 ## Inspect tables and merged cells
 

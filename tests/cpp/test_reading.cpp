@@ -23,6 +23,17 @@ int main()
       CHECK(stats.traversals == 1 && stats.visited == 2001);
     }
 
+  for(std::string padding : { "", " ", "<!--gap-->", "\n<?note gap?>\t" })
+    {
+      dclg_document doc;
+      CHECK(doc.read("<doclang><list><ldiv>" + padding + "<marker>1.</marker>" + padding
+                     + "</ldiv>Here<ldiv>" + padding + "<marker>2.</marker>Legacy</ldiv>"
+                     + "<ldiv/>Last</list></doclang>"));
+      const auto list = doc.root().child("list");
+      CHECK(semantic_text(list) == "Here\nLegacy\nLast");
+      CHECK(read_block(list.child("ldiv").child("marker")).text == "1.");
+    }
+
   for(auto& row : test_support::cases("readings"))
     {
       dclg_document doc;

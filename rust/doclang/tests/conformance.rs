@@ -517,6 +517,27 @@ fn shared_rules() -> Result<()> {
 }
 
 #[test]
+fn complete_item_readings() -> Result<()> {
+    let index = DoclangDocument::from_xml(include_str!("../../../tests/conformance/items.dclg"))?
+        .document_index()?;
+    let item = "/doclang[1]/list[1]/ldiv[1]";
+    assert_eq!(index.item_text(item)?, "See x2 now");
+    assert_eq!(index.virtual_at(item)?.text, "See now");
+    assert_eq!(index.at("/doclang[1]/list[1]/formula[1]")?.text, "x2");
+    assert_eq!(index.item_text("/doclang[1]/list[1]/ldiv[2]")?, "A+B");
+    assert_eq!(index.item_text("/doclang[1]/table[1]/fcel[1]")?, "ABC");
+    assert_eq!(
+        index.item_text("/doclang[1]/track[1]/voice[1]")?,
+        "Try y next"
+    );
+    assert_eq!(
+        index.item_text("/doclang[1]/list[1]").unwrap_err().kind(),
+        ErrorKind::OutOfRange
+    );
+    Ok(())
+}
+
+#[test]
 fn virtual_readings() -> Result<()> {
     let mut count = 0;
     for row in include_str!("../../../tests/conformance/virtual.tsv")

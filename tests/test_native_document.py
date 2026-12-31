@@ -85,6 +85,22 @@ def test_bounding_boxes_pages_and_iteration():
         doc.iterate_items_on_page(0)
 
 
+@pytest.mark.parametrize("padding", ["", " ", "\n\t ", "<!-- gap -->", "<?note gap?>", " <!--gap-->\n<?p x?>\t"])
+def test_list_marker_padding_does_not_change_item_text(padding):
+    xml = f'<doclang version="0.12"><list><ldiv>{padding}<marker>1.</marker>{padding}</ldiv>Here</list></doclang>'
+    doc = DoclangDocument(xml)
+    assert doc.validate().ok()
+    parent = "/doclang[1]/list[1]"
+    path = parent + "/ldiv[1]"
+    assert doc.at(xpath=parent) == doc.at(xpath=parent, mode="text") == "Here"
+    assert doc.at(xpath=path + "/marker[1]") == "1."
+    for cursor in (doc.iterate_items(), doc.iterate_items(xpath=parent)):
+        assert [(p, item["text"]) for p, item, _, _ in cursor] == [(path, "Here")]
+    item = doc.document_index().at(path, is_virtual=True)
+    assert (item.marker, item.text) == ("1.", "Here")
+    assert doc.xml() == xml
+
+
 def test_list_expansion_and_iterator_ownership():
     doc = DoclangDocument(
         '<doclang version="0.7">'

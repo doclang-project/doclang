@@ -324,6 +324,11 @@ extern "C"
   DCLG_API dclg_status dclg_index_diagnostic(const dclg_index* index, size_t i, dclg_span* out);
   DCLG_API dclg_status dclg_index_at(const dclg_index* index, dclg_span xpath, uint8_t is_virtual,
                                      dclg_element** out);
+  /* Complete reading of a virtual item at its delimiter XPath, including
+     inline formulas. The returned UTF-8 span borrows from the index.
+     Element text, runs and span_matches keep their own-text offsets. */
+  DCLG_API dclg_status dclg_index_item_text(const dclg_index* index, dclg_span xpath,
+                                            dclg_span* out);
   DCLG_API dclg_status dclg_index_span_matches(const dclg_index* index, dclg_span xpath,
                                                uint8_t is_virtual, size_t begin, size_t end,
                                                dclg_span value, uint8_t* out);

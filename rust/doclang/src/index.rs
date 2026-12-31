@@ -320,6 +320,13 @@ impl DocumentIndex {
         }
         Ok(result)
     }
+    /// Complete reading of a list item, cell or turn at its delimiter path.
+    /// Includes inline formulas. The marker and element head are separate.
+    pub fn item_text(&self, xpath: &str) -> Result<String> {
+        let value = output!(dclg_index_item_text(self.0.ptr(), span(xpath)));
+        // The snapshot owns this span for the duration of the copy.
+        unsafe { text(value) }
+    }
     /// Look up a physical XML element.
     pub fn at(&self, xpath: &str) -> Result<Element> {
         copy_element(owned!(

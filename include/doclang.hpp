@@ -836,6 +836,7 @@ namespace doclang
     /* immutable snapshot */
     IndexSummary info() const;
     std::vector<std::string> diagnostics() const;
+    std::string item_text(std::string_view xpath) const;
     Element at(std::string_view xpath, bool is_virtual = false) const;
     bool span_matches(std::string_view xpath, std::size_t begin, std::size_t end,
                       std::string_view value, bool is_virtual = false) const;
@@ -1023,6 +1024,12 @@ namespace doclang
         result.push_back(detail::copy(s));
       }
     return result;
+  }
+  inline std::string DocumentIndex::item_text(std::string_view xpath) const
+  {
+    dclg_span text{};
+    detail::check(dclg_index_item_text(handle.get(), detail::span(xpath), &text));
+    return detail::copy(text);
   }
   inline Element DocumentIndex::at(std::string_view xpath, bool is_virtual) const
   {

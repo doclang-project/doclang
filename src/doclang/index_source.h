@@ -242,7 +242,7 @@ namespace doclang::native
 
       /* traversal */
       reader(const dclg_document& source, const index_limits& limits);
-      std::optional<element_record> next();
+      std::optional<element_record> next(std::string* item_text = nullptr);
 
       /* source state */
       std::shared_ptr<const source_positions> positions;
@@ -462,7 +462,7 @@ namespace doclang::native
       ++parent.ordinal;
       parent.pending = true;
     }
-    inline std::optional<element_record> reader::next()
+    inline std::optional<element_record> reader::next(std::string* item_text)
     {
       if(revision != doc.generation())
         {
@@ -478,6 +478,12 @@ namespace doclang::native
           if(top.pending)
             {
               top.pending = false;
+              // Only snapshots request the complete item. Keep the live
+              // cursor's own-text records and their offset space unchanged.
+              if(item_text)
+                {
+                  *item_text = read_virtual(top.marker, top.stop, false).text;
+                }
               return make(top.marker, top.scope, &top);
             }
           auto child = top.next;

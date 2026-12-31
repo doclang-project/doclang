@@ -87,6 +87,7 @@
     dclg_index_fragment;
     dclg_index_headings;
     dclg_index_info;
+    dclg_index_item_text;
     dclg_index_limits_init;
     dclg_index_release;
     dclg_index_span_matches;

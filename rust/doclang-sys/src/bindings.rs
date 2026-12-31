@@ -627,6 +627,13 @@ unsafe extern "C" {
     ) -> dclg_status;
 }
 unsafe extern "C" {
+    pub fn dclg_index_item_text(
+        index: *const dclg_index,
+        xpath: dclg_span,
+        out: *mut dclg_span,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
     pub fn dclg_index_span_matches(
         index: *const dclg_index,
         xpath: dclg_span,

@@ -375,6 +375,10 @@ namespace doclang::native
     if(std::string_view(marker.name()) == "ldiv")
       {
         auto child = marker.first_child();
+        while(child && trivia(child))
+          {
+            child = child.next_sibling();
+          }
         if(child && std::string_view(child.name()) == "marker")
           {
             child = child.next_sibling();

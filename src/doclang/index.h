@@ -36,6 +36,7 @@ namespace doclang::native
     document_index(const document_index&) = delete;
     document_index& operator=(const document_index&) = delete;
     const element_record& at(std::string_view path, bool virtual_item = false) const;
+    const std::string& item_text(std::string_view path) const;
     const std::vector<std::size_t>* selection(const element_filter& filter) const;
     std::vector<heading_entry> headings(heading_options options = {}) const;
     const logical_thread& thread_at(std::string_view host, std::size_t id) const;
@@ -64,6 +65,8 @@ namespace doclang::native
     std::unordered_map<std::size_t, std::vector<std::size_t>> by_page;
     std::map<std::pair<std::string, std::size_t>, std::size_t> by_thread;
     std::unordered_map<std::size_t, std::size_t> first_host;
+    // Only mixed items whose complete reading differs need a second string.
+    std::unordered_map<std::size_t, std::string> item_readings;
   };
   inline std::size_t element_bytes(const element_record& row)
   {
@@ -143,9 +146,15 @@ namespace doclang::native
       {
         diagnostics.push_back(stream.positions->diagnostic);
       }
-    while(auto value = stream.next())
+    std::string complete;
+    while(auto value = stream.next(&complete))
       {
         bytes += element_bytes(*value);
+        if(value->virtual_item && complete != value->text)
+          {
+            bytes += sizeof(decltype(item_readings)::value_type) + complete.size();
+            item_readings.emplace(value->order, std::move(complete));
+          }
         check_index_size(limits, records.size() + 1, bytes);
         const auto& row = records.emplace_back(std::move(*value));
         if(!row.diagnostic.empty())
@@ -187,6 +196,12 @@ namespace doclang::native
         throw std::out_of_range("document index path not found: " + std::string(path));
       }
     return records.at(it->second);
+  }
+  inline const std::string& document_index::item_text(std::string_view path) const
+  {
+    const auto& row = at(path, true);
+    const auto it = item_readings.find(row.order);
+    return it == item_readings.end() ? row.text : it->second;
   }
   inline const logical_thread& document_index::thread_at(std::string_view host,
                                                          std::size_t id) const
