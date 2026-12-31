@@ -167,11 +167,14 @@ namespace
              + ".dclx");
     DoclangXDocument original(contents);
     original.write(path.string());
-    DoclangXDocument restored;
-    restored.read(path.string());
-    CHECK(restored.source_path() == path.string());
-    CHECK(restored.at("/doclang[1]/text[1]") == "Body");
-    std::filesystem::remove(path);
+    {
+      // The lazy archive reader keeps its file open for the handle's lifetime.
+      DoclangXDocument restored;
+      restored.read(path.string());
+      CHECK(restored.source_path() == path.string());
+      CHECK(restored.at("/doclang[1]/text[1]") == "Body");
+    }
+    CHECK(std::filesystem::remove(path));
   }
 }
 int main()
