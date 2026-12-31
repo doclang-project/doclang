@@ -84,10 +84,12 @@ def _validate_version(version_str: str) -> bool:
 
 
 def _normalize_version(version_str: str) -> str:
-    """Normalize and validate an explicit MAJOR.MINOR[.PATCH] version string."""
-    normalized = _release_version_triple(version_str.lstrip("v"))
-    if not _validate_version(normalized):
+    """Normalize an explicit release or a numbered development build."""
+    match = re.fullmatch(r"v?([0-9]+)\.([0-9]+)(?:\.([0-9]+)(?:\.dev([0-9]+))?)?", version_str)
+    if not match:
         raise ValueError(
-            f"Invalid version format: '{version_str}' (expected MAJOR.MINOR or MAJOR.MINOR.PATCH, e.g. 0.4.0)"
+            f"Invalid version '{version_str}' (expected MAJOR.MINOR, MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH.devN)"
         )
-    return normalized
+    major, minor, patch, dev = match.groups()
+    release = f"{int(major)}.{int(minor)}.{int(patch or 0)}"
+    return release if dev is None else f"{release}.dev{int(dev)}"

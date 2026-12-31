@@ -3,12 +3,77 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+    # Keep the installed distribution first when testing an isolated wheel.
+    sys.path.append(str(ROOT))
 
 from utils.rotate_migration_steps import _FRESH_TO_NEXT, rotate_migration_steps  # noqa: E402
 from utils.snapshot_schemas import snapshot_schemas  # noqa: E402
+
+
+def _version_files(root):
+    sources = {
+        "pyproject.toml": '[project]\nname = "doclang"\nversion = "0.12.0"  # generated\n',
+        "spec.md": "# DocLang\n\nVersion: 0.12\n",
+        "doclang/doclang.xsd": '<xs:schema version="0.12.0"/>',
+        "tests/data/valid/ok_namespaced_and_versioned.dclg": '<doclang xmlns="https://www.doclang.ai/ns/v0" version="0.12"/>',
+        "CHANGELOG.md": "## Unreleased\n",
+    }
+    for name, contents in sources.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(contents.encode())
+    return sources
+
+
+@pytest.mark.parametrize("target", ["0.12.1.dev1", "v0.12.1.dev12"])
+def test_development_sync_only_updates_distribution(tmp_path, target):
+    from utils.sync_version import sync_version
+
+    sources = _version_files(tmp_path)
+    expected = target.removeprefix("v")
+    assert sync_version(target, project_root=tmp_path) == expected
+    for name, original in sources.items():
+        contents = (tmp_path / name).read_bytes()
+        if name == "pyproject.toml":
+            assert contents.decode().splitlines() == original.replace("0.12.0", expected).splitlines()
+        else:
+            assert contents == original.encode()
+
+
+def test_release_sync_after_development_build(tmp_path):
+    from utils.sync_version import sync_version
+
+    _version_files(tmp_path)
+    sync_version("0.12.1.dev2", project_root=tmp_path)
+    assert sync_version("v0.13", project_root=tmp_path) == "0.13.0"
+    assert 'version = "0.13.0"' in (tmp_path / "pyproject.toml").read_text(encoding="utf-8")
+    assert "Version: 0.13" in (tmp_path / "spec.md").read_text(encoding="utf-8")
+    assert 'version="0.13.0"' in (tmp_path / "doclang/doclang.xsd").read_text(encoding="utf-8")
+    fixture = tmp_path / "tests/data/valid/ok_namespaced_and_versioned.dclg"
+    assert 'version="0.13"' in fixture.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("target", ["0.12.1.dev1", "v0.12.1.dev12", "0.12.1.dev", "0.12.1.2", "0.12.1+local"])
+def test_release_refuses_non_release_before_changes(tmp_path, target):
+    from utils.prepare_release import prepare_release
+
+    originals = _version_files(tmp_path)
+    with pytest.raises(ValueError):
+        prepare_release(target, project_root=tmp_path)
+    assert {p.relative_to(tmp_path).as_posix(): p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == {
+        name: content.encode() for name, content in originals.items()
+    }
+
+
+def test_sync_version_from_tag_keeps_release_triple(monkeypatch):
+    from utils import sync_version
+
+    monkeypatch.setattr(sync_version, "_version_from_git", lambda: "0.12.0+gabc1234")
+    assert sync_version.resolve_sync_version(None) == "0.12.0"
 
 
 def test_snapshot_schemas_copies_head_to_minor_folder(tmp_path):

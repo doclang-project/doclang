@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "doclang"
-version = "0.12.0"  # DO NOT EDIT MANUALLY, updated automatically
+version = "0.12.1.dev1"  # DO NOT EDIT MANUALLY, updated automatically
 description = "DocLang reference toolkit"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -51,6 +51,7 @@ ci = [
     "pytest~=8.3",
     "python-docx>=1.2.0",
     "saxonche>=12.9.0",
+    "docling-core",
     "docling-slim[format-xlsx]>=2.144.0",
 ]
 dev = [
@@ -66,6 +67,11 @@ docling = [
 [tool.uv]
 package = true
 default-groups = ["dev"]
+
+[tool.uv.sources]
+# The spreadsheet reference generator pulls in Docling Core. Released builds
+# still require DocLang <0.12. Drop this CI pin when a compatible release lands.
+docling-core = { git = "https://github.com/docling-project/docling-core", rev = "56ed7b785473649d3a4e666c48eb27a49224445c" }
 
 [tool.scikit-build]
 wheel.packages = ["doclang"]

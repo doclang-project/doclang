@@ -55,18 +55,18 @@ uv run pre-commit install
 
 ## Version syncing
 
-Release preparation derives the target version from git tags (`vMAJOR.MINOR.PATCH`, e.g. `v0.3.0`)
-and writes the release triple to `pyproject.toml`, `spec.md`, the XSD, and a test fixture.
-
-`doclang --version` reads from **`pyproject.toml`** in a checkout, or from installed package
-metadata on PyPI (where git tags are not available).
-
-To propagate a version across artifacts, run:
+A release sync writes the full release number to `pyproject.toml` and the schema. The specification and the versioned example use `MAJOR.MINOR`. An explicit development version changes only the distribution metadata. `doclang --version` reads that metadata from the installed distribution.
 
 ```bash
-uv run python utils/sync_version.py 0.4.0   # explicit target release (typical before tagging)
-uv run python utils/sync_version.py         # release triple from latest git tag
+uv run python utils/sync_version.py 0.4.0        # explicit release
+uv run python utils/sync_version.py              # latest release tag
+uv run python utils/sync_version.py 0.12.1.dev1  # development build
+uv lock
 ```
+
+Give each new integration pin a fresh development number, for example `0.12.1.dev2` after `0.12.1.dev1`. Keep the full commit in the consumer lockfile. Development versions must never be passed to `prepare_release.py`. The release helper rejects them before changing files. CMake uses the numeric triple for the SDK and `MAJOR.MINOR` for library compatibility. Regenerate the [Rust bindings](rust/README.md) if that triple changes.
+
+The reference generator needs Docling Core. Its temporary [CI source pin](pyproject.toml) selects a revision compatible with DocLang 0.12. Remove that pin and the direct CI dependency once a compatible release is available through `docling-slim`.
 
 ## Reference generation
 

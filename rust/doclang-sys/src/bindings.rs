@@ -2,7 +2,7 @@
 
 pub const DCLG_VERSION_MAJOR: u32 = 0;
 pub const DCLG_VERSION_MINOR: u32 = 12;
-pub const DCLG_VERSION_PATCH: u32 = 0;
+pub const DCLG_VERSION_PATCH: u32 = 1;
 pub const DCLG_ABI_VERSION: u32 = 0;
 pub const DCLG_OK: u32 = 0;
 pub const DCLG_INVALID_ARGUMENT: u32 = 1;
