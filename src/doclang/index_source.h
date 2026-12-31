@@ -261,12 +261,14 @@ namespace doclang::native
 
       /* cursor */
       const dclg_document& doc;
+      validation_detail::default_resolution defaults;
       doclang_version version;
       std::size_t revision, page = 1, order = 0;
       std::vector<frame> stack;
     };
     inline reader::reader(const dclg_document& source, const index_limits& limits)
         : positions(source.positions(limits)), doc(source),
+          defaults(validation_detail::default_resolution::read(source.root())),
           version(source.version().value_or(default_doclang_version)), revision(source.generation())
     {
       if(!supported_version(version))
@@ -315,7 +317,7 @@ namespace doclang::native
       });
       if(parsed.location)
         {
-          if(auto loc = detail::locations(node, parsed.location))
+          if(auto loc = detail::locations(parsed.location, defaults))
             {
               row.locations = std::move(loc->points);
               row.resolutions = std::move(loc->resolutions);

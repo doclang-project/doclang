@@ -202,20 +202,48 @@ namespace doclang::native
       return end != value and * end == '\0' ? parsed : std::numeric_limits<double>::quiet_NaN();
     }
 
-    inline double default_limit(pugi::xml_node root, bool x_axis, bool accept_empty_namespace)
+#ifdef DOCLANG_TEST_RESOLUTION_LOOKUPS
+    inline thread_local std::size_t resolution_lookups = 0;
+#endif
+    struct default_resolution
     {
-      const auto head = first_child(root, "head", accept_empty_namespace);
-      const auto resolution = first_child(head, "default_resolution", accept_empty_namespace);
-      const auto attribute = resolution.attribute(x_axis ? "width" : "height");
-      return attribute ? number(attribute.value()) : 512.0;
+      static default_resolution read(pugi::xml_node root, bool accept_empty_namespace = true);
+      static default_resolution from_head(pugi::xml_node head, bool accept_empty_namespace);
+      double axis(bool x_axis) const;
+      double of(pugi::xml_node location, bool x_axis) const;
+
+      double width = 512.0, height = 512.0;
+    };
+
+    inline default_resolution default_resolution::read(pugi::xml_node root,
+                                                       bool accept_empty_namespace)
+    {
+      return from_head(first_child(root, "head", accept_empty_namespace), accept_empty_namespace);
     }
 
-    inline double coordinate_resolution(pugi::xml_node location, pugi::xml_node root, bool x_axis,
-                                        bool accept_empty_namespace)
+    inline default_resolution default_resolution::from_head(pugi::xml_node head,
+                                                            bool accept_empty_namespace)
+    {
+#ifdef DOCLANG_TEST_RESOLUTION_LOOKUPS
+      ++resolution_lookups;
+#endif
+      const auto resolution = first_child(head, "default_resolution", accept_empty_namespace);
+      const auto value = [&](const char* name) {
+        const auto attribute = resolution.attribute(name);
+        return attribute ? number(attribute.value()) : 512.0;
+      };
+      return { value("width"), value("height") };
+    }
+
+    inline double default_resolution::axis(bool x_axis) const
+    {
+      return x_axis ? width : height;
+    }
+
+    inline double default_resolution::of(pugi::xml_node location, bool x_axis) const
     {
       const auto attribute = location.attribute("resolution");
-      return attribute ? number(attribute.value())
-                       : default_limit(root, x_axis, accept_empty_namespace);
+      return attribute ? number(attribute.value()) : axis(x_axis);
     }
 
     inline std::size_t own_key_count(pugi::xml_node field_item, bool accept_empty_namespace)
@@ -409,7 +437,7 @@ namespace doclang::native
       return true;
     }
 
-    inline void validate_location_block(pugi::xml_node first, pugi::xml_node root,
+    inline void validate_location_block(pugi::xml_node first, const default_resolution& defaults,
                                         doclang_version version, bool accept_empty_namespace,
                                         std::vector<validation_issue>& issues)
     {
@@ -421,8 +449,7 @@ namespace doclang::native
           if(count < coords.size())
             {
               const auto value = number(node.attribute("value").value());
-              const auto limit
-                  = coordinate_resolution(node, root, count % 2 == 0, accept_empty_namespace);
+              const auto limit = defaults.of(node, count % 2 == 0);
               if(version.minor < 12 && !(value >= 0 && value < limit))
                 {
                   add(issues, "location-value-range", node,
@@ -700,9 +727,9 @@ namespace doclang::native
         = allow_empty_namespace and detail::namespace_uri(root).empty();
     const auto nodes = detail::descendants(root);
 
+    const auto head = detail::first_child(root, "head", accept_empty_namespace);
     if(version.minor >= 12)
       {
-        const auto head = detail::first_child(root, "head", accept_empty_namespace);
         for(auto child : head.children())
           {
             const auto name = detail::local_name(child);
@@ -864,13 +891,15 @@ namespace doclang::native
       }
 
     // Each run of consecutive location elements has its own coordinate axes.
+    const auto defaults = detail::default_resolution::from_head(head, accept_empty_namespace);
     for(const auto node : nodes)
       {
         if(detail::named(node, "location", accept_empty_namespace)
            and not detail::named(detail::previous_element(node), "location",
                                  accept_empty_namespace))
           {
-            detail::validate_location_block(node, root, version, accept_empty_namespace, issues);
+            detail::validate_location_block(node, defaults, version, accept_empty_namespace,
+                                            issues);
           }
       }
 

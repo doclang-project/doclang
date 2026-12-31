@@ -29,10 +29,11 @@ def check(ok: bool, reason: str) -> None:
         raise ValueError(reason)
 
 
-def markup(table: bool, count: int, edits: int = 0) -> bytes:
+def markup(table: bool, count: int, edits: int = 0, *, located: bool = False) -> bytes:
     # Build the expected output separately from the C++ planner. Exercise
     # quoting, ignored comments and adjacent formatting on every target.
     changed = {i * count // edits for i in range(1, edits + 1)}
+    locations = "".join(f'<location value="{n}"/>' for n in (1, 2, 3, 4)) if located else ""
     chunks = ['<doclang version="0.12">\r\n']
     if table:
         chunks.append("<table>")
@@ -40,7 +41,7 @@ def markup(table: bool, count: int, edits: int = 0) -> bytes:
         if table:
             chunks.append("<fcel/>")
         label = "reviewed" if i in changed else "initial"
-        chunks.append(f"<text><label value='{label}'/><!--keep--><bold>A</bold><italic>B</italic>{i}</text>")
+        chunks.append(f"<text><label value='{label}'/>{locations}<!--keep--><bold>A</bold><italic>B</italic>{i}</text>")
         if table and i % 20 == 0:
             chunks.append("<nl/>")
         chunks.append("\r\n")
@@ -119,7 +120,7 @@ def check_counts(row, zipped: bool, verify: bool, nodes: int) -> None:
 
 
 def run(driver: Path, source: Path, shape: str, count: int, edits: int, mb: int, verify: bool, samples: int):
-    expected = markup(shape == "table", count, edits)
+    expected = markup(shape == "table", count, edits, located=shape == "located")
     root = ElementTree.fromstring(expected)
     nodes = sum(1 for _ in root.iter())
     texts = ["".join(node.itertext()) for node in root.iter("text")]
@@ -159,6 +160,11 @@ def main() -> None:
             path.write_bytes(markup(shape == "table", count))
             for edits in (1, 100, 1_000):
                 rows.extend(run(args.driver.resolve(), path, shape, count, edits, 0, False, args.samples))
+        # Deliberately omit the head so a search per coordinate would scan all siblings.
+        for count in (500, 1_000) if args.smoke else (5_000, 10_000):
+            path = Path(work) / f"located-{count}.dclg"
+            path.write_bytes(markup(False, count, located=True))
+            rows.extend(run(args.driver.resolve(), path, "located", count, 100, 0, False, args.samples))
         for mb in [1] if args.smoke else [5, 50, 250]:
             path = Path(work) / f"archive-{mb}.dclx"
             make_archive(path, markup(False, 1_000), mb)

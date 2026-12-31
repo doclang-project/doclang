@@ -17,7 +17,7 @@ python3 tests/cpp/benchmark.py build/measure/doclang_benchmark > results.json
 
 Use the executable in `Release/` for multi-configuration generators. Add `--smoke --samples 1` for the short CI check. The full run uses a temporary directory, up to 250 million bytes of seeded source data and two output archives per process. It prints JSON after checking all results. The fixture generator and independent checks run outside the timed process.
 
-Each of the 12 cases ran in three fresh processes. **Cold** means the first read in a fresh process. **Warm** means a second pass on the same input in that process, with a new document, index and destination. The OS file cache was left intact, so cold reads can use cached file pages. Results are medians of three samples per column. Wall times use a monotonic clock in milliseconds. Peak RSS is the process high-water mark in MiB, including fixture paths, the document and the full index. The warm peak includes the first pass. Output sizes are bytes.
+The original 12 cases and the two geometry cases each use three fresh processes. **Cold** means the first read in a fresh process. **Warm** means a second pass on the same input in that process, with a new document, index and destination. The OS file cache was left intact, so cold reads can use cached file pages. Results are medians of three samples per column. Wall times use a monotonic clock in milliseconds. Peak RSS is the process high-water mark in MiB, including fixture paths, the document and the full index. The warm peak includes the first pass. Output sizes are bytes.
 
 ## DCLG
 
@@ -37,6 +37,19 @@ Each of the 12 cases ran in three fresh processes. **Cold** means the first read
 | table | 100 | warm | 11.46 | 6.28 | 11.71 | 0.047 | 18.03 | 68.60 | 69.69 | 3.30 | 0.13 | 2.17 | 106.7 | 931,545 |
 | table | 1,000 | cold | 12.66 | 7.65 | 12.83 | 0.097 | 20.47 | 75.79 | 76.74 | 3.75 | 0.27 | 2.03 | 106.3 | 932,445 |
 | table | 1,000 | warm | 11.96 | 7.39 | 12.52 | 0.051 | 20.01 | 71.53 | 75.17 | 3.74 | 0.28 | 2.12 | 109.6 | 932,445 |
+
+## Located text without a document head
+
+The `located` cases add four locations to each sibling text and omit `<head>`. The [reader](../../src/doclang/traversal.h) resolves each axis once per traversal. An explicit coordinate resolution overrides the document default for that axis. An absent default is 512. The [regression test](../../tests/cpp/test_reading.cpp) counts lookups so the check is independent of CPU speed.
+
+These additional measurements use the same machine and Release settings after the lookup change. Each pass edits 100 labels and checks the bounds and resolutions. Both iterator times include consuming the full cursor. The JSON fields `iter_elements` and `iterate_items` are zero for cases that skip those timings.
+
+| Texts | Pass | Index (ms) | Validate (ms) | `iter_elements` (ms) | `iterate_items` (ms) | Peak MiB |
+| --- | --- | --- | --- | --- | --- | --- |
+| 5,000 | cold | 41.62 | 55.34 | 30.70 | 5.10 | 71.48 |
+| 5,000 | warm | 38.82 | 48.77 | 29.68 | 5.02 | 72.09 |
+| 10,000 | cold | 84.50 | 103.33 | 60.47 | 10.34 | 133.66 |
+| 10,000 | warm | 85.87 | 96.68 | 61.36 | 10.23 | 137.25 |
 
 ## DCLX
 
@@ -72,4 +85,4 @@ The default copies the source, preview and both OPC files. Only `document.xml` c
 - **Validate** runs the selected XSD and semantic checks, plus archive rules for DCLX. **Index** constructs the entire [semantic snapshot](../../src/doclang/index.h). **Grid** adds a [structured table view](../../src/doclang/index_table.h) where applicable. **Lookup** measures 10,000 canonical path lookups with label checks on that snapshot.
 - **Save** measures materializing and writing the result through close. DCLX uses the [preserving writer](../../src/doclang/io/writer.h), including preflight, optional verification and output publication. The driver does not flush OS caches to disk.
 
-The harness independently builds expected XML, compares the entire XML byte sequence, checks all readings and table cells, and checks the number of nodes visited against ElementTree. It checks ZIP order, comments, timestamps, methods, flags, attributes, extra fields, CRCs and sizes of untouched entries, then compares every untouched local header and compressed byte in bounded chunks. All 72 measured passes met these conditions. CI repeats the correctness checks with smaller files and no timing thresholds.
+The harness independently builds expected XML, compares the entire XML byte sequence, checks all readings and table cells, and checks the number of nodes visited against ElementTree. It checks ZIP order, comments, timestamps, methods, flags, attributes, extra fields, CRCs and sizes of untouched entries, then compares every untouched local header and compressed byte in bounded chunks. All 84 passes of the expanded benchmark met these conditions. CI repeats the correctness checks with smaller files and no timing thresholds.

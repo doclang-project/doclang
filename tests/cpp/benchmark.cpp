@@ -61,10 +61,12 @@ namespace
     return ms(clock_type::now() - start);
   }
 
-  void measure(const fs::path& input, const fs::path& output, bool table, std::size_t count,
-               std::size_t requests, bool verify)
+  void measure(const fs::path& input, const fs::path& output, std::string_view shape,
+               std::size_t count, std::size_t requests, bool verify)
   {
     require(requests > 0 && requests <= count, "edit count out of range");
+    const bool table = shape == "table";
+    const bool located = shape == "located";
     const bool zipped = input.extension() == ".dclx";
     std::vector<property_edit> changes;
     std::vector<std::string> paths;
@@ -78,7 +80,8 @@ namespace
         changes.push_back({ paths.at(i * count / requests - 1), edit_property::label, "reviewed" });
       }
 
-    dclx_document doc;
+    auto owner = std::make_shared<dclx_document>();
+    auto& doc = *owner;
     auto parse = time_ms([&] {
       if(!doc.read_file(input, {}))
         {
@@ -142,7 +145,35 @@ namespace
         auto expected = "AB" + std::to_string(i + 1);
         const auto& item = index->at(paths[i]);
         require(item.text == expected && item.runs.size() == 3, "reading changed");
+        if(located)
+          {
+            require(item.bounds && *item.bounds == std::array<float, 4>{ 1, 2, 3, 4 }
+                        && item.resolutions == std::vector<double>(4, 512),
+                    "unexpected geometry");
+          }
         require(!grid || grid->cells[i].text == expected, "cell reading changed");
+      }
+    double elements = 0, items = 0;
+    if(located)
+      {
+        elements = time_ms([&] {
+          element_cursor cursor(owner, {});
+          std::size_t seen = 0;
+          while(auto row = cursor.next())
+            {
+              seen += row->bounds.has_value();
+            }
+          require(seen == count && cursor.info().complete, "element geometry");
+        });
+        items = time_ms([&] {
+          auto cursor = iterate_items(owner, std::nullopt);
+          std::size_t seen = 0;
+          while(auto item = cursor.next())
+            {
+              seen += item->bbox.has_value();
+            }
+          require(seen == count, "item geometry");
+        });
       }
     constexpr std::size_t lookups = 10000;
     std::size_t found = 0;
@@ -181,6 +212,7 @@ namespace
               << ",\"edit\":" << batch - ms(stats.resolve + stats.assemble)
               << ",\"serialize\":" << ms(stats.assemble) << ",\"batch\":" << batch
               << ",\"validate\":" << validation << ",\"index\":" << build << ",\"grid\":" << grid_ms
+              << ",\"iter_elements\":" << elements << ",\"iterate_items\":" << items
               << ",\"lookup\":" << query << ",\"save\":" << save
               << ",\"peak_bytes\":" << peak_bytes() << ",\"size\":" << fs::file_size(output)
               << ",\"walks\":" << stats.traversals << ",\"visited\":" << stats.visited
@@ -202,8 +234,8 @@ int main(int argc, char** argv)
         {
           auto output = std::filesystem::path(argv[pass]);
           require(!std::filesystem::exists(output), "output already exists");
-          measure(input, output, std::string_view(argv[4]) == "table", std::stoull(argv[5]),
-                  std::stoull(argv[6]), std::string_view(argv[7]) == "1");
+          measure(input, output, argv[4], std::stoull(argv[5]), std::stoull(argv[6]),
+                  std::string_view(argv[7]) == "1");
         }
       return 0;
     }

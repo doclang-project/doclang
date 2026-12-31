@@ -100,12 +100,12 @@ namespace doclang::native
 
     inline void validate_quad(pugi::xml_node root, const location_block& block)
     {
+      const auto defaults = validation_detail::default_resolution::read(root);
       std::array<double, 8> normalized{};
       for(std::size_t i = 0; i < normalized.size(); ++i)
         {
-          const double scale = block.resolutions[i]
-                                   ? static_cast<double>(*block.resolutions[i])
-                                   : validation_detail::default_limit(root, i % 2 == 0, true);
+          const double scale = block.resolutions[i] ? static_cast<double>(*block.resolutions[i])
+                                                    : defaults.axis(i % 2 == 0);
           if(!std::isfinite(scale) || !(scale > 0) || std::trunc(scale) != scale)
             {
               throw std::invalid_argument("quad resolution must be a positive integer");

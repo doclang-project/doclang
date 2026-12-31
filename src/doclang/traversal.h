@@ -75,6 +75,7 @@ namespace doclang::native
     std::optional<int> list_page;
     std::size_t list_index;
     std::size_t source_generation;
+    validation_detail::default_resolution defaults;
   };
 
   namespace detail
@@ -88,10 +89,9 @@ namespace doclang::native
 
     // Keep unscaled points and per-coordinate resolutions alongside the
     // envelope. With mixed scales the envelope uses the document's axes.
-    inline std::optional<location_data> locations(pugi::xml_node node, pugi::xml_node first = {})
+    inline std::optional<location_data>
+    locations(pugi::xml_node loc, const validation_detail::default_resolution& defaults)
     {
-      const auto root = node.root().child("doclang");
-      auto loc = first ? first : property(node, "location");
       location_data data;
       for(; loc && std::string_view(loc.name()) == "location";
           loc = validation_detail::next_element(loc))
@@ -101,8 +101,7 @@ namespace doclang::native
               return {};
             }
           double value = validation_detail::number(loc.attribute("value").value());
-          double res = validation_detail::coordinate_resolution(loc, root,
-                                                                data.points.size() % 2 == 0, true);
+          const double res = defaults.of(loc, data.points.size() % 2 == 0);
           if(!std::isfinite(value) || !(res > 0) || !std::isfinite(res))
             {
               return {};
@@ -121,7 +120,7 @@ namespace doclang::native
             {
               if(data.resolutions[i] != scale)
                 {
-                  scale = validation_detail::default_limit(root, axis == 0, true);
+                  scale = defaults.axis(axis == 0);
                   break;
                 }
             }
@@ -142,10 +141,12 @@ namespace doclang::native
       return data;
     }
 
-    inline std::optional<std::array<float, 4>> doclang_location_values(pugi::xml_node node,
-                                                                       std::string* error = nullptr)
+    inline std::optional<std::array<float, 4>>
+    doclang_location_values(pugi::xml_node node,
+                            const validation_detail::default_resolution& defaults,
+                            std::string* error = nullptr)
     {
-      auto location = locations(node);
+      auto location = locations(property(node, "location"), defaults);
       if(!location)
         {
           if(error)
@@ -225,7 +226,9 @@ namespace doclang::native
                                           bool include_xpath, std::optional<int> page_filter)
       : doc(std::move(value)), current(parent.first_child()), parent_xpath(std::move(parent_xpath)),
         current_page(page), with_xpath(include_xpath), root_scope(parent == doc->root()),
-        only_page(page_filter), list_index(0), source_generation(doc->generation())
+        only_page(page_filter), list_index(0), source_generation(doc->generation()),
+        defaults(include_xpath ? validation_detail::default_resolution::read(doc->root())
+                               : validation_detail::default_resolution{})
   {
     if(with_xpath and std::string_view(parent.name()) == "list")
       {
@@ -267,11 +270,11 @@ namespace doclang::native
       {
         first = first.next_sibling();
       }
-    const auto item_location = first ? detail::locations(delimiter.parent(), first) : std::nullopt;
+    const auto item_location = first ? detail::locations(first, defaults) : std::nullopt;
     auto values = item_location ? std::optional(item_location->bounds) : std::nullopt;
     if(not values)
       {
-        values = detail::doclang_location_values(delimiter);
+        values = detail::doclang_location_values(delimiter, defaults);
       }
     item.xpath = list_xpath + "/ldiv[" + std::to_string(list_index) + "]";
     item.page = list_page;
@@ -344,11 +347,29 @@ namespace doclang::native
 
         item.xpath = std::move(xpath);
         item.page = page_no;
-        item.bbox = detail::rounded_box(detail::doclang_location_values(node));
+        item.bbox = detail::rounded_box(detail::doclang_location_values(node, defaults));
         return item;
       }
 
     return std::nullopt;
+  }
+
+  namespace detail
+  {
+    inline std::optional<bounding_box_type>
+    node_bounds(dclg_document& doc, pugi::xml_node node, const std::string& xpath,
+                const validation_detail::default_resolution& defaults)
+    {
+      std::string error;
+      const auto values = doclang_location_values(node, defaults, &error);
+      if(not values)
+        {
+          doc.set_last_error(error + xpath);
+          return std::nullopt;
+        }
+      doc.set_last_error("");
+      return bounding_box_type{ { (*values)[0], (*values)[1] }, { (*values)[2], (*values)[3] } };
+    }
   }
 
   inline std::optional<bounding_box_type> bounding_box(dclg_document& doc, const std::string& xpath)
@@ -359,17 +380,8 @@ namespace doclang::native
         doc.set_last_error(lookup.error);
         return std::nullopt;
       }
-
-    std::string error;
-    const auto values = detail::doclang_location_values(lookup.node, &error);
-    if(not values)
-      {
-        doc.set_last_error(error + xpath);
-        return std::nullopt;
-      }
-
-    doc.set_last_error("");
-    return bounding_box_type{ { (*values)[0], (*values)[1] }, { (*values)[2], (*values)[3] } };
+    return detail::node_bounds(doc, lookup.node, xpath,
+                               validation_detail::default_resolution::read(doc.root()));
   }
 
   inline std::optional<std::size_t> page_number(dclg_document& doc, const std::string& xpath)
@@ -445,6 +457,7 @@ namespace doclang::native
           }
         start = lookup.node;
       }
+    const auto defaults = validation_detail::default_resolution::read(root);
     std::vector<node_record> result;
     std::function<void(pugi::xml_node)> visit = [&](pugi::xml_node node) {
       if(result.size() >= limit or node.type() != pugi::node_element)
@@ -479,7 +492,7 @@ namespace doclang::native
       item.text = std::move(value);
       item.truncated = truncated;
       item.page = detail::doclang_page_for_node(root, node);
-      item.bbox = bounding_box(doc, path);
+      item.bbox = detail::node_bounds(doc, node, path, defaults);
 
       result.push_back(std::move(item));
       for(pugi::xml_node child : node.children())

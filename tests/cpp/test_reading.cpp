@@ -1,8 +1,77 @@
 #include <doclang/dclg_document.h>
+#include <doclang/index.h>
 #include "spec_cases.h"
 using namespace doclang::native;
 int main()
 {
+  // Search for the document defaults once per operation, even without a head.
+  using validation_detail::resolution_lookups;
+  for(std::size_t size : { 10, 1000 })
+    {
+      const std::string locations = "<location value=\"1\"/><location value=\"2\"/>"
+                                    "<location value=\"3\"/><location value=\"4\"/>";
+      std::string xml = "<doclang version=\"0.12\">";
+      for(std::size_t i = 0; i < size; ++i)
+        {
+          xml += "<text>" + locations + "A</text><list><ldiv/>" + locations + "B</list>";
+        }
+      auto doc = std::make_shared<dclg_document>();
+      CHECK(doc->read(xml + "</doclang>"));
+      resolution_lookups = 0;
+      auto index = doc->index({});
+      CHECK(resolution_lookups == 1);
+      CHECK(index->at("/doclang[1]/text[1]").resolutions == std::vector<double>(4, 512.0));
+      resolution_lookups = 0;
+      CHECK(doc->validate().ok());
+      CHECK(resolution_lookups == 1);
+      resolution_lookups = 0;
+      auto items = iterate_items(doc, std::nullopt);
+      std::size_t count = 0;
+      while(auto item = items.next())
+        {
+          CHECK(item->bbox && (*item->bbox)[2] == 3);
+          ++count;
+        }
+      CHECK(count == size * 2 && resolution_lookups == 1);
+      resolution_lookups = 0;
+      element_cursor cursor(doc, {});
+      while(cursor.next())
+        {
+        }
+      CHECK(cursor.info().complete && resolution_lookups == 1);
+      resolution_lookups = 0;
+      CHECK(bounding_box(*doc, "/doclang[1]/text[1]"));
+      CHECK(resolution_lookups == 1);
+      resolution_lookups = 0;
+      CHECK(!iter_nodes(*doc, std::nullopt, 30, 100).empty());
+      CHECK(resolution_lookups == 1);
+      geometry_detail::location_block quad;
+      quad.points = quad_type{ 1, 1, 5, 1, 5, 5, 1, 5 };
+      resolution_lookups = 0;
+      geometry_detail::validate_quad(doc->root(), quad);
+      CHECK(resolution_lookups == 1);
+    }
+
+  // Empty namespaces require explicit permission in strict validation. Only
+  // missing attributes fall back. Invalid values still reach the range checks.
+  {
+    pugi::xml_document dom;
+    CHECK(dom.load_string("<doclang><head><default_resolution width='200'/></head>"
+                          "<location resolution='50'/></doclang>"));
+    auto root = dom.document_element();
+    using validation_detail::default_resolution;
+    CHECK(default_resolution::read(root, false).axis(true) == 512);
+    auto values = default_resolution::read(root);
+    CHECK(values.axis(true) == 200 && values.axis(false) == 512);
+    CHECK(values.of(root.child("location"), true) == 50);
+    root.append_attribute("xmlns") = "https://www.doclang.ai/ns/v0";
+    CHECK(default_resolution::read(root, false).axis(true) == 200);
+    root.child("head").child("default_resolution").attribute("width") = "invalid";
+    root.child("location").attribute("resolution") = "0";
+    values = default_resolution::read(root, false);
+    CHECK(std::isnan(values.axis(true)) && values.of(root.child("location"), true) == 0);
+  }
+
   dclg_document flat;
   std::string input = "<doclang>";
   std::vector<property_edit> batch;
