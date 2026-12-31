@@ -3,6 +3,26 @@
 using namespace doclang::native;
 int main()
 {
+  dclg_document flat;
+  std::string input = "<doclang>";
+  std::vector<property_edit> batch;
+  for(std::size_t i = 1; i <= 1000; ++i)
+    {
+      input += "<heading><bold>A</bold>B</heading>";
+      batch.push_back(
+          { "/doclang[1]/heading[" + std::to_string(i) + "]", edit_property::level, "2" });
+    }
+  input += "</doclang>";
+  for(std::size_t size : { 1, 100, 1000 })
+    {
+      CHECK(flat.read(input));
+      edit_stats stats;
+      const auto before = flat.generation();
+      auto report = flat.apply_edits(std::span(batch).first(size), { .stats = &stats });
+      CHECK(report.changes.size() == size && flat.generation() == before + 1);
+      CHECK(stats.traversals == 1 && stats.visited == 2001);
+    }
+
   for(auto& row : test_support::cases("readings"))
     {
       dclg_document doc;

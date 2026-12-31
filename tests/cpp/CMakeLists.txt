@@ -1,3 +1,8 @@
+if(MSVC)
+  # The SDK fixtures include non-ASCII labels and supplementary characters.
+  add_compile_options(/utf-8)
+endif()
+
 function(doclang_add_native_test name label)
   add_executable(${name} ${name}.cpp)
   target_link_libraries(${name} PRIVATE doclang_native)

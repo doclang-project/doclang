@@ -181,28 +181,38 @@ jobs:
           cmake -S . -B build/native-tests -G Ninja -DCMAKE_BUILD_TYPE=Release
           -DDOCLANG_BUILD_PYTHON=OFF -DDOCLANG_BUILD_C_TESTS=ON
           -DDOCLANG_BUILD_CPP_TESTS=ON -DDOCLANG_BUILD_VALIDATION_TESTS=ON
-      - name: Install LibXml2 and configure the MSVC consumer
+          -DDOCLANG_BUILD_BENCHMARKS=ON
+      - name: Install LibXml2 and configure the MSVC tests
         if: runner.os == 'Windows'
         run: |
           vcpkg install libxml2:x64-windows
           # The relocated SDK and Rust consumers also need the XML runtime DLLs.
           "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin" >> $env:GITHUB_PATH
-          cmake -S . -B build/native-tests -A x64 -DDOCLANG_BUILD_PYTHON=OFF -DDOCLANG_BUILD_C_TESTS=ON "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          cmake -S . -B build/native-tests -A x64 `
+            -DDOCLANG_BUILD_PYTHON=OFF -DDOCLANG_BUILD_C_TESTS=ON `
+            -DDOCLANG_BUILD_CPP_TESTS=ON -DDOCLANG_BUILD_VALIDATION_TESTS=ON `
+            -DDOCLANG_BUILD_BENCHMARKS=ON `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
       - name: Build native tests
         run: cmake --build build/native-tests --config Release --parallel
       - name: Run C99 round trip and check library exports
         run: ctest --test-dir build/native-tests -C Release -L capi --no-tests=error --output-on-failure
       - name: Test C++ handle lifetimes
-        if: runner.os != 'Windows'
         run: ctest --test-dir build/native-tests -C Release -L sdk --no-tests=error --output-on-failure
       - name: Build and run relocated SDK consumers
         run: cmake -DBUILD_DIR=build/native-tests "-DWORK_DIR=${{ runner.temp }}" -P tests/install/verify.cmake
       - name: Run core native tests
-        if: runner.os != 'Windows'
         run: ctest --test-dir build/native-tests -C Release -L core --output-on-failure
       - name: Run native validation tests
-        if: runner.os != 'Windows'
         run: ctest --test-dir build/native-tests -C Release -L validation --output-on-failure
+      - name: Check batch traversal and compressed member preservation
+        shell: bash
+        run: |
+          driver=build/native-tests/doclang_benchmark
+          if [ "$RUNNER_OS" = Windows ]; then
+            driver=build/native-tests/Release/doclang_benchmark.exe
+          fi
+          python tests/cpp/benchmark.py "$driver" --smoke --samples 1 > "$RUNNER_TEMP/benchmark.json"
       - name: Install the C SDK for Rust
         shell: bash
         run: |

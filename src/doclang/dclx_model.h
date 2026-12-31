@@ -150,7 +150,8 @@ namespace doclang::native
     /* writing */
     bool check_staleness(bool allow_stale_annotations, bool allow_stale_sidecars);
     bool write_file(const std::filesystem::path& path, bool allow_stale_annotations,
-                    bool allow_stale_sidecars, bool verify = false, bool replace = true);
+                    bool allow_stale_sidecars, bool verify = false, bool replace = true,
+                    archive::write_stats* stats = nullptr);
     std::vector<std::byte> write_bytes(bool allow_stale_annotations, bool allow_stale_sidecars,
                                        bool verify = false);
     bool sidecars_stale() const;

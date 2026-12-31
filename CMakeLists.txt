@@ -12,6 +12,7 @@ option(DOCLANG_BUILD_PYTHON "Build the Python extension" ON)
 option(DOCLANG_BUILD_C_TESTS "Build C99 API tests" OFF)
 option(DOCLANG_BUILD_CPP_TESTS "Build native C++ tests" OFF)
 option(DOCLANG_BUILD_VALIDATION_TESTS "Build native validation tests" OFF)
+option(DOCLANG_BUILD_BENCHMARKS "Build the standalone native benchmark driver" OFF)
 
 include(FetchContent)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -83,6 +84,14 @@ target_include_directories(doclang_native INTERFACE
   ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(doclang_native INTERFACE
   pugixml::pugixml ${DOCLANG_MINIZ_TARGET} LibXml2::LibXml2)
+
+if(DOCLANG_BUILD_BENCHMARKS)
+  add_executable(doclang_benchmark tests/cpp/benchmark.cpp)
+  target_link_libraries(doclang_benchmark PRIVATE doclang_native)
+  if(WIN32)
+    target_link_libraries(doclang_benchmark PRIVATE Psapi)
+  endif()
+endif()
 
 # Keep the generated public version header separate from private schema data.
 configure_file(include/doclang_version.h.in include/doclang_version.h @ONLY)

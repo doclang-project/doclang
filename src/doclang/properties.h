@@ -6,6 +6,7 @@
 #include <libxml/chvalid.h>
 #include <libxml/xmlstring.h>
 #include <array>
+#include <chrono>
 #include <map>
 #include <optional>
 #include <span>
@@ -73,10 +74,19 @@ namespace doclang::native
     edit_property key;
     std::optional<std::string> before, after;
   };
+  // Optional instrumentation for native tests and benchmarks. The public
+  // bindings leave this unset. Timings are part of the same atomic edit.
+  struct edit_stats
+  {
+    using clock = std::chrono::steady_clock;
+    std::size_t traversals = 0, visited = 0;
+    clock::duration resolve{}, assemble{};
+  };
   struct edit_options
   {
     std::optional<std::size_t> expected_revision;
     bool keep_inverse = false, reserialize = false;
+    edit_stats* stats = nullptr;
   };
   struct change_set
   {
@@ -179,7 +189,7 @@ namespace doclang::native
 
       /* one revision */
       edit_plan(std::string_view bytes, pugi::xml_node root, doclang_version version,
-                std::span<const property_edit> edits);
+                std::span<const property_edit> edits, edit_stats* stats);
       std::string assemble() const;
       std::vector<property_change> changes() const;
 
@@ -242,7 +252,8 @@ namespace doclang::native
         }
     }
     inline edit_plan::edit_plan(std::string_view bytes, pugi::xml_node root,
-                                doclang_version version, std::span<const property_edit> input)
+                                doclang_version version, std::span<const property_edit> input,
+                                edit_stats* stats)
         : xml(bytes), edits(input)
     {
       if(!root)
@@ -253,6 +264,7 @@ namespace doclang::native
         {
           throw std::invalid_argument("unsupported property edit version " + version.to_string());
         }
+      const auto started = stats ? edit_stats::clock::now() : edit_stats::clock::time_point{};
       std::unordered_map<std::string, target> requested;
       std::vector<const std::string*> order;
       for(std::size_t i = 0; i < edits.size(); ++i)
@@ -289,6 +301,11 @@ namespace doclang::native
       scanner.walk(
           root,
           [&](pugi::xml_node n, const std::string& path, const element_range&) {
+            if(stats)
+              {
+                ++stats->visited;
+                stats->traversals += n == root;
+              }
             auto it = requested.find(path);
             if(it == requested.end())
               {
@@ -312,6 +329,10 @@ namespace doclang::native
                 it->second = token;
               }
           });
+      if(stats)
+        {
+          stats->resolve = edit_stats::clock::now() - started;
+        }
       for(auto* key_path : order)
         {
           const auto& path = *key_path;

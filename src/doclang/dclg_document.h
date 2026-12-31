@@ -452,6 +452,10 @@ namespace doclang::native
   inline change_set dclg_document::apply_edits(std::span<const property_edit> edits,
                                                edit_options options)
   {
+    if(options.stats)
+      {
+        *options.stats = {};
+      }
     if(options.expected_revision && *options.expected_revision != generation())
       {
         throw std::invalid_argument("stale property edit revision");
@@ -470,13 +474,18 @@ namespace doclang::native
       }
     std::string_view bytes = (dirty || options.reserialize) ? serialized : raw_dclg;
     editing_detail::edit_plan plan(bytes, root(), version().value_or(default_doclang_version),
-                                   edits);
+                                   edits, options.stats);
     result.changes = plan.changes();
     if(result.changes.empty())
       {
         return result;
       }
+    const auto start = options.stats ? edit_stats::clock::now() : edit_stats::clock::time_point{};
     auto candidate = plan.assemble();
+    if(options.stats)
+      {
+        options.stats->assemble = edit_stats::clock::now() - start;
+      }
     if(options.keep_inverse)
       {
         result.original = dirty ? serialized : raw_dclg;

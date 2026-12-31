@@ -2,6 +2,8 @@
 
 Python imports `doclang._native` from the wheel. The [nanobind adapter](../../src/python/native.cpp) calls the public C++20 API, which wraps the C99 ABI. The [Rust workspace](../../rust/README.md) links to that same ABI through generated declarations. Applications can install the [C and C++ SDK](#c20-sdk) separately.
 
+See the [conformance register](native-conformance.md) for specification coverage and the [native performance report](native-performance.md) for reproducible timings, memory use and ZIP preservation checks.
+
 ## Choose a consumer
 
 The [installation check](#verify-the-installation) builds the C and C++ examples against a relocated SDK and runs both on [the XML fixture](../../tests/install/sample.dclg). The standalone Cargo workflow is in [the Rust guide](../../rust/README.md#build-and-run).

@@ -63,13 +63,14 @@ namespace doclang::native
 
   inline bool dclx_document::write_file(const std::filesystem::path& path,
                                         bool allow_stale_annotations, bool allow_stale_sidecars,
-                                        bool verify, bool replace)
+                                        bool verify, bool replace, archive::write_stats* stats)
   {
     if(not can_write(allow_stale_annotations, allow_stale_sidecars))
       {
         return false;
       }
-    const bool result = writer::write_dclx(path, *this, { .verify = verify, .replace = replace });
+    const bool result
+        = writer::write_dclx(path, *this, { .verify = verify, .replace = replace, .stats = stats });
     if(result)
       {
         reset_generations();
