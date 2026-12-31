@@ -96,7 +96,7 @@ impl Node {
     pub fn remove_attribute(&self, name: &str) -> Result<()> {
         unsafe { check(sys::dclg_node_remove_attribute(self.ptr(), span(name))) }
     }
-    /// Replace direct text, keeping head elements. Rejects inline or structural children.
+    /// Replace text, CDATA and literal content. Keep the head and reject styled or structural children.
     pub fn set_text(&self, text_value: &str) -> Result<()> {
         unsafe { check(sys::dclg_node_set_text(self.ptr(), span(text_value))) }
     }

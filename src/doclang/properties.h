@@ -3,8 +3,6 @@
 #define DOCLANG_NATIVE_PROPERTIES_H_
 #include <doclang/xml_ranges.h>
 #include <doclang/version.h>
-#include <libxml/chvalid.h>
-#include <libxml/xmlstring.h>
 #include <array>
 #include <chrono>
 #include <map>
@@ -102,21 +100,6 @@ namespace doclang::native
     inline std::string edit_context(std::size_t i, const std::string& path)
     {
       return "edit " + std::to_string(i) + " at " + path + ": ";
-    }
-    inline bool valid_xml_text(std::string_view text)
-    {
-      while(!text.empty())
-        {
-          int width = static_cast<int>(std::min<std::size_t>(4, text.size()));
-          auto scalar = xmlGetUTF8Char(reinterpret_cast<const unsigned char*>(text.data()), &width);
-          if(scalar < 0 || width <= 0 || !xmlIsChar(scalar) || (width == 2 && scalar < 128)
-             || (width == 3 && scalar < 2048) || (width == 4 && scalar < 65536))
-            {
-              return false;
-            }
-          text.remove_prefix(static_cast<std::size_t>(width));
-        }
-      return true;
     }
     inline std::string attribute_text(std::string_view text)
     {

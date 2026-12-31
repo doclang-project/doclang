@@ -90,8 +90,9 @@ namespace doclang::native
 
   inline void dclg_list::append_item_text(std::string_view text)
   {
+    require_xml_text(text);
     root().append_child(xml_name(element_tag::ldiv));
-    root().append_child(pugi::node_pcdata).set_value(std::string(text).c_str());
+    append_reading(root(), text);
   }
 
   inline void dclg_list::insert_item_text(std::size_t index, std::string_view text)
@@ -104,8 +105,9 @@ namespace doclang::native
     const auto anchor = index < count ? item_marker(index) : pugi::xml_node{};
     if(anchor)
       {
+        require_xml_text(text);
         root().insert_child_before(xml_name(element_tag::ldiv), anchor);
-        root().insert_child_before(pugi::node_pcdata, anchor).set_value(std::string(text).c_str());
+        append_reading(root(), text, anchor);
       }
     else
       {

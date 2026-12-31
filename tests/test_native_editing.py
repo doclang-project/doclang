@@ -8,6 +8,8 @@ import pytest
 from doclang import (
     DoclangDocument,
     DoclangFieldItemNode,
+    DoclangFootnoteNode,
+    DoclangFormulaNode,
     DoclangHeadingNode,
     DoclangListNode,
     DoclangNode,
@@ -31,6 +33,87 @@ def test_explicit_child_and_sibling_edits_are_live():
     assert "First &amp; second" not in doc.xml()
     assert doc.is_valid() == (True, "")
     assert "First &amp; second" in first.to_xml()
+
+
+@pytest.mark.parametrize("factory", [DoclangTextNode, DoclangHeadingNode, DoclangFootnoteNode, DoclangFormulaNode])
+def test_authored_text_survives_literal_edits_and_archive_reload(factory):
+    value = " A \t B\n Café\r"
+    node = factory(value)
+    doc = DoclangDocument.empty()
+    path = doc.append_child("/doclang[1]", node)
+    assert doc.at(xpath=path, mode="text") == value
+    assert doc.validate().ok()
+    node.set_text("plain")
+    assert "<content>" not in node.to_xml()
+    node.set_text(value)
+    node.append_text("  End ")
+    with pytest.raises(ValueError):
+        node.set_text("bad\x01")
+    doc.replace(path, node)
+    archive = DocLangXDocument(doc.xml())
+    for _ in range(2):
+        assert archive.read_bytes(archive.write_bytes())
+        assert archive.at(xpath=path, mode="text") == value + "  End "
+        assert archive.validate_archive().ok()
+
+
+def test_literal_text_and_caption_ownership():
+    literal = DoclangNode.element("content")
+    literal.set_text(" x  y ")
+    assert literal.to_xml() == "<content> x  y </content>"
+    for tag in ("redaction", "checkbox"):
+        target = DoclangNode.element(tag)
+        with pytest.raises(ValueError):
+            target.append_text(" x  y ")
+        assert target.to_xml() == f"<{tag}/>"
+    items = DoclangListNode()
+    items.append_item_text(" last ")
+    items.insert_item_text(0, " A  B\r")
+    before = items.to_xml()
+    assert "<ldiv/><content> A  B&#13;</content><ldiv/><content> last </content>" in before
+    with pytest.raises(ValueError):
+        items.insert_item_text(0, "bad\x01")
+    assert items.to_xml() == before
+    assert items.is_valid()[0]
+    table = DoclangTableNode(1, 1)
+    table.append_to_cell(0, 0, DoclangNode.from_xml("<caption>Cell</caption>"))
+    table.set_caption("  Whole ")
+    before = table.to_xml()
+    assert "<caption><content>  Whole </content></caption><fcel/><caption>Cell</caption>" in before
+    with pytest.raises(ValueError):
+        table.set_caption("bad\x01")
+    assert table.to_xml() == before
+    assert table.is_valid()[0]
+
+
+@pytest.mark.parametrize(
+    ("uri", "expected"),
+    [
+        ("dir/naïve ?z=q a#fr ag", "dir/na%C3%AFve%20?z=q%20a#fr%20ag"),
+        ("dir/a%20b & c%#.png", "dir/a%20b%20&%20c%25#.png"),
+        ("http://[::1]/x y#ok", "http://[::1]/x%20y#ok"),
+        ("data:image/png;base64,Aa+/=", "data:image/png;base64,Aa+/="),
+        ("#/doclang[1]/text[1]", "#/doclang%5B1%5D/text%5B1%5D"),
+    ],
+)
+def test_new_iris_are_encoded_without_rewriting_imported_spelling(uri, expected):
+    picture = DoclangPictureNode(uri)
+    assert ET.fromstring(picture.to_xml())[0].attrib["uri"] == expected
+    for tag in ("href", "src"):
+        node = DoclangNode.from_xml(f'<{tag} uri="old spelling"/>')
+        assert 'uri="old spelling"' in node.to_xml()
+        node.set_attribute("uri", uri)
+        before = node.to_xml()
+        assert ET.fromstring(before).attrib["uri"] == expected
+        for bad in ("https://[broken/path", "http://host:abc/", "bad\x01"):
+            with pytest.raises(ValueError):
+                node.set_attribute("uri", bad)
+        for name in ("1name", "a:b:c", 'name="bad"'):
+            with pytest.raises(ValueError):
+                node.set_attribute(name, "bad")
+            with pytest.raises(ValueError):
+                DoclangNode.element(name)
+        assert node.to_xml() == before
 
 
 def test_empty_parent_and_failed_edits():

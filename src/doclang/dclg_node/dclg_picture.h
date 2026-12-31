@@ -42,6 +42,7 @@ namespace doclang::native
 
   inline void dclg_picture::set_src(std::string_view uri)
   {
+    const auto encoded = iri_reference(uri);
     auto src = root().child(xml_name(element_tag::src));
     if(not src)
       {
@@ -53,7 +54,10 @@ namespace doclang::native
       {
         attribute = src.append_attribute(xml_name(attribute_name::uri));
       }
-    attribute.set_value(std::string(uri).c_str());
+    if(!attribute.set_value(encoded.c_str()))
+      {
+        throw std::bad_alloc();
+      }
   }
 
   inline void dclg_picture::set_caption(std::string_view text)

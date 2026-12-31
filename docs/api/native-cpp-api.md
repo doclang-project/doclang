@@ -108,7 +108,11 @@ int main() {
 
 **API links** · [`DoclangDocument::node_at`](../../include/doclang.hpp#L1570), [`Node::validate_in`](../../include/doclang.hpp#L1965), [`InsertionSite::replace`](../../include/doclang.hpp#L1861), [`ValidationReport::ok`](../../include/doclang.hpp#L1833), [`ValidationReport::first_error`](../../include/doclang.hpp#L1837), [`DoclangDocument::replace`](../../include/doclang.hpp#L1576), [`Node::set_text`](../../include/doclang.hpp#L1522), [`DoclangDocument::xml`](../../include/doclang.hpp#L1353), [`DoclangDocument::DoclangDocument`](../../include/doclang.hpp#L1292), [`Node::set_attribute`](../../include/doclang.hpp#L1514)
 
-The heading now has `level="2"` and the text serializes as `Costs &amp; savings`. `set_text` preserves attributes and head metadata such as labels and locations. It replaces all direct text and CDATA. If the body contains inline markup or structural children, it rejects the edit. You can still change an attribute on the parent or edit an individual child element by its own XPath.
+The heading now has `level="2"` and the text serializes as `Costs &amp; savings`. `set_text` preserves attributes and head metadata such as labels and locations. It replaces direct text, CDATA and literal `<content>` runs. Styled spans and structural children prevent replacement. You can still change an attribute on the parent or edit an individual child element by its own XPath.
+
+New text, list items and captions use [literal content](../../spec.md#content-encoding-and-whitespace-handling) when needed. For example, `" A  B "` round-trips with both outer spaces and the two spaces in the middle. A table caption belongs to the table head, even if its first cell has a separate caption.
+
+When setting a picture source with [`Picture::set_src`](../../include/doclang.hpp#L566) or writing a `uri` attribute on `src` or `href`, pass an [IRI reference](../../spec.md#iri-references). The writer converts `assets/my chart.png` to `assets/my%20chart.png` and keeps valid escapes. An unrepresentable address fails before changing the node. Imported XML retains its original URI spelling on a clean save.
 
 Select a non-root element such as `/doclang[1]/text[1]`. The document root and `text()[1]` character runs are invalid targets. Use the returned XPath if the tag changes. For example, replacing the heading above with a text element gives it `/doclang[1]/text[1]` and moves the original paragraph to `text[2]`. A successful edit invalidates open cursors. A failed replacement leaves the document and its review flags intact.
 

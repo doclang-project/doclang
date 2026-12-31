@@ -89,8 +89,8 @@ namespace doclang::native
 
   inline dclg_node dclg_node::element(std::string_view name)
   {
-    if(name.empty() or name == "doclang"
-       or name.find_first_of("<>/ \t\r\n") != std::string_view::npos)
+    if(name.empty() or name == "doclang" or !valid_xml_text(name)
+       or xmlValidateQName(reinterpret_cast<const xmlChar*>(std::string(name).c_str()), 0))
       {
         throw std::invalid_argument("invalid DocLang element name");
       }
@@ -154,12 +154,21 @@ namespace doclang::native
       {
         throw std::invalid_argument("node has no element root");
       }
-    auto attribute = root().attribute(std::string(name).c_str());
+    const std::string key(name);
+    if(!valid_xml_text(name) || xmlValidateQName(reinterpret_cast<const xmlChar*>(key.c_str()), 0))
+      {
+        throw std::invalid_argument("invalid XML attribute name");
+      }
+    require_xml_text(value);
+    const std::string_view host = root().name();
+    const auto data = name == "uri" && (host == "src" || host == "href") ? iri_reference(value)
+                                                                         : std::string(value);
+    auto attribute = root().attribute(key.c_str());
     if(not attribute)
       {
-        attribute = root().append_attribute(std::string(name).c_str());
+        attribute = root().append_attribute(key.c_str());
       }
-    if(not attribute or not attribute.set_value(std::string(value).c_str()))
+    if(not attribute or not attribute.set_value(data.c_str()))
       {
         throw std::invalid_argument("invalid DocLang attribute");
       }
@@ -190,11 +199,7 @@ namespace doclang::native
       {
         throw std::invalid_argument("node has no element root");
       }
-    auto text = root().append_child(pugi::node_pcdata);
-    if(not text or not text.set_value(std::string(value).c_str()))
-      {
-        throw std::runtime_error("could not append text");
-      }
+    append_reading(root(), value);
   }
 
   inline void dclg_node::set_text(std::string_view value)
@@ -206,14 +211,16 @@ namespace doclang::native
       }
     for(const auto child : element.children())
       {
-        if(child.type() == pugi::node_element and not validation_detail::is_head(child, true))
+        if(child.type() == pugi::node_element && std::string_view(child.name()) != "content"
+           && !validation_detail::is_head(child, true))
           {
             throw std::invalid_argument(
                 "cannot replace text containing inline or structural elements");
           }
       }
 
-    // Preserve attributes and head elements, replacing all direct text and CDATA together.
+    // A previous literal edit can leave <content>. Replace those runs along
+    // with direct text and CDATA, retaining the element's head and attributes.
     pugi::xml_node replacement;
     if(not value.empty())
       {
@@ -223,7 +230,8 @@ namespace doclang::native
     for(auto child = element.first_child(); child != replacement;)
       {
         const auto next = child.next_sibling();
-        if(child.type() == pugi::node_pcdata or child.type() == pugi::node_cdata)
+        if(character_data(child)
+           || (child.type() == pugi::node_element && std::string_view(child.name()) == "content"))
           {
             element.remove_child(child);
           }

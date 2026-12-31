@@ -173,6 +173,31 @@ def test_interop(tmp_path, name, mime, part, payload):
         assert dest.read_bytes() == payload
 
 
+def test_pack_escapes_shared_source_target_and_override(tmp_path):
+    xml = tmp_path / "input.dclg"
+    xml.write_text(XML, encoding="utf-8")
+    path = tmp_path / "original.pdf"
+    path.write_bytes(PAYLOAD)
+    packed = tmp_path / "python.dclx"
+    mime = "application/vnd.acme"
+    part = "assets/my report% 1.pdf"
+    target = "assets/my%20report%25%201.pdf"
+    pack(xml, output=packed, assets={"my report% 1.pdf": path}, source=path, source_mimetype=mime)
+    with ZipFile(packed) as z:
+        assert z.read(part) == PAYLOAD
+        assert "source.pdf" not in z.namelist()
+        assert any(e.get("Target") == target for e in ET.fromstring(z.read(RELS)))
+        assert any(
+            e.get("PartName") == "/" + target and e.get("ContentType") == mime for e in ET.fromstring(z.read(TYPES))
+        )
+    validate(packed)
+    doc = DoclangXDocument()
+    assert doc.read(str(packed)), doc.last_error()
+    assert doc.validate_archive().ok()
+    assert doc.resolve_src(target) == doc.source_info()["part_path"] == part
+    assert doc.get_source() == (PAYLOAD, mime)
+
+
 def test_override_and_unknown_name():
     data = parts()
     data[TYPES] = (

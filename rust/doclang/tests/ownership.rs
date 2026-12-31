@@ -3,6 +3,23 @@ use doclang::*;
 const ROOT: &str = "/doclang[1]";
 
 #[test]
+fn producer_spellings() -> Result<()> {
+    let text = Node::text("\tx\r\n")?;
+    assert_eq!(text.to_xml()?, "<text><content>\tx&#13;\n</content></text>");
+    text.set_text("plain")?;
+    assert!(text.set_text("\x01").is_err());
+    assert_eq!(text.to_xml()?, "<text>plain</text>");
+    let pic = Node::picture("assets/my chart%20X.png")?;
+    pic.picture_set_caption(" A  B\r")?;
+    assert!(pic.picture_set_src("https://[broken/path").is_err());
+    assert_eq!(
+        pic.to_xml()?,
+        "<picture><caption><content> A  B&#13;</content></caption><src uri=\"assets/my%20chart%20X.png\"/></picture>"
+    );
+    Ok(())
+}
+
+#[test]
 fn create_toc_preserves_existing_entries_until_forced() -> Result<()> {
     let mut doc = DoclangXDocument::from_xml(
         "<doclang><heading>A</heading><table><caption>B</caption><fcel/>1<nl/></table></doclang>",

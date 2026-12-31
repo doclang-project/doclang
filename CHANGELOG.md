@@ -1,5 +1,7 @@
 ## Unreleased
 
+* Native text, caption and list writers preserve significant whitespace. Caption edits keep cell metadata intact. Source and link setters escape new IRI references. Python packing escapes shared original paths in both OPC relationships and overrides.
+* Concurrent first reads of independent XML documents now initialize libxml2 once. This fixes an intermittent crash when decoding UTF-16 on macOS.
 * [Detailed DCLX reports](docs/api/native-py-api.md#check-an-archive-before-saving) expose XML and archive issues with their part, path and severity in C, C++, Python and Rust. A failed archive read discards partially loaded markup and annotation tables.
 * Full Python archive validation checks the reserved CSV tables, derived documents and TOC links. Each sidecar selects its own schema. Native and reference validation ignore custom payloads when counting pages, tracks and source links.
 * DocLang 0.12 validators now check each virtual item, cell and transcript turn independently. They check the final row width, chart grids, nested field keys, cue order, usable coordinate resolutions and numeric thread identifiers. The [shared cases](tests/conformance/contexts.tsv) cover valid and invalid examples.

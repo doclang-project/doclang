@@ -147,6 +147,18 @@ namespace
     CHECK(pic.to_xml().find("unit") != std::string::npos);
     CHECK(grid.to_xml().find("unit") == std::string::npos);
     CHECK_THROWS_AS(pic.set_tabular(Text()), InvalidArgument);
+    pic.set_src("assets/my chart%20X.png");
+    pic.set_caption(" A  B\r");
+    saved = pic.to_xml();
+    CHECK(saved.find("assets/my%20chart%20X.png") != std::string::npos);
+    CHECK(saved.find("<caption><content> A  B&#13;</content></caption>") != std::string::npos);
+    CHECK_THROWS_AS(pic.set_src("https://[broken/path"), InvalidArgument);
+    CHECK(pic.to_xml() == saved);
+    Text text("\tx\r\n");
+    CHECK(text.to_xml() == "<text><content>\tx&#13;\n</content></text>");
+    text.set_text("plain");
+    CHECK_THROWS_AS(text.set_text("\x01"), InvalidArgument);
+    CHECK(text.to_xml() == "<text>plain</text>");
   }
 }
 int main()

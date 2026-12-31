@@ -187,6 +187,7 @@ namespace doclang::native
     inline std::vector<xsd_issue> validate_xsd_xml(std::string_view xml, doclang_version version)
     {
       std::vector<xsd_issue> issues;
+      initialize_xml();
       auto document = std::unique_ptr<xmlDoc, decltype(&xmlFreeDoc)>(
           xmlReadMemory(xml.data(), static_cast<int>(xml.size()), "doclang.xml", nullptr,
                         XML_PARSE_NONET),

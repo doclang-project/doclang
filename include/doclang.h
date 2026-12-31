@@ -247,7 +247,8 @@ extern "C"
   DCLG_API dclg_status dclg_node_to_xml(const dclg_node* self, dclg_buffer** out);
   DCLG_API dclg_status dclg_node_set_attribute(dclg_node* self, dclg_span name, dclg_span value);
   DCLG_API dclg_status dclg_node_remove_attribute(dclg_node* self, dclg_span name);
-  /* Replace direct text and CDATA while retaining head elements. Reject mixed content. */
+  /* Replace text, CDATA and literal content. Keep the head and reject styled or structural
+   * children. */
   DCLG_API dclg_status dclg_node_set_text(dclg_node* self, dclg_span text_value);
   DCLG_API dclg_status dclg_node_append_text(dclg_node* self, dclg_span text_value);
   DCLG_API dclg_status dclg_node_append_child(dclg_node* self, const dclg_node* content);

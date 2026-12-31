@@ -41,6 +41,10 @@ namespace doclang::native::editing_detail
       {
         throw std::invalid_argument("clear tabular data before changing the picture class");
       }
+    if(label)
+      {
+        require_xml_text(*label);
+      }
     picture.set_attribute(attribute_name::class_, picture_class);
     if(not label)
       {

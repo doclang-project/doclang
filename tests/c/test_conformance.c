@@ -380,6 +380,22 @@ static int archive_diagnostics(void)
   dclg_report_release(report);
   return 0;
 }
+static int producer_spellings(void)
+{
+  dclg_node* picture = NULL;
+  dclg_buffer* xml = NULL;
+  CHECK(dclg_picture_create(span("assets/my chart%20X.png"), &picture) == DCLG_OK);
+  CHECK(dclg_picture_set_caption(picture, span(" A  B\r")) == DCLG_OK);
+  CHECK(dclg_picture_set_src(picture, span("https://[broken/path")) == DCLG_INVALID_ARGUMENT);
+  CHECK(dclg_picture_set_caption(picture, span("bad\1")) == DCLG_INVALID_ARGUMENT);
+  CHECK(dclg_node_to_xml(picture, &xml) == DCLG_OK);
+  dclg_node_release(picture);
+  const dclg_span value = { dclg_buffer_data(xml), dclg_buffer_size(xml) };
+  CHECK(same(value, "<picture><caption><content> A  B&#13;</content></caption>"
+                    "<src uri=\"assets/my%20chart%20X.png\"/></picture>"));
+  dclg_buffer_release(xml);
+  return 0;
+}
 static int original(void)
 {
   dclx_document* doc = NULL;
@@ -446,6 +462,7 @@ int main(void)
   CHECK(!table_views());
   CHECK(!shared_index());
   CHECK(!archive_diagnostics());
+  CHECK(!producer_spellings());
   CHECK(!original());
   CHECK(!matrix(FIXTURE "readings.tsv", 0, 14));
   CHECK(!matrix(FIXTURE "language.tsv", 1, 69));

@@ -467,17 +467,32 @@ namespace doclang::native
            && (s.front() == ' ' || s.back() == ' ' || s.find("  ") != s.npos
                || s.find_first_of("\r\n\t") != s.npos);
   }
-  inline void append_reading(pugi::xml_node host, std::string_view value)
+  inline void append_reading(pugi::xml_node host, std::string_view value,
+                             pugi::xml_node before = {})
   {
     if(value.empty())
       {
         return;
       }
-    if(needs_literal(value))
+    require_xml_text(value);
+    const std::string_view name = host.name();
+    if(name == "checkbox")
       {
-        host = host.append_child("content");
+        throw std::invalid_argument("checkbox cannot contain text");
       }
-    if(!host.append_child(pugi::node_pcdata).set_value(value.data(), value.size()))
+    if(needs_literal(value) && name != "content")
+      {
+        if(name == "redaction"
+           || (!raw_text_host(name) && name != "list" && !is_grid(name) && name != "track"))
+          {
+            throw std::invalid_argument("cannot preserve whitespace in this element");
+          }
+        host = before ? host.insert_child_before("content", before) : host.append_child("content");
+        before = {};
+      }
+    auto text = before ? host.insert_child_before(pugi::node_pcdata, before)
+                       : host.append_child(pugi::node_pcdata);
+    if(!text.set_value(value.data(), value.size()))
       {
         throw std::bad_alloc();
       }

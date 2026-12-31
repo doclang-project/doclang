@@ -6,6 +6,11 @@
 #include <limits>
 #include <algorithm>
 #include <memory>
+#include <libxml/chvalid.h>
+#include <libxml/parser.h>
+#include <libxml/uri.h>
+#include <libxml/xmlstring.h>
+#include <stdexcept>
 #include <libxml/xmlreader.h>
 #include <sstream>
 #include <optional>
@@ -43,6 +48,88 @@ namespace doclang::native
     pugi::xml_node node;
     std::string error;
   };
+
+  // Older libxml2 builds can race during lazy encoding-handler setup when
+  // independent documents are first opened concurrently. Let C++ serialize
+  // initialization only. Shared process state must outlive all readers.
+  inline void initialize_xml()
+  {
+    static const bool initialized = [] {
+      xmlInitParser();
+      return true;
+    }();
+    (void)initialized;
+  }
+
+  inline bool valid_xml_text(std::string_view text)
+  {
+    initialize_xml();
+    while(!text.empty())
+      {
+        int width = static_cast<int>(std::min<std::size_t>(4, text.size()));
+        auto scalar = xmlGetUTF8Char(reinterpret_cast<const unsigned char*>(text.data()), &width);
+        if(scalar < 0 || width <= 0 || !xmlIsChar(scalar) || (width == 2 && scalar < 128)
+           || (width == 3 && scalar < 2048) || (width == 4 && scalar < 65536))
+          {
+            return false;
+          }
+        text.remove_prefix(static_cast<std::size_t>(width));
+      }
+    return true;
+  }
+
+  inline void require_xml_text(std::string_view value)
+  {
+    if(!valid_xml_text(value))
+      {
+        throw std::invalid_argument("expected UTF-8 with valid XML characters");
+      }
+  }
+
+  // Encode new href/src values only. Reading an existing document must never
+  // rewrite a producer's IRI spelling. Escaped octets and delimiters retain
+  // their meaning, including brackets around an IP literal in the authority.
+  inline std::string iri_reference(std::string_view value)
+  {
+    require_xml_text(value);
+    constexpr std::string_view plain = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+                                       "0123456789-._~!$&'()*+,;=:@/?";
+    constexpr std::string_view hex = "0123456789ABCDEFabcdef";
+    const auto split = value.find_first_of(":/?#");
+    const std::size_t start = split != value.npos && value[split] == ':' ? split + 1 : 0;
+    const auto end
+        = value.substr(start).starts_with("//") ? value.find_first_of("/?#", start + 2) : start;
+    const auto fragment = value.find('#');
+    std::string result;
+    result.reserve(value.size());
+    for(std::size_t i = 0; i < value.size(); ++i)
+      {
+        const auto c = value[i];
+        if(plain.find(c) != plain.npos || i == fragment
+           || ((c == '[' || c == ']') && i >= start && i < end)
+           || (c == '%' && i + 2 < value.size() && hex.find(value[i + 1]) != hex.npos
+               && hex.find(value[i + 2]) != hex.npos))
+          {
+            result += c;
+          }
+        else
+          {
+            auto octet = static_cast<unsigned char>(c);
+            result += '%';
+            result += hex[octet >> 4];
+            result += hex[octet & 15];
+          }
+      }
+    // Parsing checks scheme and authority structure without resolving the URI.
+    const std::unique_ptr<xmlURI, decltype(&xmlFreeURI)> uri(xmlParseURIRaw(result.c_str(), 1),
+                                                             xmlFreeURI);
+    if(!uri)
+      {
+        throw std::invalid_argument(
+            "cannot represent this IRI reference without changing its meaning");
+      }
+    return result;
+  }
 
   inline bool is_xml_whitespace(const char* value)
   {
@@ -113,6 +200,7 @@ namespace doclang::native
         error = "could not parse DocLang XML: empty input or XML byte limit exceeded";
         return false;
       }
+    initialize_xml();
     constexpr int flags = XML_PARSE_NONET | XML_PARSE_NOERROR | XML_PARSE_NOWARNING;
     auto reader = std::unique_ptr<xmlTextReader, decltype(&xmlFreeTextReader)>(
         xmlReaderForMemory(source.data(), static_cast<int>(source.size()), nullptr, nullptr, flags),

@@ -16,7 +16,7 @@ from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Union
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 from xml.sax.saxutils import quoteattr
 
 from lxml import etree
@@ -349,7 +349,7 @@ def _write_opc_metadata(
         lines += [
             f'  <Relationship Id="rId{number}"',
             f"    Type={quoteattr(relationship_type)}",
-            f"    Target={quoteattr(target)}/>",
+            f"    Target={quoteattr(quote(target, safe='/'))}/>",
         ]
     lines.append("</Relationships>")
     rels_dir = stage / "_rels"
@@ -367,7 +367,10 @@ def _write_opc_metadata(
         for ext, ct in defaults.items()
         if ext in used
     ]
-    lines += [f"  <Override PartName={quoteattr('/' + p)} ContentType={quoteattr(ct)}/>" for p, ct in overrides.items()]
+    lines += [
+        f"  <Override PartName={quoteattr('/' + quote(p, safe='/'))} ContentType={quoteattr(ct)}/>"
+        for p, ct in overrides.items()
+    ]
     lines.append("</Types>")
     (stage / "[Content_Types].xml").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
