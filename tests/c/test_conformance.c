@@ -441,6 +441,24 @@ static int complete_item(void)
   const dclg_span item = span("/doclang[1]/list[1]/ldiv[1]");
   CHECK(dclx_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &doc)
         == DCLG_OK);
+  CHECK(dclx_document_read(doc, span(FIXTURE "structured.dclg"), NULL) == DCLG_OK);
+  CHECK(dclg_document_index(doc, NULL, &index) == DCLG_OK);
+  CHECK(dclg_index_item_text(index, span("/doclang[1]/table[1]/fcel[1]"), &full) == DCLG_OK
+        && same(full, "[Map]"));
+  CHECK(dclg_index_item_text(index, span("/doclang[1]/table[1]/fcel[2]"), &full) == DCLG_OK
+        && same(full, "[Map]"));
+  CHECK(dclg_index_at(index, span("/doclang[1]/table[1]/fcel[2]"), 1, &row) == DCLG_OK);
+  CHECK(dclg_element_get(row, &info) == DCLG_OK && !info.text.size);
+  dclg_element_release(row);
+  CHECK(dclg_index_at(index, span("/doclang[1]/table[1]/text[5]"), 0, &row) == DCLG_OK);
+  CHECK(dclg_element_get(row, &info) == DCLG_OK && same(info.text, "Map"));
+  dclg_element_release(row);
+  CHECK(dclg_index_item_text(index, span("/doclang[1]/table[1]/fcel[4]"), &full) == DCLG_OK
+        && same(full, "A B"));
+  CHECK(dclg_index_item_text(index, item, &full) == DCLG_OK && same(full, "FirstSecond"));
+  CHECK(dclg_index_item_text(index, span("/doclang[1]/track[1]/voice[1]"), &full) == DCLG_OK
+        && same(full, "ThreeFour"));
+  dclg_index_release(index);
   CHECK(dclx_document_read(doc, span(FIXTURE "items.dclg"), NULL) == DCLG_OK);
   CHECK(dclg_document_index(doc, NULL, &index) == DCLG_OK);
   dclg_document_release(doc);

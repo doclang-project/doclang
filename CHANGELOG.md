@@ -1,5 +1,6 @@
 ## Unreleased
 
+* [Complete item readings](docs/api/native-py-api.md#read-a-complete-virtual-item) now ignore indentation between independent paragraphs in cells, list items and transcript turns. Inline spaces, literal content, component offsets and the table view's newline separators are preserved.
 * [Located documents](docs/api/native-performance.md#located-text-without-a-document-head) now resolve the default coordinate scale once per index build, validation or traversal. This removes repeated scans of every sibling when a PDF conversion omits the document head.
 * [Rotated text](docs/api/native-py-api.md#read-and-edit-rotated-text) now has `quad` and `set_quad` in C++, Python and Rust, with `dclg_document_quad` and `dclg_document_set_quad` in C. The four corners retain their reading order and individual resolutions. The existing bounding box remains available.
 * [Complete virtual readings](docs/api/native-py-api.md#read-a-complete-virtual-item) are available through `DocumentIndex.item_text(xpath)` in C++, Python and Rust and `dclg_index_item_text` in C. Inline formulas stay available separately with their own text and offsets.

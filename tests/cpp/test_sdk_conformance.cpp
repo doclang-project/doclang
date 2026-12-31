@@ -112,6 +112,19 @@ int main()
     }
   {
     DoclangXDocument doc;
+    doc.read(test_support::fixture("../conformance/structured.dclg").string());
+    auto index = doc.document_index();
+    CHECK(index.item_text("/doclang[1]/table[1]/fcel[1]") == "[Map]");
+    CHECK(index.item_text("/doclang[1]/table[1]/fcel[2]") == "[Map]");
+    CHECK(index.at("/doclang[1]/table[1]/fcel[2]", true).text.empty());
+    CHECK(index.at("/doclang[1]/table[1]/text[5]").text == "Map");
+    CHECK(index.item_text("/doclang[1]/table[1]/fcel[4]") == "A B");
+    CHECK(index.item_text("/doclang[1]/list[1]/ldiv[1]") == "FirstSecond");
+    CHECK(index.item_text("/doclang[1]/track[1]/bdiv[1]") == "OneTwo");
+    CHECK(index.item_text("/doclang[1]/track[1]/voice[1]") == "ThreeFour");
+  }
+  {
+    DoclangXDocument doc;
     doc.read(test_support::fixture("../conformance/items.dclg").string());
     auto index = doc.document_index();
     doc.read_xml("<doclang/>");

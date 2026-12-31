@@ -254,11 +254,13 @@ namespace doclang::native
     /* reading */
     explicit block_reader(bool origins);
     void consume(pugi::xml_node first, pugi::xml_node end = {}, bool inline_only = false);
+    void consume_item(pugi::xml_node first, pugi::xml_node end);
     reading finish();
 
   private:
 
     /* decoding */
+    void finish_block();
     void characters(pugi::xml_node node);
     void emit(pugi::xml_node owner, std::string_view bytes);
 
@@ -267,6 +269,7 @@ namespace doclang::native
     /* state */
     reading result;
     pugi::xml_node pending;
+    std::size_t block_start = 0;
     bool origins;
   };
 
@@ -307,7 +310,7 @@ namespace doclang::native
       {
         if(!literal && xml_space(s.front()))
           {
-            if(!pending && !result.text.empty())
+            if(!pending && result.length != block_start)
               {
                 pending = owner;
               }
@@ -339,6 +342,75 @@ namespace doclang::native
           }
       }
   }
+  inline void block_reader::finish_block()
+  {
+    // Drop ordinary trailing whitespace. Keep the output and code-point
+    // offsets continuous without inserting a separator between blocks.
+    pending = {};
+    block_start = result.length;
+  }
+
+  inline void block_reader::consume_item(pugi::xml_node first, pugi::xml_node end)
+  {
+    while(first && first != end)
+      {
+        // A leading formula or code can be inline. Look ahead only as far
+        // as the next independent block in this item, ignoring its heads.
+        auto stop = first;
+        bool virtual_text = result.length != block_start;
+        for(; stop && stop != end; stop = stop.next_sibling())
+          {
+            if(character_data(stop))
+              {
+                virtual_text = virtual_text || !is_xml_whitespace(stop.value());
+              }
+            else if(stop.type() == pugi::node_element)
+              {
+                const std::string_view name = stop.name();
+                if(is_inline(name) || name == "br")
+                  {
+                    virtual_text = true;
+                  }
+                else if(name != "formula" && name != "code" && !head_property(name))
+                  {
+                    break;
+                  }
+              }
+          }
+        if(virtual_text)
+          {
+            consume(first, stop);
+          }
+        else
+          {
+            // A sequence of standalone formulas or code blocks has no
+            // enclosing virtual text. Ignore the layout between them.
+            for(auto n = first; n != stop; n = n.next_sibling())
+              {
+                const std::string_view name = n.name();
+                if(n.type() == pugi::node_element && (name == "formula" || name == "code"))
+                  {
+                    consume(n.first_child());
+                    finish_block();
+                  }
+              }
+          }
+        finish_block();
+        if(!stop || stop == end)
+          {
+            break;
+          }
+        // Only direct text-bearing blocks contribute. Nested lists, images
+        // and tables remain independently addressable.
+        if(raw_text_host(stop.name()))
+          {
+            consume(stop.first_child());
+            finish_block();
+          }
+        first = stop.next_sibling();
+      }
+  }
+
   inline reading block_reader::finish()
   {
     return std::move(result);
@@ -390,7 +462,14 @@ namespace doclang::native
         reader.consume(child, {}, inline_only);
       }
     auto first = virtual_start(marker, end);
-    reader.consume(first, end, inline_only);
+    if(inline_only)
+      {
+        reader.consume(first, end, true);
+      }
+    else
+      {
+        reader.consume_item(first, end);
+      }
     return reader.finish();
   }
   inline bool cue_prefix(std::string_view name)

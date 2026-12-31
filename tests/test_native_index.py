@@ -90,6 +90,121 @@ def test_virtual_blocks(host, body, first, second):
         assert [e.marker for e in virtual] == ["X", "Y"]
 
 
+GAPS = ["", " ", "\t", "\n", "\r\n    ", "\n<!--x-->\n", "\n<?note x?>\n"]
+
+
+@pytest.mark.parametrize("version", ["0.11", "0.12"])
+@pytest.mark.parametrize("gap", GAPS)
+def test_structured_cell_whitespace(version, gap):
+    parts = ["<text>[</text>", '<text><href uri="https://example.org/"/>Map</text>', "<text>]</text>"]
+    table = ROOT + "/table[1]"
+    doc = DoclangDocument(f'<doclang version="{version}"><table><fcel/>{gap.join(parts)}<nl/></table></doclang>')
+    assert doc.validate().ok()
+    index = doc.document_index()
+    cell = index.table_at(table).cell_at(0, 0)
+    assert index.item_text(cell.xpath) == "[Map]"
+    assert doc.at(xpath=table, mode="text") == "[Map]"
+    assert index.at(cell.xpath, is_virtual=True).text == ""
+    assert [index.at(p).text for p in cell.components] == ["[", "Map", "]"]
+    assert cell.text == "[\nMap\n]"
+
+
+@pytest.mark.parametrize("version", ["0.11", "0.12"])
+@pytest.mark.parametrize("host", ["table", "index", "tabular", "list", "track"])
+@pytest.mark.parametrize("gap", GAPS)
+def test_structured_items(version, host, gap):
+    first = f"<text>A </text>{gap}<text> B</text>"
+    second = f"<bold>C </bold>{gap}<italic> D</italic>"
+    if host == "list":
+        body = f"<ldiv>{gap}<marker>1.</marker></ldiv>{first}<ldiv/>{second}"
+    elif host == "track":
+        body = f'<bdiv/><seconds value="1"/><chapter>Title</chapter>{first}<bdiv/><voice>S</voice>{second}'
+    else:
+        body = f"<ched/>{first}<fcel/>{second}<nl/>"
+    xml = f"<{host}>{body}</{host}>"
+    if host == "tabular":
+        xml = f'<picture class="chart">{xml}</picture>'
+    doc = DoclangDocument(f'<doclang version="{version}">{xml}</doclang>')
+    assert doc.validate().ok()
+    index = doc.document_index()
+    parent = next(index.iter_elements(tag=host)).xpath
+    items = [e for e in index.iter_elements() if e.is_virtual]
+    assert [index.item_text(e.xpath) for e in items] == ["AB", "C D"]
+    assert [e.text for e in items] == ["", "C D"]
+    assert [(r.xpath, r.start, r.end) for r in items[1].runs] == [
+        (parent + "/bold[1]", 0, 2),
+        (parent + "/italic[1]", 2, 3),
+    ]
+    assert doc.at(xpath=parent, mode="text") == "AB\nC D"
+    if host == "list":
+        assert [it["text"] for _, it, _, _ in doc.iterate_items(xpath=parent)] == ["AB", "C D"]
+
+
+@pytest.mark.parametrize(
+    "body,expected",
+    [
+        ("<text>A</text> <text>B</text>", "AB"),
+        ("<text>A</text> <!--x--> <?p x?> <text>B</text>", "AB"),
+        ("<text>A<content>  </content></text>\n<text>B</text>", "A  B"),
+        ("<text>A</text> <text/> <text>B</text>", "AB"),
+        ("<bold>A</bold><italic>B</italic>", "AB"),
+        ("<bold>A</bold>\n <italic>B</italic>", "A B"),
+        ("A<content>  </content>B", "A  B"),
+        ("<text>\u00a0e\u0301</text> <text><content><![CDATA[ \t< > ]]></content></text>", "\u00a0e\u0301 \t< > "),
+        ("Rate <formula>x</formula> today", "Rate x today"),
+        ("A<formula>n</formula>B", "AnB"),
+        ("<formula>x</formula> <code>y</code>", "xy"),
+        ("<formula>x</formula> <!--x--> <code>y</code> units", "x y units"),
+        ("<code>y</code> <?p x?> <bold>units</bold>", "y units"),
+        ("<text>A</text> <formula>x</formula> <text>B</text>", "AxB"),
+        ("<text>A <bold>B </bold> C</text> <text> D</text>", "A B CD"),
+    ],
+)
+def test_virtual_segments(body, expected):
+    doc = DoclangDocument(f'<doclang version="0.12"><table><fcel/>{body}<nl/></table></doclang>')
+    parent = ROOT + "/table[1]"
+    assert doc.document_index().item_text(parent + "/fcel[1]") == expected
+    assert doc.at(xpath=parent) == expected
+
+
+def test_structured_edit_save_undo(tmp_path):
+    original = (HERE / "structured.dclg").read_bytes()
+    doc = DoclangXDocument()
+    assert doc.read_xml_bytes(original)
+    assert doc.validate().ok()
+
+    def check(index):
+        assert [index.item_text(e.xpath) for e in index.iter_elements() if e.is_virtual] == [
+            "[Map]",
+            "[Map]",
+            "NorthSea",
+            "A B",
+            "FirstSecond",
+            "OneTwo",
+            "ThreeFour",
+        ]
+
+    snapshot = doc.document_index()
+    check(snapshot)
+    edit = doc.apply_edits([HeadingLevel(H, 3)], keep_inverse=True)
+    check(doc.document_index())
+    markup = tmp_path / "edit.dclg"
+    markup.write_bytes(doc.xml_bytes())
+    plain = DoclangDocument()
+    assert plain.read_xml_bytes(markup.read_bytes())
+    check(plain.document_index())
+
+    archive = tmp_path / "edit.dclx"
+    assert doc.write(str(archive))
+    reopened = DoclangXDocument()
+    assert reopened.read(str(archive))
+    check(reopened.document_index())
+    doc.undo(edit)
+    assert doc.xml_bytes() == original
+    check(doc.document_index())
+    check(snapshot)
+
+
 def test_item_text_with_formulas():
     doc = DoclangXDocument((HERE / "items.dclg").read_text(encoding="utf-8"))
     assert doc.validate().ok()

@@ -552,6 +552,28 @@ fn quad_geometry() -> Result<()> {
 }
 
 #[test]
+fn structured_item_readings() -> Result<()> {
+    let index =
+        DoclangDocument::from_xml(include_str!("../../../tests/conformance/structured.dclg"))?
+            .document_index()?;
+    assert_eq!(index.item_text("/doclang[1]/table[1]/fcel[1]")?, "[Map]");
+    assert_eq!(index.item_text("/doclang[1]/table[1]/fcel[2]")?, "[Map]");
+    assert_eq!(index.virtual_at("/doclang[1]/table[1]/fcel[2]")?.text, "");
+    assert_eq!(index.at("/doclang[1]/table[1]/text[5]")?.text, "Map");
+    assert_eq!(index.item_text("/doclang[1]/table[1]/fcel[4]")?, "A B");
+    assert_eq!(
+        index.item_text("/doclang[1]/list[1]/ldiv[1]")?,
+        "FirstSecond"
+    );
+    assert_eq!(index.item_text("/doclang[1]/track[1]/bdiv[1]")?, "OneTwo");
+    assert_eq!(
+        index.item_text("/doclang[1]/track[1]/voice[1]")?,
+        "ThreeFour"
+    );
+    Ok(())
+}
+
+#[test]
 fn complete_item_readings() -> Result<()> {
     let index = DoclangDocument::from_xml(include_str!("../../../tests/conformance/items.dclg"))?
         .document_index()?;

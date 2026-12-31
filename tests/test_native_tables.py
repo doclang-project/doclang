@@ -12,6 +12,37 @@ SECOND = ROOT + "/table[2]"
 SAMPLE = (Path(__file__).parent / "conformance" / "tables.dclg").read_text(encoding="utf-8")
 
 
+def test_structured_cells_keep_components():
+    xml = (Path(__file__).parent / "conformance" / "structured.dclg").read_text(encoding="utf-8")
+    index = DoclangDocument(xml).document_index()
+    cells = index.table_at(T).cells()
+    assert [index.item_text(c.xpath) for c in cells] == ["[Map]", "[Map]", "NorthSea", "A B"]
+    assert [c.text for c in cells] == ["[\nMap\n]", "[\nMap\n]", "North\nSea", "A B"]
+    assert [[index.at(p).text for p in c.components] for c in cells] == [
+        ["[", "Map", "]"],
+        ["[", "Map", "]"],
+        ["North", "Sea"],
+        [],
+    ]
+
+
+def test_structured_boundaries():
+    doc = DoclangDocument(
+        '<doclang version="0.12"><table><fcel/><description>About</description><fcel/><fcel/>'
+        "<text>A</text> <picture><caption>Figure</caption></picture> <text>B</text><nl/>"
+        "<fcel/><table><fcel/>Inside<nl/></table><fcel/>Last<fcel/><nl/></table>"
+        "<page_break/><list><ldiv/><text>X</text> <text>Y</text><ldiv/></list></doclang>"
+    )
+    index = doc.document_index()
+    cells = index.table_at(T).cells()
+    assert [index.item_text(c.xpath) for c in cells] == ["", "", "AB", "", "Last", ""]
+    assert cells[0].element.description == "About" and cells[1].element.description is None
+    assert index.at(T + "/picture[1]/caption[1]").text == "Figure"
+    assert index.item_text(T + "/table[1]/fcel[1]") == "Inside"
+    assert doc.at(xpath=T) == "AB\nLast"
+    assert [index.item_text(e.xpath) for e in index.iter_elements(kind="list_item", page=2)] == ["XY", ""]
+
+
 def test_table_views():
     doc = DoclangXDocument(SAMPLE)
     assert doc.validate().ok()

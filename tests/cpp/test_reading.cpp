@@ -72,6 +72,20 @@ int main()
     CHECK(std::isnan(values.axis(true)) && values.of(root.child("location"), true) == 0);
   }
 
+  {
+    std::ifstream input(test_support::fixture("../conformance/structured.dclg"), std::ios::binary);
+    std::string xml((std::istreambuf_iterator<char>(input)), {});
+    dclg_document doc;
+    CHECK(doc.read(xml));
+    CHECK(semantic_text(doc.root().child("table")) == "[Map]\n[Map]\nNorthSea\nA B");
+    CHECK(semantic_text(doc.root().child("list")) == "FirstSecond");
+    CHECK(semantic_text(doc.root().child("track")) == "OneTwo\nThreeFour");
+    const auto first = doc.root().child("table").child("fcel").next_sibling("fcel");
+    auto value = read_virtual(first, first.next_sibling("nl"));
+    CHECK(value.text == "[Map]" && value.length == 5 && value.runs.size() == 3);
+    CHECK(value.runs[1].start == 1 && value.runs[1].end == 4);
+  }
+
   dclg_document flat;
   std::string input = "<doclang>";
   std::vector<property_edit> batch;
