@@ -328,12 +328,12 @@ done:
 | Operation | Declarations |
 | --- | --- |
 | Types and status | [`dclx_document`](../../include/doclang.h#L594) |
-| Validation | [`dclx_document_report`](../../include/doclang.h#L695), [`dclx_document_validate`](../../include/doclang.h#L700), [`dclx_document_report_size`](../../include/doclang.h#L702) |
+| Validation | [`dclx_document_report`](../../include/doclang.h#L695), [`dclx_document_validate`](../../include/doclang.h#L706), [`dclx_document_report_size`](../../include/doclang.h#L708) |
 | DCLX I/O | [`dclx_document_create`](../../include/doclang.h#L607), [`dclx_document_write`](../../include/doclang.h#L614), [`dclx_document_read`](../../include/doclang.h#L610), [`dclx_document_write_bytes`](../../include/doclang.h#L615), [`dclx_document_read_bytes`](../../include/doclang.h#L612) |
 | Source and attachments | [`dclx_document_set_source`](../../include/doclang.h#L666), [`dclx_document_set_part`](../../include/doclang.h#L673), [`dclx_document_get_source`](../../include/doclang.h#L664), [`dclx_document_part_text`](../../include/doclang.h#L671) |
-| Cleanup | [`dclx_document_report_release`](../../include/doclang.h#L709) |
+| Cleanup | [`dclx_document_report_release`](../../include/doclang.h#L715) |
 
-Check the issue count even when the validation function returns `DCLG_OK`. To print details, fetch a zero-based issue with [`dclx_document_report_get`](../../include/doclang.h#L703) and read its [`dclx_document_issue`](../../include/doclang.h#L696) fields before releasing the report.
+Check the issue count even when the validation function returns `DCLG_OK`. To print details, fetch a zero-based issue with [`dclx_document_report_get`](../../include/doclang.h#L709) and read its [`dclx_document_issue`](../../include/doclang.h#L696) fields before releasing the report.
 
 ### Inspect and maintain the archive
 
@@ -343,8 +343,8 @@ Check the issue count even when the validation function returns `DCLG_OK`. To pr
 | Check for source bytes, replace them or remove them | [`dclx_document_has_source`](../../include/doclang.h#L663), [`dclx_document_set_source`](../../include/doclang.h#L666), [`dclx_document_clear_source`](../../include/doclang.h#L668) |
 | Read, replace and remove a binary attachment | [`dclx_document_part`](../../include/doclang.h#L669), [`dclx_document_set_part`](../../include/doclang.h#L673), [`dclx_document_remove_part`](../../include/doclang.h#L675) |
 | Set archive read limits | [`dclg_archive_limits_init`](../../include/doclang.h#L609), [`dclg_archive_limits`](../../include/doclang.h#L595) |
-| Inspect counts and role presence | [`dclx_document_overview`](../../include/doclang.h#L737), [`dclg_overview`](../../include/doclang.h#L721) |
-| Inspect DCLX issues | [`dclx_document_validate`](../../include/doclang.h#L700), [`dclx_document_report_get`](../../include/doclang.h#L703), [`dclx_document_report_size`](../../include/doclang.h#L702) |
+| Inspect counts and role presence | [`dclx_document_overview`](../../include/doclang.h#L743), [`dclg_overview`](../../include/doclang.h#L727) |
+| Inspect DCLX issues | [`dclx_document_validate`](../../include/doclang.h#L706), [`dclx_document_report_get`](../../include/doclang.h#L709), [`dclx_document_report_size`](../../include/doclang.h#L708) |
 
 Use relative ZIP paths such as `assets/note.txt` with a content type. The [reserved parts](../../src/doclang/dclx_document.h#L353) are `document.xml`, `[Content_Types].xml`, `_rels/.rels`, the current source and descriptor targets, and the eight managed parts under `annotations/`. Use the source and role APIs for those managed values. The archive listing describes loaded parts. The annotation listing is a catalog of supported names, including absent parts.
 
@@ -465,10 +465,10 @@ Each table supports full replacement and individual row edits. Each operation co
 
 | Table | Create or replace all rows | Append | Replace one row | Delete one row |
 | --- | --- | --- | --- | --- |
-| Properties | [`dclx_document_set_properties`](../../include/doclang.h#L764) | [`dclx_document_append_property`](../../include/doclang.h#L766) | [`dclx_document_update_property`](../../include/doclang.h#L768) | [`dclx_document_delete_property`](../../include/doclang.h#L770) |
-| Instances | [`dclx_document_set_instances`](../../include/doclang.h#L805) | [`dclx_document_append_instance`](../../include/doclang.h#L807) | [`dclx_document_update_instance`](../../include/doclang.h#L809) | [`dclx_document_delete_instance`](../../include/doclang.h#L811) |
-| Entities | [`dclx_document_set_entities`](../../include/doclang.h#L839) | [`dclx_document_append_entity`](../../include/doclang.h#L841) | [`dclx_document_update_entity`](../../include/doclang.h#L842) | [`dclx_document_delete_entity`](../../include/doclang.h#L844) |
-| Relations | [`dclx_document_set_relations`](../../include/doclang.h#L871) | [`dclx_document_append_relation`](../../include/doclang.h#L873) | [`dclx_document_update_relation`](../../include/doclang.h#L875) | [`dclx_document_delete_relation`](../../include/doclang.h#L877) |
+| Properties | [`dclx_document_set_properties`](../../include/doclang.h#L770) | [`dclx_document_append_property`](../../include/doclang.h#L772) | [`dclx_document_update_property`](../../include/doclang.h#L774) | [`dclx_document_delete_property`](../../include/doclang.h#L776) |
+| Instances | [`dclx_document_set_instances`](../../include/doclang.h#L811) | [`dclx_document_append_instance`](../../include/doclang.h#L813) | [`dclx_document_update_instance`](../../include/doclang.h#L815) | [`dclx_document_delete_instance`](../../include/doclang.h#L817) |
+| Entities | [`dclx_document_set_entities`](../../include/doclang.h#L845) | [`dclx_document_append_entity`](../../include/doclang.h#L847) | [`dclx_document_update_entity`](../../include/doclang.h#L848) | [`dclx_document_delete_entity`](../../include/doclang.h#L850) |
+| Relations | [`dclx_document_set_relations`](../../include/doclang.h#L877) | [`dclx_document_append_relation`](../../include/doclang.h#L879) | [`dclx_document_update_relation`](../../include/doclang.h#L881) | [`dclx_document_delete_relation`](../../include/doclang.h#L883) |
 
 Pass a pointer to a row view for append or update. For a whole table, pass an array of views and its length. `NULL, 0` clears it. The library copies the input spans during the call. Keep any query result alive until the last call borrowing its fields returns. A bad index returns `DCLG_OUT_OF_RANGE`.
 
@@ -587,12 +587,12 @@ Each file lives under `annotations/`. Reads return independent snapshots. See th
 
 | Table and readers | Returned fields | Accepted filters |
 | --- | --- | --- |
-| [`properties.csv`](../../src/doclang/annotations.h#L28)<br>[`dclx_document_query_properties`](../../include/doclang.h#L771) | [`dclg_property_view`](../../include/doclang.h#L757)<br>`type`, `xpath`, `label`, `confidence` | [`dclg_property_filter`](../../include/doclang.h#L748)<br>`type`, `label`, `xpath`, `min_conf` |
-| [`instances.csv`](../../src/doclang/annotations.h#L29)<br>[`dclx_document_query_instances`](../../include/doclang.h#L812) | [`dclg_instance_view`](../../include/doclang.h#L792)<br>`type`, `subtype`, `xpath`, `conf`, `ehash`, `ihash`, `char_i`, `char_j`, `name`, `original` | [`dclg_instance_filter`](../../include/doclang.h#L780)<br>`type`, `subtype`, `name`, `name_contains`, `xpath`, `min_conf`, `entity_hash` |
-| [`entities.csv`](../../src/doclang/annotations.h#L30)<br>[`dclx_document_query_entities`](../../include/doclang.h#L845) | [`dclg_entity_view`](../../include/doclang.h#L831)<br>`type`, `subtype`, `name`, `ehash`, `count` | [`dclg_entity_filter`](../../include/doclang.h#L821)<br>`type`, `subtype`, `name`, `name_contains`, `min_count` |
-| [`relations.csv`](../../src/doclang/annotations.h#L31)<br>[`dclx_document_query_relations`](../../include/doclang.h#L878) | [`dclg_relation_view`](../../include/doclang.h#L864)<br>`name`, `conf`, `hash_i`, `hash_j` | [`dclg_relation_filter`](../../include/doclang.h#L854)<br>`name`, `name_contains`, `min_conf`, `hash_i`, `hash_j` |
+| [`properties.csv`](../../src/doclang/annotations.h#L28)<br>[`dclx_document_query_properties`](../../include/doclang.h#L777) | [`dclg_property_view`](../../include/doclang.h#L763)<br>`type`, `xpath`, `label`, `confidence` | [`dclg_property_filter`](../../include/doclang.h#L754)<br>`type`, `label`, `xpath`, `min_conf` |
+| [`instances.csv`](../../src/doclang/annotations.h#L29)<br>[`dclx_document_query_instances`](../../include/doclang.h#L818) | [`dclg_instance_view`](../../include/doclang.h#L798)<br>`type`, `subtype`, `xpath`, `conf`, `ehash`, `ihash`, `char_i`, `char_j`, `name`, `original` | [`dclg_instance_filter`](../../include/doclang.h#L786)<br>`type`, `subtype`, `name`, `name_contains`, `xpath`, `min_conf`, `entity_hash` |
+| [`entities.csv`](../../src/doclang/annotations.h#L30)<br>[`dclx_document_query_entities`](../../include/doclang.h#L851) | [`dclg_entity_view`](../../include/doclang.h#L837)<br>`type`, `subtype`, `name`, `ehash`, `count` | [`dclg_entity_filter`](../../include/doclang.h#L827)<br>`type`, `subtype`, `name`, `name_contains`, `min_count` |
+| [`relations.csv`](../../src/doclang/annotations.h#L31)<br>[`dclx_document_query_relations`](../../include/doclang.h#L884) | [`dclg_relation_view`](../../include/doclang.h#L870)<br>`name`, `conf`, `hash_i`, `hash_j` | [`dclg_relation_filter`](../../include/doclang.h#L860)<br>`name`, `name_contains`, `min_conf`, `hash_i`, `hash_j` |
 
-[Filters](../../src/doclang/dclx_queries.h#L256) combine with AND. Strings match exactly, except `name_contains` performs a case-sensitive substring search. Empty strings and zero hash filters disable those tests. Minimum confidence and count are inclusive. A property's `confidence` uses the filter `min_conf`. Other scores use `conf`.
+[Filters](../../src/doclang/dclx_queries.h#L299) combine with AND. Strings match exactly, except `name_contains` performs a case-sensitive substring search. Empty strings and zero hash filters disable those tests. Minimum confidence and count are inclusive. A property's `confidence` uses the filter `min_conf`. Other scores use `conf`.
 
 An instance records an occurrence at `xpath` with offsets `char_i` and `char_j`. Its `ehash` groups occurrences of the same entity, while `ihash` identifies the occurrence. Match relation endpoints `hash_i` and `hash_j` to the corresponding identifiers supplied by the producer. Preserve all 64 bits when exporting hashes. The fixture links an entity to its occurrence.
 
@@ -652,18 +652,18 @@ done:
 }
 ```
 
-The four queries use [`dclx_document_query_properties`](../../include/doclang.h#L771), [`dclx_document_query_entities`](../../include/doclang.h#L845), [`dclx_document_query_instances`](../../include/doclang.h#L812), [`dclx_document_query_relations`](../../include/doclang.h#L878). The field table links each filter and row view. The table below lists the corresponding result functions.
+The four queries use [`dclx_document_query_properties`](../../include/doclang.h#L777), [`dclx_document_query_entities`](../../include/doclang.h#L851), [`dclx_document_query_instances`](../../include/doclang.h#L818), [`dclx_document_query_relations`](../../include/doclang.h#L884). The field table links each filter and row view. The table below lists the corresponding result functions.
 
 Each result owns an independent snapshot. The zero-based row views borrow its spans. Copy any text you need before releasing the snapshot. Pass `NULL` for all rows or initialize the corresponding filter before setting fields.
 
 | Table | Initialize | Count, fetch and release |
 | --- | --- | --- |
-| property | [`dclg_property_filter_init`](../../include/doclang.h#L756) | [`dclg_properties_size`](../../include/doclang.h#L774), [`dclg_properties_get`](../../include/doclang.h#L775), [`dclg_properties_release`](../../include/doclang.h#L777) |
-| instance | [`dclg_instance_filter_init`](../../include/doclang.h#L791) | [`dclg_instances_size`](../../include/doclang.h#L815), [`dclg_instances_get`](../../include/doclang.h#L816), [`dclg_instances_release`](../../include/doclang.h#L818) |
-| entity | [`dclg_entity_filter_init`](../../include/doclang.h#L830) | [`dclg_entities_size`](../../include/doclang.h#L848), [`dclg_entities_get`](../../include/doclang.h#L849), [`dclg_entities_release`](../../include/doclang.h#L851) |
-| relation | [`dclg_relation_filter_init`](../../include/doclang.h#L863) | [`dclg_relations_size`](../../include/doclang.h#L881), [`dclg_relations_get`](../../include/doclang.h#L882), [`dclg_relations_release`](../../include/doclang.h#L884) |
+| property | [`dclg_property_filter_init`](../../include/doclang.h#L762) | [`dclg_properties_size`](../../include/doclang.h#L780), [`dclg_properties_get`](../../include/doclang.h#L781), [`dclg_properties_release`](../../include/doclang.h#L783) |
+| instance | [`dclg_instance_filter_init`](../../include/doclang.h#L797) | [`dclg_instances_size`](../../include/doclang.h#L821), [`dclg_instances_get`](../../include/doclang.h#L822), [`dclg_instances_release`](../../include/doclang.h#L824) |
+| entity | [`dclg_entity_filter_init`](../../include/doclang.h#L836) | [`dclg_entities_size`](../../include/doclang.h#L854), [`dclg_entities_get`](../../include/doclang.h#L855), [`dclg_entities_release`](../../include/doclang.h#L857) |
+| relation | [`dclg_relation_filter_init`](../../include/doclang.h#L869) | [`dclg_relations_size`](../../include/doclang.h#L887), [`dclg_relations_get`](../../include/doclang.h#L888), [`dclg_relations_release`](../../include/doclang.h#L890) |
 
-Resolve a table text XPath to zero-based row and column with [`dclx_document_table_coordinates`](../../include/doclang.h#L718). The fixture maps `/doclang[1]/table[1]/text()[2]` to `(0, 1)`. For a stable hash of UTF-8 text use [`dclg_hash`](../../include/doclang.h#L712). Use the stored hashes when joining records.
+Resolve a table text XPath to zero-based row and column with [`dclx_document_table_coordinates`](../../include/doclang.h#L724). The fixture maps `/doclang[1]/table[1]/text()[2]` to `(0, 1)`. For a stable hash of UTF-8 text use [`dclg_hash`](../../include/doclang.h#L718). Use the stored hashes when joining records.
 
 ### XML encodings
 
@@ -682,6 +682,47 @@ Read [`dclg_report_info`](../../include/doclang.h#L578) and iterate `issue_count
 A failed load has `loaded` false. A loaded instance can fail checks. Inspect `complete` together with `xsd_checked` and `rules_checked` before relying on a report. Strict validation rejects unsupported versions. A tolerant fallback reports incomplete coverage even if the latest checks pass. Issues carry a stable code, severity, phase, specification version, part, XPath, message and optional source coordinates. [The conformance register](native-conformance.md) lists the exercised rules.
 
 Text access folds XML whitespace across formatting boundaries. It preserves literal `content` and ignores comments, processing instructions and nested heads. Use XML access for raw inspection. Saving keeps adjacent formatting tight and escapes literal carriage returns so they survive reopening.
+
+### Check an archive before saving
+
+This example builds a document with a missing image. The report identifies `document.xml`, `/doclang[1]/picture[1]/src[1]` and `missing_source_part`. The XML alone passes schema validation.
+
+```c
+#include <doclang.h>
+#include <stdio.h>
+
+#define TRY(call) do { if ((call) != DCLG_OK) { \
+    fprintf(stderr, "%s\n", dclg_last_error()); goto done; } } while (0)
+
+int main(void) {
+    const char xml[] = "<doclang version=\"0.12\"><picture>"
+                       "<src uri=\"assets/chart.png\"/></picture></doclang>";
+    dclx_document *doc = NULL;
+    dclg_report *report = NULL;
+    dclg_validation_info info;
+    int rc = 1;
+    TRY(dclx_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &doc));
+    TRY(dclg_document_read_xml(doc, xml, sizeof xml - 1));
+    TRY(dclx_document_validate_with(doc, NULL, &report));
+    TRY(dclg_report_info(report, &info));
+    for (size_t i = 0; i < info.issue_count; ++i) {
+        dclg_issue issue;
+        TRY(dclg_report_issue(report, i, &issue));
+        printf("%.*s %.*s %.*s\n", (int)issue.part.size, issue.part.data,
+               (int)issue.xpath.size, issue.xpath.data,
+               (int)issue.code.size, issue.code.data);
+    }
+    rc = 0;
+done:
+    dclg_report_release(report);
+    dclg_document_release(doc);
+    return rc;
+}
+```
+
+**API links** · [`dclx_document_create`](../../include/doclang.h#L607), [`dclg_document_read_xml`](../../include/doclang.h#L55), [`dclx_document_validate_with`](../../include/doclang.h#L703), [`dclg_report_info`](../../include/doclang.h#L578), [`dclg_report_issue`](../../include/doclang.h#L579), [`dclg_report_release`](../../include/doclang.h#L591), [`dclg_document_release`](../../include/doclang.h#L52)
+
+The report covers both XML phases, the [archive rules](../../spec.md#annex-b-normative-doclang-archive-format) and pending review of edited annotations. A version override applies to `document.xml` only. Each derived document selects its own version. Use the issue list for part-specific findings, including warnings. A failed archive read clears the partially loaded document. Check the read result before continuing.
 
 ## Inspect and extract the original
 
@@ -774,7 +815,7 @@ done:
 
 The [writer](../../src/doclang/io/writer.h) copies untouched compressed records in source order. It preserves metadata, unknown parts and the archive comment. The default skips CRC verification of untouched data. Enable `verify` as shown to read and check all copied members. Keep the file-backed input unchanged while the document is open. Use the mutable document on one thread at a time.
 
-Use [`dclx_document_remove_part`](../../include/doclang.h#L675) with a managed CSV path to remove the table entirely. Setting an empty collection keeps a header-only table. An absent table stays absent. Querying derived entities does not add an entities file. The [archive validator](../../src/doclang/dclx_queries.h) reports unreferenced extensions through [`dclx_document_report_warning_count`](../../include/doclang.h#L706), [`dclx_document_report_warning`](../../include/doclang.h#L707). These warnings do not make the archive invalid.
+Use [`dclx_document_remove_part`](../../include/doclang.h#L675) with a managed CSV path to remove the table entirely. Setting an empty collection keeps a header-only table. An absent table stays absent. Querying derived entities does not add an entities file. The [archive validator](../../src/doclang/dclx_queries.h) reports unreferenced extensions through [`dclx_document_report_warning_count`](../../include/doclang.h#L712), [`dclx_document_report_warning`](../../include/doclang.h#L713). These warnings do not make the archive invalid.
 
 ## Apply and undo a batch
 

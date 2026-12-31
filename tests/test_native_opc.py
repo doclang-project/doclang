@@ -575,6 +575,10 @@ def test_annex_b_invalid_annotation(tmp_path, filename, value):
     doc = DoclangXDocument()
     assert not doc.read(str(path))
     assert filename in doc.last_error()
+    assert not doc.valid() and not doc.has_archive()
+    failed = doc.validate_archive()
+    assert not failed.ok() and not failed.loaded and not failed.complete
+    assert failed.issues[0]["phase"] == "load" and filename in failed.first_error()
 
 
 @pytest.mark.parametrize("filename", ANNOTATIONS)
@@ -655,6 +659,67 @@ def test_declared_sidecar_version_and_custom_backend(tmp_path):
     with pytest.raises(ValidationError) as exc:
         validate(path, strict_declared_version=True)
     assert [e["location"] for e in exc.value.archive_errors] == ["annotations/summary.dclg"]
+
+
+def test_failed_load_prevents_save_and_allows_retry(tmp_path):
+    doc = DoclangXDocument(XML)
+    bad = parts()
+    bad[RELS] = bad[RELS].replace("assets/paper%201.pdf", "missing.pdf")
+    for payload in (b"bad", archive(bad), archive(annotated_parts(**{"entities.csv": "bad"}))):
+        assert not doc.read_bytes(payload)
+        assert not doc.valid() and not doc.has_archive()
+        assert not doc.validate_archive().loaded
+        for save in (doc.write_bytes, doc.write_updated_bytes):
+            with pytest.raises(ValueError, match="loaded main document"):
+                save()
+        output = tmp_path / "empty.dclx"
+        assert not doc.write(str(output))
+        with pytest.raises((RuntimeError, ValueError)):
+            doc.write_updated(str(output))
+        assert not output.exists()
+        assert doc.read(str(FIXTURE))
+        assert doc.validate_archive().ok() and doc.write_updated_bytes() == FIXTURE.read_bytes()
+
+
+def test_archive_diagnostics():
+    doc = DoclangXDocument()
+    assert doc.read(str(FIXTURE.with_name("diagnostics.dclg")))
+    first = doc.validate_archive()
+    assert first.loaded and first.complete and not first.ok() and first.scope == "archive"
+    assert first.xsd_checked and first.rules_checked and len(first.xsd_errors) == 2
+    assert doc.read(str(FIXTURE))
+    assert doc.validate_archive().ok()
+    doc.clear_source()
+    warnings = doc.validate_archive()
+    assert warnings.ok() and len(warnings.issues) == 2
+    assert all(i["severity"] == "warning" and i["code"] == "unreferenced_part" for i in warnings.issues)
+    del doc
+    assert len(first.issues) == 4
+    assert all(
+        i["severity"] == "error" and i["spec_version"] == "0.12" and i["part"] == "document.xml" for i in first.issues
+    )
+    assert {i["xpath"] for i in first.issues if i["phase"] == "xsd"} == {H, "/doclang[1]/heading[2]"}
+    assert {i["code"]: i["xpath"] for i in first.issues if i["phase"] == "archive"} == {
+        "missing_source_part": "/doclang[1]/picture[1]/src[1]",
+        "invalid_source_uri": "/doclang[1]/picture[2]/src[1]",
+    }
+
+
+def test_archive_diagnostic_scope():
+    doc = DoclangXDocument(XML)
+    assert doc.set(Role.SUMMARY, DoclangDocument("<doclang><text>Summary</text></doclang>"))
+    report = doc.validate_archive(spec_version="0.11")
+    assert report.ok() and report.effective_version == "0.11"
+    assert {(i["code"], i["part"], i["spec_version"]) for i in report.issues} == {
+        ("version.override", "document.xml", "0.11"),
+        ("version.missing", "annotations/summary.dclg", "0.12"),
+    }
+    doc.set_heading_level(H, 2)
+    assert "stale_sidecars" in {i["code"] for i in doc.validate_archive().issues}
+    future = DoclangXDocument(XML.replace("0.12", "0.99"))
+    assert not future.validate_archive().ok()
+    fallback = future.validate_archive(strict=False)
+    assert fallback.ok() and not fallback.complete and fallback.effective_version == "0.12"
 
 
 def test_missing_src_before_first_save():

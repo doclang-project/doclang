@@ -2166,6 +2166,7 @@ namespace doclang
     void set(Role role, const DoclangDocument& value);
     std::optional<DoclangDocument> get(Role role) const;
     void clear(Role role);
+    ValidationReport validate_archive(ValidationOptions options = {}) const;
     DclxReport validate_dclx() const;
 
     /* annotation tables */
@@ -2488,6 +2489,13 @@ namespace doclang
   inline void DoclangXDocument::clear(Role role)
   {
     detail::check(dclx_document_clear_role(get(), static_cast<uint32_t>(role)));
+  }
+  inline ValidationReport DoclangXDocument::validate_archive(ValidationOptions options) const
+  {
+    dclg_report* raw = nullptr;
+    auto config = detail::selection(options);
+    detail::check(dclx_document_validate_with(get(), &config, &raw));
+    return detail::report(raw);
   }
   inline DclxReport DoclangXDocument::validate_dclx() const
   {

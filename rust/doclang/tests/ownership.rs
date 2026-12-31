@@ -117,6 +117,36 @@ fn aliases_retain_the_engine_and_snapshots_own_their_data() -> Result<()> {
 }
 
 #[test]
+fn archive_diagnostics_outlive_document() -> Result<()> {
+    let doc =
+        DoclangXDocument::from_xml(include_str!("../../../tests/conformance/diagnostics.dclg"))?;
+    let report = doc.validate_archive(Default::default())?;
+    drop(doc);
+    assert!(!report.ok && report.loaded && report.complete);
+    assert_eq!(report.scope, "archive");
+    assert_eq!(report.xsd_errors.len(), 2);
+    assert_eq!(report.issues.len(), 4);
+    assert!(report
+        .issues
+        .iter()
+        .all(|i| i.part == "document.xml" && i.spec_version == "0.12" && i.severity == "error"));
+    let media: Vec<_> = report
+        .issues
+        .iter()
+        .filter(|i| i.phase == "archive")
+        .map(|i| (i.code.as_str(), i.xpath.as_str()))
+        .collect();
+    assert_eq!(
+        media,
+        [
+            ("missing_source_part", "/doclang[1]/picture[1]/src[1]"),
+            ("invalid_source_uri", "/doclang[1]/picture[2]/src[1]")
+        ]
+    );
+    Ok(())
+}
+
+#[test]
 fn original_part_outlives_archive() -> Result<()> {
     let mut doc = DoclangXDocument::new()?;
     doc.read_bytes(

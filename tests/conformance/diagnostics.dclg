@@ -1,0 +1,6 @@
+<doclang xmlns="https://www.doclang.ai/ns/v0" version="0.12">
+  <heading level="0">Wrong level</heading>
+  <picture><src uri="assets/missing.png"/></picture>
+  <picture><src uri="../outside.png"/></picture>
+  <heading level="0">Another invalid level</heading>
+</doclang>

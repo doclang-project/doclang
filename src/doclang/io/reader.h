@@ -157,11 +157,20 @@ namespace doclang::native
       }
     catch(const std::invalid_argument& e)
       {
+        out.clear();
         out.set_last_error(e.what());
         return false;
       }
     out.set_archive(std::move(zip));
-    return load_annotations(out);
+    if(!load_annotations(out))
+      {
+        // A partial archive must never validate or be saved after a failed read.
+        const auto error = out.get_last_error();
+        out.clear();
+        out.set_last_error(error);
+        return false;
+      }
+    return true;
   }
 
   inline bool reader::read_file(const std::filesystem::path& path, std::vector<std::byte>& data,

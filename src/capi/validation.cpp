@@ -1,5 +1,6 @@
 #include "node.h"
 
+#include <doclang/dclx_queries.h>
 #include <doclang/validation/element.h>
 #include <doclang/validation/full.h>
 
@@ -68,6 +69,13 @@ extern "C"
   {
     return result(out, [&] {
       return new dclg_report{ native::validate_doclang_xml(bytes(xml), selected(input)) };
+    });
+  }
+  dclg_status dclx_document_validate_with(const dclx_document* dclx,
+                                          const dclg_validation_options* input, dclg_report** out)
+  {
+    return result(out, [&] {
+      return new dclg_report{ native::validate_archive(dclx_of(dclx), selected(input)) };
     });
   }
   dclg_status dclg_document_validate_with(const dclg_document* doc,

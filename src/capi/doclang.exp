@@ -221,6 +221,7 @@ _dclx_document_update_instance
 _dclx_document_update_property
 _dclx_document_update_relation
 _dclx_document_validate
+_dclx_document_validate_with
 _dclx_document_write
 _dclx_document_write_bytes
 _dclx_document_write_updated

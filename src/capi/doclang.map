@@ -223,6 +223,7 @@
     dclx_document_update_property;
     dclx_document_update_relation;
     dclx_document_validate;
+    dclx_document_validate_with;
     dclx_document_write;
     dclx_document_write_bytes;
     dclx_document_write_updated;

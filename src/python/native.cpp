@@ -1293,6 +1293,14 @@ namespace
         .def("set_part_text", &DoclangXDocument::set_part_text, "path"_a, "data"_a,
              "content_type"_a)
         .def("remove_part", &DoclangXDocument::remove_part, "path"_a)
+        .def(
+            "validate_archive",
+            [](const DoclangXDocument& doc, const std::optional<std::string>& version,
+               bool strict) {
+              return doc.validate_archive(
+                  { .spec_version = version.value_or(""), .strict = strict });
+            },
+            "spec_version"_a = nb::none(), "strict"_a = true)
         .def("validate_dclx",
              [](const DoclangXDocument& p) {
                const auto report = p.validate_dclx();

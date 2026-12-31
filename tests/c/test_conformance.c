@@ -337,6 +337,49 @@ static int shared_index(void)
   dclg_index_release(index);
   return 0;
 }
+static int archive_diagnostics(void)
+{
+  dclx_document* doc = NULL;
+  dclg_report* report = NULL;
+  dclg_validation_info info;
+  dclg_issue issue;
+  size_t i;
+  int levels = 0;
+  int missing = 0;
+  int escaping = 0;
+  CHECK(dclx_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &doc)
+        == DCLG_OK);
+  CHECK(dclx_document_read(doc, span(FIXTURE "diagnostics.dclg"), NULL) == DCLG_OK);
+  dclg_validation_options partial = { sizeof(partial), DCLG_XSD_ONLY, { NULL, 0 }, 0 };
+  CHECK(dclx_document_validate_with(doc, &partial, &report) == DCLG_INVALID_ARGUMENT && !report);
+  CHECK(dclx_document_validate_with(doc, NULL, &report) == DCLG_OK);
+  dclg_document_release(doc);
+  CHECK(dclg_report_info(report, &info) == DCLG_OK && info.loaded && info.complete
+        && info.xsd_checked && info.rules_checked && info.issue_count == 4);
+  for(i = 0; i < info.issue_count; ++i)
+    {
+      CHECK(dclg_report_issue(report, i, &issue) == DCLG_OK);
+      CHECK(same(issue.part, "document.xml") && same(issue.spec_version, "0.12")
+            && same(issue.severity, "error"));
+      if(same(issue.phase, "xsd"))
+        {
+          CHECK(same(issue.xpath, HEADING) || same(issue.xpath, "/doclang[1]/heading[2]"));
+          ++levels;
+        }
+      else
+        {
+          CHECK(same(issue.phase, "archive"));
+          missing += same(issue.code, "missing_source_part")
+                     && same(issue.xpath, "/doclang[1]/picture[1]/src[1]");
+          escaping += same(issue.code, "invalid_source_uri")
+                      && same(issue.xpath, "/doclang[1]/picture[2]/src[1]");
+        }
+    }
+  CHECK(levels == 2 && missing == 1 && escaping == 1);
+  CHECK(dclg_report_issue(report, i, &issue) == DCLG_OUT_OF_RANGE);
+  dclg_report_release(report);
+  return 0;
+}
 static int original(void)
 {
   dclx_document* doc = NULL;
@@ -402,6 +445,7 @@ int main(void)
         && !report);
   CHECK(!table_views());
   CHECK(!shared_index());
+  CHECK(!archive_diagnostics());
   CHECK(!original());
   CHECK(!matrix(FIXTURE "readings.tsv", 0, 14));
   CHECK(!matrix(FIXTURE "language.tsv", 1, 69));

@@ -54,7 +54,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Build an XML fragment or heading | [`Node::from_xml`](../../rust/doclang/src/editing.rs#L27), [`Node.heading`](../../rust/doclang/src/editing.rs#L45) |
 | Build a list and add an item | [`Node::list`](../../rust/doclang/src/editing.rs#L69), [`Node.list_append_item_text`](../../rust/doclang/src/editing.rs#L148) |
 | Build a table and set a cell | [`Node::table`](../../rust/doclang/src/editing.rs#L75), [`Node.table_set_cell`](../../rust/doclang/src/editing.rs#L206) |
-| Check a detached node locally or at an insertion site | [`Node.validate_local`](../../rust/doclang/src/validation.rs#L164), [`Node.validate_in`](../../rust/doclang/src/validation.rs#L170) |
+| Check a detached node locally or at an insertion site | [`Node.validate_local`](../../rust/doclang/src/validation.rs#L180), [`Node.validate_in`](../../rust/doclang/src/validation.rs#L186) |
 
 XPath positions start at one. List and table indexes start at zero. Build a detached node before inserting it. Insertion copies its content. Finish a live traversal before changing the tree, then open a new cursor. Use the loaded-state check after parsing and inspect the validation report for schema and Schematron errors.
 
@@ -88,7 +88,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-**API links** · [`DoclangDocument::from_xml`](../../rust/doclang/src/document.rs#L113), [`DoclangDocument::node_at`](../../rust/doclang/src/editing.rs#L247), [`Node::set_attribute`](../../rust/doclang/src/editing.rs#L87), [`Node::validate_in`](../../rust/doclang/src/validation.rs#L170), [`DoclangDocument::replace`](../../rust/doclang/src/editing.rs#L255), [`Node::set_text`](../../rust/doclang/src/editing.rs#L100), [`DoclangDocument::xml`](../../rust/doclang/src/document.rs#L140), [`Insertion::Replace`](../../rust/doclang/src/validation.rs#L72), [`ValidationReport`](../../rust/doclang/src/validation.rs#L50)
+**API links** · [`DoclangDocument::from_xml`](../../rust/doclang/src/document.rs#L113), [`DoclangDocument::node_at`](../../rust/doclang/src/editing.rs#L247), [`Node::set_attribute`](../../rust/doclang/src/editing.rs#L87), [`Node::validate_in`](../../rust/doclang/src/validation.rs#L186), [`DoclangDocument::replace`](../../rust/doclang/src/editing.rs#L255), [`Node::set_text`](../../rust/doclang/src/editing.rs#L100), [`DoclangDocument::xml`](../../rust/doclang/src/document.rs#L140), [`Insertion::Replace`](../../rust/doclang/src/validation.rs#L72), [`ValidationReport`](../../rust/doclang/src/validation.rs#L50)
 
 The heading now has `level="2"` and the text serializes as `Costs &amp; savings`. `set_text` preserves attributes and head metadata such as labels and locations. It replaces all direct text and CDATA. If the body contains inline markup or structural children, it rejects the edit. You can still change an attribute on the parent or edit an individual child element by its own XPath.
 
@@ -366,7 +366,7 @@ Each file lives under `annotations/`. Reads return independent snapshots. See th
 | [`entities.csv`](../../src/doclang/annotations.h#L30)<br>[`DoclangXDocument.entities`](../../rust/doclang/src/queries.rs#L230) / [`DoclangXDocument.query_entities`](../../rust/doclang/src/queries.rs#L233) | [`EntityRecord`](../../rust/doclang/src/queries.rs#L222)<br>`type_`, `subtype`, `name`, `ehash`, `count` | [`EntityFilter`](../../rust/doclang/src/queries.rs#L214)<br>`type_`, `subtype`, `name`, `name_contains`, `min_count` |
 | [`relations.csv`](../../src/doclang/annotations.h#L31)<br>[`DoclangXDocument.relations`](../../rust/doclang/src/queries.rs#L286) / [`DoclangXDocument.query_relations`](../../rust/doclang/src/queries.rs#L289) | [`RelationRecord`](../../rust/doclang/src/queries.rs#L279)<br>`name`, `conf`, `hash_i`, `hash_j` | [`RelationFilter`](../../rust/doclang/src/queries.rs#L271)<br>`name`, `name_contains`, `min_conf`, `hash_i`, `hash_j` |
 
-[Filters](../../src/doclang/dclx_queries.h#L256) combine with AND. Strings match exactly, except `name_contains` performs a case-sensitive substring search. Empty strings and zero hash filters disable those tests. Minimum confidence and count are inclusive. A property's `confidence` uses the filter `min_conf`. Other scores use `conf`.
+[Filters](../../src/doclang/dclx_queries.h#L299) combine with AND. Strings match exactly, except `name_contains` performs a case-sensitive substring search. Empty strings and zero hash filters disable those tests. Minimum confidence and count are inclusive. A property's `confidence` uses the filter `min_conf`. Other scores use `conf`.
 
 An instance records an occurrence at `xpath` with offsets `char_i` and `char_j`. Its `ehash` groups occurrences of the same entity, while `ihash` identifies the occurrence. Match relation endpoints `hash_i` and `hash_j` to the corresponding identifiers supplied by the producer. Preserve all 64 bits when exporting hashes. The fixture links an entity to its occurrence.
 
@@ -419,6 +419,29 @@ Use [`empty_version`](../../rust/doclang/src/document.rs#L103) with `"0.11".pars
 A failed load has `loaded` false. A loaded instance can fail checks. Inspect `complete` together with `xsd_checked` and `rules_checked` before relying on a report. Strict validation rejects unsupported versions. A tolerant fallback reports incomplete coverage even if the latest checks pass. Issues carry a stable code, severity, phase, specification version, part, XPath, message and optional source coordinates. [The conformance register](native-conformance.md) lists the exercised rules.
 
 Text access folds XML whitespace across formatting boundaries. It preserves literal `content` and ignores comments, processing instructions and nested heads. Use XML access for raw inspection. Saving keeps adjacent formatting tight and escapes literal carriage returns so they survive reopening.
+
+### Check an archive before saving
+
+This example builds a document with a missing image. The report identifies `document.xml`, `/doclang[1]/picture[1]/src[1]` and `missing_source_part`. The XML alone passes schema validation.
+
+```rust
+use doclang::{DoclangXDocument, Result};
+
+fn main() -> Result<()> {
+    let doc = DoclangXDocument::from_xml(
+        r#"<doclang version="0.12"><picture><src uri="assets/chart.png"/></picture></doclang>"#,
+    )?;
+    let report = doc.validate_archive(Default::default())?;
+    for issue in report.issues {
+        println!("{} {} {}", issue.part, issue.xpath, issue.code);
+    }
+    Ok(())
+}
+```
+
+**API links** · [`DoclangXDocument::from_xml`](../../rust/doclang/src/dclx_document.rs#L145), [`validate_archive`](../../rust/doclang/src/validation.rs#L166), [`ValidationReport`](../../rust/doclang/src/validation.rs#L50)
+
+The report covers both XML phases, the [archive rules](../../spec.md#annex-b-normative-doclang-archive-format) and pending review of edited annotations. A version override applies to `document.xml` only. Each derived document selects its own version. Use the issue list for part-specific findings, including warnings. A failed archive read clears the partially loaded document. Check the read result before continuing.
 
 ## Inspect and extract the original
 

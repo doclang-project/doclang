@@ -697,6 +697,12 @@ extern "C"
   {
     dclg_span code, path, message;
   } dclx_document_issue;
+  /* Complete archive report with part-specific dclg_issue records. The version
+     override applies only to document.xml. Both XML phases are required.
+     Pass NULL for the defaults. Release with dclg_report_release. */
+  DCLG_API dclg_status dclx_document_validate_with(const dclx_document* dclx,
+                                                   const dclg_validation_options* options,
+                                                   dclg_report** out);
   DCLG_API dclg_status dclx_document_validate(const dclx_document* dclx,
                                               dclx_document_report** out);
   DCLG_API size_t dclx_document_report_size(const dclx_document_report* report);

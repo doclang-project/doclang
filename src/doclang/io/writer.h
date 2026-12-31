@@ -44,6 +44,10 @@ namespace doclang::native
 
   inline archive writer::prepare(dclx_document& doc, const writer_options& options)
   {
+    if(!doc.valid())
+      {
+        throw std::invalid_argument("cannot save a DCLX without a loaded main document");
+      }
     // Copy the index and share immutable payloads. Nothing below mutates the
     // working revision, even if building the archive or closing output fails.
     archive zip = doc.has_archive() ? doc.artifacts() : archive{};

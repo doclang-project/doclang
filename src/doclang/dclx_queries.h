@@ -4,7 +4,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <optional>
 #include <doclang/content.h>
 #include <string>
@@ -24,6 +23,7 @@ namespace doclang::native
     std::string code;
     std::string path;
     std::string message;
+    std::string xpath;
   };
 
   struct dclx_report
@@ -38,28 +38,14 @@ namespace doclang::native
     return errors.empty();
   }
 
-  inline dclx_report validate_dclx(const dclx_document& doc, bool annotations_stale,
-                                   bool sidecars_stale)
+  inline dclx_report check_archive_parts(const dclx_document& doc, bool annotations_stale,
+                                         bool sidecars_stale)
   {
     dclx_report result;
     const auto add_error
         = [&](const std::string& code, const std::string& path, const std::string& message) {
-            result.errors.push_back({ code, path, message });
+            result.errors.push_back({ code, path, message, {} });
           };
-    if(not doc.valid())
-      {
-        add_error("invalid_document", "document.xml", "invalid DocLang XML");
-      }
-    else
-      {
-        validation_options options;
-        options.allow_empty_namespace = true;
-        const auto report = doc.validate(options);
-        if(not report.ok())
-          {
-            add_error("invalid_document", "document.xml", report.first_error());
-          }
-      }
     if(doc.has_toc())
       {
         std::string error;
@@ -77,14 +63,19 @@ namespace doclang::native
       {
         add_error("stale_sidecars", "annotations/", "sidecars may be stale");
       }
+    std::size_t page_count = 1;
+    std::size_t track_count = 0;
     if(doc.valid())
       {
-        std::function<void(pugi::xml_node)> check_sources = [&](pugi::xml_node node) {
-          if(std::string_view(node.name()) == "custom")
+        navigation::walk(doc.root(), [&](pugi::xml_node node, const std::string& xpath) {
+          const std::string_view name = node.name();
+          if(name == "custom" || name == "head")
             {
-              return;
+              return false;
             }
-          if(std::string_view(node.name()) == "src")
+          page_count += name == "page_break";
+          track_count += name == "track";
+          if(name == "src")
             {
               const std::string uri = node.attribute("uri").value();
               if(!external_iri(uri))
@@ -93,25 +84,19 @@ namespace doclang::native
                     {
                       if(!doc.resolve_src(uri))
                         {
-                          add_error("missing_source_part", uri,
-                                    "relative src URI has no archive part");
+                          result.errors.push_back({ "missing_source_part", uri,
+                                                    "relative src URI has no archive part",
+                                                    xpath });
                         }
                     }
                   catch(const std::invalid_argument& e)
                     {
-                      add_error("invalid_source_uri", uri, e.what());
+                      result.errors.push_back({ "invalid_source_uri", uri, e.what(), xpath });
                     }
                 }
             }
-          for(auto child : node.children())
-            {
-              if(child.type() == pugi::node_element)
-                {
-                  check_sources(child);
-                }
-            }
-        };
-        check_sources(doc.root());
+          return true;
+        });
       }
     if(doc.has_archive())
       {
@@ -135,31 +120,6 @@ namespace doclang::native
           }
         if(doc.valid())
           {
-            std::size_t page_count = 1;
-            std::size_t track_count = 0;
-            std::function<void(pugi::xml_node)> count_structure = [&](pugi::xml_node node) {
-              if(std::string_view(node.name()) == "head"
-                 || std::string_view(node.name()) == "custom")
-                {
-                  return;
-                }
-              if(std::string_view(node.name()) == "page_break")
-                {
-                  page_count += 1;
-                }
-              if(std::string_view(node.name()) == "track")
-                {
-                  track_count += 1;
-                }
-              for(auto child : node.children())
-                {
-                  if(child.type() == pugi::node_element)
-                    {
-                      count_structure(child);
-                    }
-                }
-            };
-            count_structure(doc.root());
             std::set<std::pair<std::string, std::size_t>> media;
             for(const auto& path : zip.paths())
               {
@@ -193,12 +153,95 @@ namespace doclang::native
                   {
                     continue;
                   }
-                result.warnings.push_back(
-                    { "unreferenced_part", path, "part has no markup or relationship reference" });
+                result.warnings.push_back({ "unreferenced_part",
+                                            path,
+                                            "part has no markup or relationship reference",
+                                            {} });
               }
           }
       }
     return result;
+  }
+
+  // Preserve the summary API. The detailed report below also includes the
+  // individual XML diagnostics and the effective version of each sidecar.
+  inline dclx_report validate_dclx(const dclx_document& doc, bool annotations_stale,
+                                   bool sidecars_stale)
+  {
+    auto result = check_archive_parts(doc, annotations_stale, sidecars_stale);
+    auto message = doc.valid() ? doc.validate({ .allow_empty_namespace = true }).first_error()
+                               : std::string("invalid DocLang XML");
+    if(!message.empty())
+      {
+        result.errors.insert(
+            result.errors.begin(),
+            dclx_issue{ "invalid_document", "document.xml", std::move(message), {} });
+      }
+    return result;
+  }
+
+  inline validation_report validate_archive(const dclx_document& doc,
+                                            validation_options options = {})
+  {
+    if(options.schematron_only || options.xsd_only)
+      {
+        throw std::invalid_argument("archive validation requires both XML validation phases");
+      }
+    options.part = "document.xml";
+    if(!doc.valid())
+      {
+        validation_report failed;
+        failed.scope = "archive";
+        failed.requested = options.spec_version;
+        const auto& error = doc.get_last_error();
+        failed.notices.push_back({ "archive.load",
+                                   "error",
+                                   "load",
+                                   {},
+                                   {},
+                                   {},
+                                   error.empty() ? "No DCLX document loaded" : error });
+        return failed;
+      }
+
+    auto report = doc.validate(options);
+    report.scope = "archive";
+    // Only document.xml uses the caller's version override. An attached
+    // sidecar can independently declare its own version or omit it.
+    options.spec_version.clear();
+    const auto sidecar = [&](const auto& document, const std::string& path) {
+      if(document)
+        {
+          options.part = path;
+          auto checked = (*document)->validate(options);
+          report.complete = report.complete && checked.complete;
+          for(auto& issue : checked.issues())
+            {
+              report.notices.push_back(std::move(issue));
+            }
+        }
+    };
+    sidecar(doc.get_summary(), SUMMARY_DCLG);
+    sidecar(doc.get_toc(), TOC_DCLG);
+    sidecar(doc.get_concepts(), CONCEPTS_DCLG);
+    sidecar(doc.get_references(), REFERENCES_DCLG);
+
+    auto parts = check_archive_parts(doc, doc.annotations_stale(), doc.sidecars_stale());
+    const auto add = [&](const dclx_issue& issue, const char* severity) {
+      const bool markup = !issue.xpath.empty();
+      report.notices.push_back({ issue.code, severity, "archive", report.effective,
+                                 markup ? "document.xml" : issue.path, issue.xpath,
+                                 markup ? issue.message + ": " + issue.path : issue.message });
+    };
+    for(const auto& error : parts.errors)
+      {
+        add(error, "error");
+      }
+    for(const auto& warning : parts.warnings)
+      {
+        add(warning, "warning");
+      }
+    return report;
   }
 
   struct dclx_overview

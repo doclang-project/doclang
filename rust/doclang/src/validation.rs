@@ -160,6 +160,22 @@ impl DoclangDocument {
         ))
     }
 }
+impl DoclangXDocument {
+    /// Checks the main instance, derived documents and archive parts. A requested
+    /// version applies to the main instance only. Both XML phases are required.
+    pub fn validate_archive(&self, options: ValidationOptions) -> Result<ValidationReport> {
+        let version = options
+            .spec_version
+            .map(Version::format)
+            .transpose()?
+            .unwrap_or_default();
+        let native = options.native(&version);
+        report(owned!(
+            dclg_report_release,
+            dclx_document_validate_with(self.ptr(), &native)
+        ))
+    }
+}
 impl Node {
     pub fn validate_local(&self) -> Result<ValidationReport> {
         report(owned!(

@@ -1537,6 +1537,13 @@ pub struct dclx_document_issue {
     pub message: dclg_span,
 }
 unsafe extern "C" {
+    pub fn dclx_document_validate_with(
+        dclx: *const dclx_document,
+        options: *const dclg_validation_options,
+        out: *mut *mut dclg_report,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
     pub fn dclx_document_validate(
         dclx: *const dclx_document,
         out: *mut *mut dclx_document_report,

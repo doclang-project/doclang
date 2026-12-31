@@ -14,6 +14,30 @@ int main()
     CHECK(doc.xml() == xml);
   }
   {
+    auto report = [] {
+      DoclangXDocument doc;
+      doc.read(test_support::fixture("../conformance/diagnostics.dclg").string());
+      return doc.validate_archive();
+    }();
+    CHECK(report.loaded && report.complete && !report.ok() && report.scope == "archive");
+    CHECK(report.issues.size() == 4 && report.xsd_errors.size() == 2);
+    std::size_t archive_errors = 0;
+    for(const auto& issue : report.issues)
+      {
+        CHECK(issue.part == "document.xml" && issue.spec_version == "0.12"
+              && issue.severity == "error");
+        if(issue.phase == "archive")
+          {
+            CHECK((issue.code == "missing_source_part"
+                   && issue.xpath == "/doclang[1]/picture[1]/src[1]")
+                  || (issue.code == "invalid_source_uri"
+                      && issue.xpath == "/doclang[1]/picture[2]/src[1]"));
+            ++archive_errors;
+          }
+      }
+    CHECK(archive_errors == 2);
+  }
+  {
     DoclangXDocument doc;
     doc.read(test_support::fixture("../conformance/original.dclx").string());
     auto bytes = doc.write_updated_bytes({ .verify = true });
@@ -28,6 +52,9 @@ int main()
     CHECK(!doc.source_info());
     auto report = doc.validate_dclx();
     CHECK(report.ok() && report.warnings.size() == 2);
+    auto full = doc.validate_archive();
+    CHECK(full.ok() && full.complete && full.issues.size() == 2);
+    CHECK(full.issues[0].code == "unreferenced_part" && full.issues[0].severity == "warning");
     doc.bind_source(info.part_path);
     CHECK(!doc.source_info()->name);
     doc.read_bytes(doc.write_bytes());
