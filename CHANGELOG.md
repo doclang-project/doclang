@@ -1,5 +1,6 @@
 ## Unreleased
 
+* [Table queries](docs/api/native-py-api.md#inspect-tables-and-merged-cells) preserve OTSL tokens, resolve merged cells, expose header candidates and support compatible multi-page fragments while retaining local coordinates.
 * [Document indexes](docs/api/native-py-api.md#read-a-semantic-index) provide immutable snapshots, resumable traversal, character ownership, geometry and threads. Read-only heading queries and TOC generation share label and link handling. Generated TOCs follow the input version and skip furniture and field headings.
 * [Property batches](docs/api/native-py-api.md#apply-and-undo-a-batch) expose element heads and update levels, descriptions and labels in one revision. The default preserves unaffected UTF-8 bytes. Callers can request an exact inverse and check the DCLX review flags.
 * [Preserving DCLX saves](docs/api/native-py-api.md#save-a-preserving-copy) copy unchanged compressed streams and retain unknown parts, entry metadata and sparse annotation tables. CRC verification of copied entries is opt-in. Entity fallback groups whole producer names and preserves their identifiers. Unreferenced parts are warnings.

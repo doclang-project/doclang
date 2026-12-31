@@ -41,6 +41,28 @@ int main()
     auto turn = turns.next().value();
     CHECK(turn.text == "Hello" && turn.marker == "Narrator" && !turns.next());
   }
+  {
+    std::ifstream input(test_support::fixture("../conformance/tables.dclg"), std::ios::binary);
+    std::string xml((std::istreambuf_iterator<char>(input)), {});
+    DoclangXDocument doc(xml);
+    auto index = doc.document_index();
+    auto grid = index.table_at("/doclang[1]/table[2]", true);
+    CHECK(grid.info().complete && grid.info().rows == 6 && grid.info().columns == 3);
+    CHECK(grid.fragments().size() == 2 && grid.diagnostics().empty());
+    CHECK(grid.position_at(2, 2).token == "xcel");
+    CHECK(grid.cell_at(2, 2) == grid.cell_at(1, 1));
+    CHECK(grid.cell_at(2, 2).element.head.description == "Both quarters");
+    CHECK(grid.headers_at(2, 2).size() == 5 && grid.headers_at(2, 2).at(4).text == "West");
+    for(auto& cell : grid.cells())
+      {
+        auto coords = doc.table_coordinates(cell.xpath);
+        CHECK(coords && coords->first == cell.local_row && coords->second == cell.local_column);
+      }
+    auto nested = grid.cell_at(5, 2).components.at(0);
+    CHECK(index.table_at(nested).position_at(0, 0).text == "inner");
+    CHECK(index.table_at("/doclang[1]/index[1]").cell_at(0, 0).text == "A");
+    CHECK(index.table_at("/doclang[1]/picture[1]/tabular[1]").cell_at(0, 0).text == "A");
+  }
   for(auto& row : test_support::cases("language"))
     {
       for(std::size_t i = 1; i <= 2; ++i)

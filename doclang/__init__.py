@@ -3,6 +3,7 @@
 from doclang._native import (
     ArchiveLimits,
     AttributeName,
+    Cell,
     Description,
     DoclangDocument,
     DoclangFieldItemNode,
@@ -32,6 +33,7 @@ from doclang._native import (
     Label,
     LogicalThread,
     OtslToken,
+    TableView,
     TextRun,
     ValidationReport,
     attribute_name_from_string,
@@ -61,6 +63,7 @@ DoclangXDocument = DocLangXDocument
 __all__ = [
     "ArchiveLimits",
     "AttributeName",
+    "Cell",
     "DclxIssue",
     "DclxReport",
     "Description",
@@ -103,6 +106,7 @@ __all__ = [
     "SchematronBackendNotFound",
     "SchematronValidator",
     "SchematronViolation",
+    "TableView",
     "TextRun",
     "UnsupportedVersionError",
     "ValidationError",

@@ -65,6 +65,15 @@
     dclg_field_region_create;
     dclg_footnote_create;
     dclg_formula_create;
+    dclg_grid_cell;
+    dclg_grid_component;
+    dclg_grid_diagnostic;
+    dclg_grid_element;
+    dclg_grid_find;
+    dclg_grid_fragment;
+    dclg_grid_headers;
+    dclg_grid_info;
+    dclg_grid_release;
     dclg_hash;
     dclg_head_get;
     dclg_head_release;
@@ -81,6 +90,7 @@
     dclg_index_limits_init;
     dclg_index_release;
     dclg_index_span_matches;
+    dclg_index_table_at;
     dclg_index_thread;
     dclg_index_thread_at;
     dclg_instance_filter_init;

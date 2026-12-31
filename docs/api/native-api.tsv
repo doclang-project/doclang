@@ -22,6 +22,25 @@ AttributeName.value	enum=6	declared enum member	yes	gap: AttributeName.value
 AttributeName.version	enum=7	declared enum member	yes	gap: AttributeName.version
 AttributeName.width	enum=8	declared enum member	yes	gap: AttributeName.width
 AttributeName.xmlns	enum=9	declared enum member	yes	gap: AttributeName.xmlns
+Cell.ambiguous	property	ambiguous(self) -> bool	yes	test_native_tables::test_grid_diagnostics
+Cell.anchor_column	property	anchor_column(self) -> int | None	yes	test_native_tables::test_table_views
+Cell.anchor_row	property	anchor_row(self) -> int | None	yes	test_native_tables::test_table_views
+Cell.anchor_xpath	property	anchor_xpath(self) -> str | None	yes	test_native_tables::test_table_views
+Cell.column	property	column(self) -> int	yes	test_native_tables::test_table_views
+Cell.column_span	property	column_span(self) -> int	yes	test_native_tables::test_table_views
+Cell.components	property	components(self) -> list[str]	yes	test_native_tables::test_table_views
+Cell.covered	property	covered(self) -> bool	yes	test_native_tables::test_table_views
+Cell.element	property	element(self) -> Element	yes	test_native_tables::test_table_views
+Cell.fragment_xpath	property	fragment_xpath(self) -> str	yes	test_native_tables::test_combined
+Cell.header_role	property	header_role(self) -> str	yes	test_native_tables::test_table_views
+Cell.local_column	property	local_column(self) -> int	yes	test_native_tables::test_combined
+Cell.local_row	property	local_row(self) -> int	yes	test_native_tables::test_combined
+Cell.page	property	page(self) -> int	yes	test_native_tables::test_combined
+Cell.row	property	row(self) -> int	yes	test_native_tables::test_table_views
+Cell.row_span	property	row_span(self) -> int	yes	test_native_tables::test_table_views
+Cell.text	property	text(self) -> str	yes	test_native_tables::test_table_views
+Cell.token	property	token(self) -> str	yes	test_native_tables::test_table_views
+Cell.xpath	property	xpath(self) -> str	yes	test_native_tables::test_table_views
 Description	Description(xpath: str, text: str | None) -> Edit	Description(xpath: str, text: str | None) -> Edit	yes	test_native_properties::test_exact_batch
 DocLangXDocument.__init__	__init__(self, *, source: bytes | None=None, source_mimetype: str | None=None, source_name: str | None=None) -> None | __init__(self, xml: str, *, source: bytes | None=None, source_mimetype: str | None=None, source_name: str | None=None) -> None | __init__(self, dclg: DoclangDocument, *, source: bytes | None=None, source_mimetype: str | None=None, source_name: str | None=None) -> None	__init__(self, *, source: bytes | None=None, source_mimetype: str | None=None, source_name: str | None=None) -> None | __init__(self, xml: str, *, source: bytes | None=None, source_mimetype: str | None=None, source_name: str | None=None) -> None | __init__(self, dclg: DoclangDocument, *, source: bytes | None=None, source_mimetype: str | None=None, source_name: str | None=None) -> None	yes	test_native_opc::test_interop
 DocLangXDocument.annotation_paths	annotation_paths(self: DocLangXDocument) -> list[str]	annotation_paths(self) -> list[str]	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
@@ -242,6 +261,7 @@ DocumentIndex.headings	headings(self, *, with_fields: bool=False, with_furniture
 DocumentIndex.iter_elements	iter_elements(self, *, page: int | None=None, tag: str='', kind: str='', within: str='', container: str='', start: int=0, limit: int | None=None, max_text_chars: int | None=None) -> ElementCursor	iter_elements(self, *, page: int | None=None, tag: str='', kind: str='', within: str='', container: str='', start: int=0, limit: int | None=None, max_text_chars: int | None=None) -> ElementCursor	yes	test_native_index::test_limits_and_resume
 DocumentIndex.revision	property	revision(self) -> int	yes	test_native_index::test_limits_and_resume
 DocumentIndex.span_matches	span_matches(self, xpath: str, begin: int, end: int, value: str, *, is_virtual: bool=False) -> bool	span_matches(self, xpath: str, begin: int, end: int, value: str, *, is_virtual: bool=False) -> bool	yes	test_native_index::test_position_and_scope
+DocumentIndex.table_at	table_at(self, xpath: str, *, combined: bool=False) -> TableView	table_at(self, xpath: str, *, combined: bool=False) -> TableView	yes	test_native_tables::test_table_views
 DocumentIndex.thread_at	thread_at(self, host: str, thread_id: int) -> LogicalThread	thread_at(self, host: str, thread_id: int) -> LogicalThread	yes	test_native_index::test_threads
 DocumentIndex.threads	threads(self) -> list[LogicalThread]	threads(self) -> list[LogicalThread]	yes	test_native_index::test_threads
 Edit.property	property	property(self) -> str	yes	test_native_properties::test_exact_batch
@@ -421,6 +441,17 @@ OtslToken.sr	enum=5	declared enum member	yes	gap: OtslToken.sr
 OtslToken.uc	enum=7	declared enum member	yes	gap: OtslToken.uc
 OtslToken.value	descriptor	runtime only	yes	gap: OtslToken.value
 OtslToken.xc	enum=8	declared enum member	yes	gap: OtslToken.xc
+TableView.cell_at	cell_at(self, row: int, column: int) -> Cell	cell_at(self, row: int, column: int) -> Cell	yes	test_native_tables::test_table_views
+TableView.cells	cells(self) -> list[Cell]	cells(self) -> list[Cell]	yes	test_native_tables::test_table_views
+TableView.columns	property	columns(self) -> int	yes	test_native_tables::test_table_views
+TableView.combined	property	combined(self) -> bool	yes	test_native_tables::test_combined
+TableView.complete	property	complete(self) -> bool	yes	test_native_tables::test_table_views
+TableView.count	property	count(self) -> int	yes	test_native_tables::test_table_views
+TableView.diagnostics	property	diagnostics(self) -> list[str]	yes	test_native_tables::test_grid_diagnostics
+TableView.fragments	property	fragments(self) -> list[str]	yes	test_native_tables::test_combined
+TableView.headers_at	headers_at(self, row: int, column: int) -> list[Cell]	headers_at(self, row: int, column: int) -> list[Cell]	yes	test_native_tables::test_table_views
+TableView.position_at	position_at(self, row: int, column: int) -> Cell	position_at(self, row: int, column: int) -> Cell	yes	test_native_tables::test_table_views
+TableView.rows	property	rows(self) -> int	yes	test_native_tables::test_table_views
 TextRun.end	property	end(self) -> int	yes	test_native_index::test_owner_round_trip
 TextRun.start	property	start(self) -> int	yes	test_native_index::test_owner_round_trip
 TextRun.xpath	property	xpath(self) -> str	yes	test_native_index::test_owner_round_trip

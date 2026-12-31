@@ -4,7 +4,7 @@
 
 Use a [`DoclangDocument`](../../rust/doclang/src/document.rs#L4) for a **DCLG** file, a single UTF-8 XML document. Use a [`DoclangXDocument`](../../rust/doclang/src/dclx_document.rs#L130) for a **DCLX** archive when you need the main `document.xml` together with annotations, companion documents, the original source or attachments. Exporting just the XML drops the archive parts from the output.
 
-[Create and edit XML](#create-and-edit-xml) · [Replace an element](#replace-an-element) · [Update element properties](#update-element-properties) · [Round-trip an archive](#round-trip-an-archive) · [Edit companion documents](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Edit annotation tables](#edit-annotation-tables) · [Query annotation tables](#query-annotation-tables) · [Select a version and inspect issues](#select-a-version-and-inspect-issues) · [Inspect and extract the original](#inspect-and-extract-the-original) · [Save a preserving copy](#save-a-preserving-copy) · [Apply and undo a batch](#apply-and-undo-a-batch) · [Read a semantic index](#read-a-semantic-index) · [Save after edits](#save-after-edits)
+[Create and edit XML](#create-and-edit-xml) · [Replace an element](#replace-an-element) · [Update element properties](#update-element-properties) · [Round-trip an archive](#round-trip-an-archive) · [Edit companion documents](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Edit annotation tables](#edit-annotation-tables) · [Query annotation tables](#query-annotation-tables) · [Select a version and inspect issues](#select-a-version-and-inspect-issues) · [Inspect and extract the original](#inspect-and-extract-the-original) · [Save a preserving copy](#save-a-preserving-copy) · [Apply and undo a batch](#apply-and-undo-a-batch) · [Read a semantic index](#read-a-semantic-index) · [Inspect tables and merged cells](#inspect-tables-and-merged-cells) · [Save after edits](#save-after-edits)
 
 ## Run the examples
 
@@ -568,6 +568,42 @@ Thread groups use host type and positive ID. Inspect ordered fragments, source p
 The [heading view](../../src/doclang/navigation.h) returns labels, levels, hierarchy depth, page, targets and parent paths without modifying the archive. The parent is the nearest preceding heading at a lower level. It skips furniture and scoped field headings unless requested. Optional table and picture caption entries attach to the current heading and leave the hierarchy unchanged. The TOC builder uses this same policy. A direct `head/title` is supported as extension metadata in the published 0.7–0.12 schemas.
 
 **API links** · [`DoclangDocument::from_xml`](../../rust/doclang/src/document.rs#L113), [`DoclangDocument::document_index`](../../rust/doclang/src/index.rs#L268), [`DoclangDocument::iter_elements`](../../rust/doclang/src/index.rs#L284), [`DoclangDocument::headings`](../../rust/doclang/src/index.rs#L294), [`DoclangDocument::document_index_with`](../../rust/doclang/src/index.rs#L271), [`DocumentIndex::at`](../../rust/doclang/src/index.rs#L324), [`DocumentIndex::iter_elements`](../../rust/doclang/src/index.rs#L353), [`DocumentIndex::span_matches`](../../rust/doclang/src/index.rs#L337), [`DocumentIndex::headings`](../../rust/doclang/src/index.rs#L363), [`DocumentIndex::thread_at`](../../rust/doclang/src/index.rs#L391), [`DocumentIndex::threads`](../../rust/doclang/src/index.rs#L395), [`DocumentIndex::virtual_at`](../../rust/doclang/src/index.rs#L331), [`DocumentIndex::info`](../../rust/doclang/src/index.rs#L303), [`DocumentIndex::diagnostics`](../../rust/doclang/src/index.rs#L314), [`ElementCursor::resume`](../../rust/doclang/src/index.rs#L248), [`ElementCursor::status`](../../rust/doclang/src/index.rs#L234), [`Element`](../../rust/doclang/src/index.rs#L25), [`TextRun`](../../rust/doclang/src/index.rs#L19), [`HeadingEntry`](../../rust/doclang/src/index.rs#L116), [`LogicalThread`](../../rust/doclang/src/index.rs#L135), [`Fragment`](../../rust/doclang/src/index.rs#L128), [`ElementStatus`](../../rust/doclang/src/index.rs#L87), [`IndexLimits`](../../rust/doclang/src/index.rs#L5), [`ElementFilter`](../../rust/doclang/src/index.rs#L53), [`HeadingOptions`](../../rust/doclang/src/index.rs#L98)
+
+## Inspect tables and merged cells
+
+The same [grid reader](../../src/doclang/index_table.h) handles a `table`, a table-like `index` and a chart picture's `tabular`. The chart data has no head of its own. This example looks up the right half of a merged cell.
+
+```rust
+use doclang::DoclangDocument;
+
+fn main() -> doclang::Result<()> {
+    let doc = DoclangDocument::from_xml(concat!(
+        "<doclang><table><ched/>Q1<ched/>Q2<nl/>",
+        "<fcel/><description>Total</description>42<lcel/><nl/></table></doclang>"
+    ))?;
+    let grid = doc.document_index()?.table_at("/doclang[1]/table[1]")?;
+    assert!(grid.info()?.complete);
+    for c in grid.cells()? {
+        println!("{} {} {} {}", c.row, c.column, c.token, c.text);
+    }
+    assert_eq!(grid.position_at(1, 1)?.token, "lcel");
+    let anchor = grid.cell_at(1, 1)?;
+    assert_eq!(anchor.column_span, 2);
+    assert_eq!(anchor.element.head.description.as_deref(), Some("Total"));
+    assert_eq!(grid.headers_at(1, 1)?.len(), 2);
+    Ok(())
+}
+```
+
+Rows and columns start at zero. Every OTSL cell token has an entry, including empty cells and covered positions. Use `position_at` for the original token and `cell_at` for its resolved anchor. Calling `cells()` copies all positions. Read a single position for a large grid when possible. A covered position has zero spans. Its anchor owns the full row and column spans. The token XPath stays physical. For a malformed grid, inspect diagnostics and individual positions. Ambiguous merges have no usable anchor.
+
+The cell retains its virtual record with the original head, geometry and run offsets. The cell reading appends nonempty direct component readings to the virtual text with a newline between blocks. Component paths allow separate lookup of nested tables and pictures. For a structured cell, interpret character offsets on each original block.
+
+Header candidates are an SDK convention. They stay within one fragment and follow source order. Candidates include earlier corner cells above and to the left, column headers above overlapping columns, row headers to the left of overlapping rows, and the latest preceding section marker. Resolve a covered position before selecting headers.
+
+For a combined view, call `combined_table_at`. It stacks nonempty, rectangular fragments of the same host type and thread on strictly increasing pages, with matching column counts. Repeated headers stay in place. Ambiguous split cells, invalid merges or conflicting thread types prevent combination. Each position keeps the fragment XPath, page and local coordinates. See the [two-page fixture](../../tests/conformance/tables.dclg).
+
+**API links** · [`DoclangDocument::from_xml`](../../rust/doclang/src/document.rs#L113), [`DoclangDocument::document_index`](../../rust/doclang/src/index.rs#L268), [`TableView::cells`](../../rust/doclang/src/grid.rs#L122), [`TableView::cell_at`](../../rust/doclang/src/grid.rs#L131), [`TableView::position_at`](../../rust/doclang/src/grid.rs#L126), [`TableView::headers_at`](../../rust/doclang/src/grid.rs#L136), [`TableView::info`](../../rust/doclang/src/grid.rs#L58), [`TableView::fragments`](../../rust/doclang/src/grid.rs#L76), [`TableView::diagnostics`](../../rust/doclang/src/grid.rs#L68), [`DocumentIndex::table_at`](../../rust/doclang/src/grid.rs#L40), [`DocumentIndex::combined_table_at`](../../rust/doclang/src/grid.rs#L44), [`Cell`](../../rust/doclang/src/grid.rs#L4)
 
 ## Save after edits
 

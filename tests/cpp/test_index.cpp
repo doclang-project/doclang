@@ -1,3 +1,4 @@
+#include <doclang/index_table.h>
 #include <doclang/index.h>
 #include "spec_cases.h"
 using namespace doclang::native;
@@ -71,6 +72,39 @@ namespace
     CHECK(doc->index({})->revision != fresh->revision);
     CHECK(doc->index({})->identity == index->identity);
   }
+  void tables()
+  {
+    std::ifstream input(test_support::fixture("../conformance/tables.dclg"), std::ios::binary);
+    std::string xml((std::istreambuf_iterator<char>(input)), {});
+    dclg_document doc;
+    CHECK(doc.read(xml));
+    auto index = doc.index({});
+    auto path = root + "/table[1]";
+    table_view physical(index, path, false);
+    CHECK(physical.diagnostics.empty());
+    CHECK(physical.rows() == 5 && physical.columns == 3);
+    CHECK(physical.find(2, 2, true) == 4 && physical.find(2, 2, false) == 8);
+    CHECK(physical.cells[4].text == "12" && physical.cells[4].column_span == 2
+          && physical.cells[4].row_span == 2);
+    CHECK(physical.element(4).head.description == "Both quarters");
+    CHECK(physical.headers(2, 2) == std::vector<std::size_t>({ 0, 1, 2, 3, 6 }));
+    CHECK(physical.cells[13].text == "12" && physical.cells[13].components.size() == 1);
+    CHECK(physical.cells[14].text.empty() && physical.cells[14].components.size() == 1);
+    table_view all(index, path, true);
+    CHECK(all.rows() == 6 && all.fragments.size() == 2);
+    CHECK(all.cells[16].local_row == 0 && all.cells[16].row == 5 && all.cells[16].text == "12");
+    CHECK(all.element(16).page == 2);
+    for(std::size_t i = 0; i < all.cells.size(); ++i)
+      {
+        auto pos = table_coordinates(doc.root(), all.element(i).xpath);
+        CHECK(pos && pos->first == all.cells[i].local_row && pos->second == all.cells[i].column);
+      }
+    CHECK_THROWS_AS(physical.find(5, 1, true), std::out_of_range);
+    CHECK(doc.read("<doclang><table><ucel/><nl/></table></doclang>"));
+    table_view malformed(doc.index({}), path, false);
+    CHECK(!malformed.diagnostics.empty() && malformed.cells[0].ambiguous);
+    CHECK_THROWS_AS(malformed.find(0, 0, true), std::invalid_argument);
+  }
   void readings()
   {
     dclg_document doc;
@@ -96,5 +130,6 @@ namespace
 }
 int main()
 {
-  return test_support::run({ { "source", source }, { "readings", readings } });
+  return test_support::run(
+      { { "source", source }, { "readings", readings }, { "tables", tables } });
 }

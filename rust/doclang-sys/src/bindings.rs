@@ -766,6 +766,111 @@ unsafe extern "C" {
 }
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
+pub struct dclg_grid {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_grid_summary {
+    pub rows: usize,
+    pub columns: usize,
+    pub count: usize,
+    pub fragment_count: usize,
+    pub diagnostic_count: usize,
+    pub combined: u8,
+    pub complete: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_cell_view {
+    pub xpath: dclg_span,
+    pub fragment_xpath: dclg_span,
+    pub token: dclg_span,
+    pub header_role: dclg_span,
+    pub text: dclg_span,
+    pub anchor_xpath: dclg_span,
+    pub row: usize,
+    pub column: usize,
+    pub local_row: usize,
+    pub local_column: usize,
+    pub row_span: usize,
+    pub column_span: usize,
+    pub anchor_row: usize,
+    pub anchor_column: usize,
+    pub page: usize,
+    pub component_count: usize,
+    pub covered: u8,
+    pub has_anchor: u8,
+    pub ambiguous: u8,
+}
+unsafe extern "C" {
+    pub fn dclg_index_table_at(
+        index: *const dclg_index,
+        xpath: dclg_span,
+        combined: u8,
+        out: *mut *mut dclg_grid,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_grid_info(grid: *const dclg_grid, out: *mut dclg_grid_summary) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_grid_fragment(grid: *const dclg_grid, i: usize, out: *mut dclg_span)
+        -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_grid_diagnostic(
+        grid: *const dclg_grid,
+        i: usize,
+        out: *mut dclg_span,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_grid_cell(
+        grid: *const dclg_grid,
+        i: usize,
+        out: *mut dclg_cell_view,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_grid_element(
+        grid: *const dclg_grid,
+        i: usize,
+        out: *mut *mut dclg_element,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_grid_component(
+        grid: *const dclg_grid,
+        i: usize,
+        j: usize,
+        out: *mut dclg_span,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_grid_find(
+        grid: *const dclg_grid,
+        row: usize,
+        column: usize,
+        resolve: u8,
+        out: *mut usize,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_grid_headers(
+        grid: *const dclg_grid,
+        row: usize,
+        column: usize,
+        positions: *mut usize,
+        capacity: usize,
+        count: *mut usize,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_grid_release(grid: *mut dclg_grid);
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
 pub struct dclg_heading_options {
     pub struct_size: usize,
     pub with_fields: u8,

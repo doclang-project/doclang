@@ -379,6 +379,42 @@ extern "C"
   DCLG_API dclg_status dclg_index_fragment(const dclg_index* index, size_t i, size_t j,
                                            dclg_fragment_view* out);
 
+  /* A grid retains its index. All row, column, fragment and position
+     numbers are zero-based. Each token (including a covered position) has
+     one cell view. Its borrowed spans remain valid until grid release. */
+  typedef struct dclg_grid dclg_grid;
+  typedef struct dclg_grid_summary
+  {
+    size_t rows, columns, count, fragment_count, diagnostic_count;
+    uint8_t combined, complete;
+  } dclg_grid_summary;
+  typedef struct dclg_cell_view
+  {
+    dclg_span xpath, fragment_xpath, token, header_role, text, anchor_xpath;
+    size_t row, column, local_row, local_column, row_span, column_span, anchor_row, anchor_column,
+        page, component_count;
+    uint8_t covered, has_anchor, ambiguous;
+  } dclg_cell_view;
+  DCLG_API dclg_status dclg_index_table_at(const dclg_index* index, dclg_span xpath,
+                                           uint8_t combined, dclg_grid** out);
+  DCLG_API dclg_status dclg_grid_info(const dclg_grid* grid, dclg_grid_summary* out);
+  DCLG_API dclg_status dclg_grid_fragment(const dclg_grid* grid, size_t i, dclg_span* out);
+  DCLG_API dclg_status dclg_grid_diagnostic(const dclg_grid* grid, size_t i, dclg_span* out);
+  DCLG_API dclg_status dclg_grid_cell(const dclg_grid* grid, size_t i, dclg_cell_view* out);
+  /* Returns an independently owned virtual record, with its head and text runs. */
+  DCLG_API dclg_status dclg_grid_element(const dclg_grid* grid, size_t i, dclg_element** out);
+  DCLG_API dclg_status dclg_grid_component(const dclg_grid* grid, size_t i, size_t j,
+                                           dclg_span* out);
+  /* With resolve=1 the result names the merged anchor. With zero the
+     result names the original position, even in an ambiguous region. */
+  DCLG_API dclg_status dclg_grid_find(const dclg_grid* grid, size_t row, size_t column,
+                                      uint8_t resolve, size_t* out);
+  /* Query the required count with NULL and zero capacity. A second call
+     fills the caller's array of position indices in source order. */
+  DCLG_API dclg_status dclg_grid_headers(const dclg_grid* grid, size_t row, size_t column,
+                                         size_t* positions, size_t capacity, size_t* count);
+  DCLG_API void dclg_grid_release(dclg_grid* grid);
+
   typedef struct dclg_heading_options
   {
     size_t struct_size;

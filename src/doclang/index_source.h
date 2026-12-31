@@ -157,6 +157,41 @@ namespace doclang::native
 
   namespace index_detail
   {
+    // A loose text node has no element path of its own. Report unassigned
+    // input so that a malformed grid cannot look like a complete reading.
+    inline std::string grid_issue(pugi::xml_node node)
+    {
+      bool chart = std::string_view(node.name()) == "tabular";
+      if(chart
+         && (std::string_view(node.parent().name()) != "picture"
+             || std::string_view(node.parent().attribute("class").value()) != "chart"))
+        {
+          return "tabular requires a chart picture";
+        }
+      bool in_cell = false;
+      auto first = chart ? node.first_child() : after_head(node.first_child());
+      for(auto n = first; n; n = n.next_sibling())
+        {
+          if(trivia(n))
+            {
+              continue;
+            }
+          auto tag = std::string_view(n.name());
+          if(tag == "nl")
+            {
+              in_cell = false;
+            }
+          else if(is_table_cell_marker(tag))
+            {
+              in_cell = true;
+            }
+          else if(!in_cell)
+            {
+              return "unassigned content before a cell delimiter";
+            }
+        }
+      return {};
+    }
     inline std::string kind(std::string_view name, doclang_version version)
     {
       if(name == "doclang")
@@ -343,6 +378,17 @@ namespace doclang::native
           if(has_element_head(name, version))
             {
               head(row, node, node.first_child(), {});
+            }
+          if(is_grid(name))
+            {
+              if(auto issue = grid_issue(node); !issue.empty())
+                {
+                  if(!row.diagnostic.empty())
+                    {
+                      row.diagnostic += ". ";
+                    }
+                  row.diagnostic += issue;
+                }
             }
           if(raw_text_host(name) || name == "title")
             {

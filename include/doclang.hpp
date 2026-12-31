@@ -781,6 +781,54 @@ namespace doclang
     /* cursor ownership */
     detail::Owner<dclg_elements, dclg_elements_release> handle;
   };
+  struct Cell
+  {
+    /* value comparison */
+    bool operator==(const Cell&) const = default;
+
+    /* derived reading and original virtual block */
+    std::string xpath, fragment_xpath, token, header_role, text;
+    std::optional<std::string> anchor_xpath;
+    std::optional<std::size_t> anchor_row, anchor_column;
+    std::size_t row = 0, column = 0, local_row = 0, local_column = 0, row_span = 0, column_span = 0,
+                page = 0;
+    bool covered = false, ambiguous = false;
+    std::vector<std::string> components;
+    Element element;
+  };
+  struct TableInfo
+  {
+    std::size_t rows, columns, count;
+    bool combined, complete;
+  };
+  class TableView
+  {
+  public:
+
+    /* access by physical position and logical anchor */
+    TableInfo info() const;
+    std::vector<std::string> diagnostics() const;
+    std::vector<std::string> fragments() const;
+    std::vector<Cell> cells() const;
+    Cell position_at(std::size_t row, std::size_t column) const;
+    Cell cell_at(std::size_t row, std::size_t column) const;
+    std::vector<Cell> headers_at(std::size_t row, std::size_t column) const;
+
+  private:
+
+    /* conversion */
+    friend class DocumentIndex;
+    explicit TableView(dclg_grid* raw);
+    Cell cell(std::size_t i) const;
+    Cell find(std::size_t row, std::size_t column, bool resolve) const;
+    dclg_grid_summary summary() const;
+
+  private:
+
+    /* ownership */
+    detail::Owner<dclg_grid, dclg_grid_release> handle;
+  };
+
   class DocumentIndex
   {
   public:
@@ -793,6 +841,7 @@ namespace doclang
                       std::string_view value, bool is_virtual = false) const;
     ElementCursor iter_elements(const ElementFilter& filter = {}) const;
     std::vector<HeadingEntry> headings(HeadingOptions options = {}) const;
+    TableView table_at(std::string_view xpath, bool combined = false) const;
     std::vector<LogicalThread> threads() const;
     LogicalThread thread_at(std::string_view host, std::size_t id) const;
 
@@ -1000,6 +1049,130 @@ namespace doclang
   inline std::vector<HeadingEntry> DocumentIndex::headings(HeadingOptions options) const
   {
     return detail::read_headings(handle.get(), dclg_index_headings, options);
+  }
+  inline TableView DocumentIndex::table_at(std::string_view xpath, bool combined) const
+  {
+    dclg_grid* raw = nullptr;
+    detail::check(dclg_index_table_at(handle.get(), detail::span(xpath), combined, &raw));
+    return TableView(raw);
+  }
+  inline TableView::TableView(dclg_grid* raw) : handle(raw)
+  {
+  }
+  inline dclg_grid_summary TableView::summary() const
+  {
+    dclg_grid_summary v{};
+    detail::check(dclg_grid_info(handle.get(), &v));
+    return v;
+  }
+  inline TableInfo TableView::info() const
+  {
+    auto v = summary();
+    return { v.rows, v.columns, v.count, v.combined != 0, v.complete != 0 };
+  }
+  inline std::vector<std::string> TableView::diagnostics() const
+  {
+    std::vector<std::string> result;
+    auto count = summary().diagnostic_count;
+    for(std::size_t i = 0; i < count; ++i)
+      {
+        dclg_span span{};
+        detail::check(dclg_grid_diagnostic(handle.get(), i, &span));
+        result.push_back(detail::copy(span));
+      }
+    return result;
+  }
+  inline std::vector<std::string> TableView::fragments() const
+  {
+    std::vector<std::string> result;
+    auto count = summary().fragment_count;
+    for(std::size_t i = 0; i < count; ++i)
+      {
+        dclg_span span{};
+        detail::check(dclg_grid_fragment(handle.get(), i, &span));
+        result.push_back(detail::copy(span));
+      }
+    return result;
+  }
+  inline Cell TableView::cell(std::size_t i) const
+  {
+    dclg_cell_view v{};
+    detail::check(dclg_grid_cell(handle.get(), i, &v));
+    Cell cell;
+    cell.xpath = detail::copy(v.xpath);
+    cell.fragment_xpath = detail::copy(v.fragment_xpath);
+    cell.token = detail::copy(v.token);
+    cell.header_role = detail::copy(v.header_role);
+    cell.text = detail::copy(v.text);
+    if(v.has_anchor)
+      {
+        cell.anchor_xpath = detail::copy(v.anchor_xpath);
+        cell.anchor_row = v.anchor_row;
+        cell.anchor_column = v.anchor_column;
+      }
+    cell.row = v.row;
+    cell.column = v.column;
+    cell.local_row = v.local_row;
+    cell.local_column = v.local_column;
+    cell.page = v.page;
+    cell.row_span = v.row_span;
+    cell.column_span = v.column_span;
+    cell.covered = v.covered;
+    cell.ambiguous = v.ambiguous;
+    cell.components.reserve(v.component_count);
+    for(std::size_t j = 0; j < v.component_count; ++j)
+      {
+        dclg_span path{};
+        detail::check(dclg_grid_component(handle.get(), i, j, &path));
+        cell.components.push_back(detail::copy(path));
+      }
+    dclg_element* raw = nullptr;
+    detail::check(dclg_grid_element(handle.get(), i, &raw));
+    cell.element = detail::element_result(raw);
+    return cell;
+  }
+  inline std::vector<Cell> TableView::cells() const
+  {
+    auto count = summary().count;
+    std::vector<Cell> result;
+    result.reserve(count);
+    for(std::size_t i = 0; i < count; ++i)
+      {
+        result.push_back(cell(i));
+      }
+    return result;
+  }
+  inline Cell TableView::find(std::size_t row, std::size_t column, bool resolve) const
+  {
+    std::size_t id = 0;
+    detail::check(dclg_grid_find(handle.get(), row, column, resolve, &id));
+    return cell(id);
+  }
+  inline Cell TableView::position_at(std::size_t row, std::size_t column) const
+  {
+    return find(row, column, false);
+  }
+  inline Cell TableView::cell_at(std::size_t row, std::size_t column) const
+  {
+    return find(row, column, true);
+  }
+  inline std::vector<Cell> TableView::headers_at(std::size_t row, std::size_t column) const
+  {
+    std::size_t count = 0;
+    detail::check(dclg_grid_headers(handle.get(), row, column, nullptr, 0, &count));
+    std::vector<Cell> result;
+    if(count)
+      {
+        std::vector<std::size_t> positions(count);
+        detail::check(dclg_grid_headers(handle.get(), row, column, positions.data(),
+                                        positions.size(), &count));
+        result.reserve(count);
+        for(auto id : positions)
+          {
+            result.push_back(cell(id));
+          }
+      }
+    return result;
   }
   inline LogicalThread DocumentIndex::thread(std::size_t i) const
   {

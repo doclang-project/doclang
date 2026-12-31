@@ -228,6 +228,52 @@ static int matrix(int language)
   CHECK(!ferror(f) && !fclose(f) && count == (language ? 69 : 14));
   return 0;
 }
+static int table_views(void)
+{
+  FILE* f = fopen(FIXTURE "tables.dclg", "rb");
+  char xml[4096];
+  CHECK(f);
+  size_t n = fread(xml, 1, sizeof(xml), f);
+  CHECK(n > 0 && n < sizeof(xml) && !ferror(f) && !fclose(f));
+  dclg_document* doc = NULL;
+  dclg_index* index = NULL;
+  dclg_grid* grid = NULL;
+  dclg_grid_summary summary;
+  dclg_cell_view cell;
+  dclg_span part;
+  dclg_element* element = NULL;
+  dclg_element_view row;
+  size_t id, count, headers[5] = { 9, 9, 9, 9, 9 };
+  CHECK(dclg_document_empty(&doc) == DCLG_OK && dclg_document_read_xml(doc, xml, n) == DCLG_OK);
+  CHECK(dclg_document_index(doc, NULL, &index) == DCLG_OK);
+  dclg_document_release(doc);
+  CHECK(dclg_index_table_at(index, span("/doclang[1]/table[2]"), 1, &grid) == DCLG_OK);
+  dclg_index_release(index);
+  CHECK(dclg_grid_info(grid, &summary) == DCLG_OK && summary.rows == 6 && summary.columns == 3
+        && summary.complete && summary.combined);
+  CHECK(dclg_grid_fragment(grid, 1, &part) == DCLG_OK && same(part, "/doclang[1]/table[2]"));
+  CHECK(dclg_grid_find(grid, 2, 2, 0, &id) == DCLG_OK && id == 8);
+  CHECK(dclg_grid_cell(grid, id, &cell) == DCLG_OK && same(cell.token, "xcel") && cell.covered
+        && cell.has_anchor && cell.anchor_row == 1 && cell.anchor_column == 1);
+  CHECK(dclg_grid_find(grid, 2, 2, 1, &id) == DCLG_OK && id == 4);
+  CHECK(dclg_grid_cell(grid, id, &cell) == DCLG_OK && same(cell.text, "12") && cell.row_span == 2
+        && cell.column_span == 2);
+  CHECK(dclg_grid_element(grid, id, &element) == DCLG_OK);
+  CHECK(dclg_grid_headers(grid, 2, 2, NULL, 0, &count) == DCLG_OK && count == 5);
+  CHECK(dclg_grid_headers(grid, 2, 2, headers, 4, &count) == DCLG_OUT_OF_RANGE && !count
+        && headers[0] == 9);
+  CHECK(dclg_grid_headers(grid, 2, 2, headers, 5, &count) == DCLG_OK && headers[0] == 0
+        && headers[4] == 6);
+  CHECK(dclg_grid_component(grid, 17, 0, &part) == DCLG_OK
+        && same(part, "/doclang[1]/table[2]/table[1]"));
+  CHECK(dclg_grid_cell(grid, 16, &cell) == DCLG_OK && cell.row == 5 && cell.local_row == 0
+        && cell.page == 2);
+  CHECK(dclg_grid_cell(grid, 18, &cell) == DCLG_OUT_OF_RANGE && cell.xpath.size == 0);
+  dclg_grid_release(grid);
+  CHECK(dclg_element_get(element, &row) == DCLG_OK && same(row.head.description, "Both quarters"));
+  dclg_element_release(element);
+  return 0;
+}
 static int shared_index(void)
 {
   char xml[4096];
@@ -337,6 +383,7 @@ int main(void)
   options.struct_size = 0;
   CHECK(dclg_validate_xml_with(span("<doclang/>"), &options, &report) == DCLG_INVALID_ARGUMENT
         && !report);
+  CHECK(!table_views());
   CHECK(!shared_index());
   CHECK(!original());
   CHECK(!matrix(0));

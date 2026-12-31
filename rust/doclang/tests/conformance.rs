@@ -4,6 +4,53 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 #[test]
+fn shared_tables() -> Result<()> {
+    let mut doc = DoclangXDocument::new()?;
+    doc.read_xml(include_str!("../../../tests/conformance/tables.dclg"))?;
+    let index = doc.document().document_index()?;
+    let grid = index.combined_table_at("/doclang[1]/table[1]")?;
+    let info = grid.info()?;
+    assert_eq!((info.rows, info.columns, info.count), (6, 3, 18));
+    assert!(info.complete && info.combined && grid.diagnostics()?.is_empty());
+    assert_eq!(grid.fragments()?.len(), 2);
+    assert_eq!(grid.position_at(2, 2)?.token, "xcel");
+    assert_eq!(grid.cell_at(2, 2)?, grid.cell_at(1, 1)?);
+    assert_eq!(
+        grid.cell_at(2, 2)?.element.head.description.as_deref(),
+        Some("Both quarters")
+    );
+    let candidates = grid.headers_at(2, 2)?;
+    assert_eq!(candidates.len(), 5);
+    assert_eq!(candidates[4].text, "West");
+    for cell in grid.cells()? {
+        assert_eq!(
+            doc.table_coordinates(&cell.xpath)?,
+            Some((cell.local_row, cell.local_column))
+        );
+    }
+    let nested = grid.cell_at(5, 2)?;
+    assert_eq!(
+        index.table_at(&nested.components[0])?.cell_at(0, 0)?.text,
+        "inner"
+    );
+    assert_eq!(
+        index.table_at("/doclang[1]/index[1]")?.cell_at(0, 0)?.text,
+        "A"
+    );
+    assert_eq!(
+        index
+            .table_at("/doclang[1]/picture[1]/tabular[1]")?
+            .cell_at(0, 0)?
+            .text,
+        "A"
+    );
+    drop(index);
+    drop(doc);
+    assert_eq!(grid.cell_at(1, 2)?.text, "12");
+    Ok(())
+}
+
+#[test]
 fn shared_index() -> Result<()> {
     let index = DoclangDocument::from_xml(include_str!("../../../tests/conformance/index.dclg"))?
         .document_index()?;
