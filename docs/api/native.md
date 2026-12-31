@@ -17,6 +17,32 @@ The [installation check](#verify-the-installation) builds the C and C++ examples
 | C++20 | `Doclang::sdk` and `<doclang.hpp>` | [Load a document and compare its XML](../../tests/install/document.cpp) |
 | Rust | `doclang` path dependency plus the installed library | [Read and write a DCLX document](../../rust/README.md) |
 
+## Pin a native Python source build
+
+Before a wheel release, a consumer can build this preview from Git. Use Python 3.10 or later, Git, a C++20 toolchain and the LibXml2 development files. On macOS, the Xcode Command Line Tools supply the compiler and SDK. On Ubuntu, install `build-essential` and `libxml2-dev`. The [isolated build](../../pyproject.toml) installs its Python build tools. [CMake](../../CMakeLists.txt) fetches missing pugixml and miniz sources, so a cold build needs network access.
+
+Use the full 40-character SHA from the reviewed build in the consumer's `pyproject.toml`. Add the requirement to its existing dependency list and the source to its existing `tool.uv.sources` table.
+
+```toml
+[project]
+dependencies = ["doclang>=0.12,<0.13"]
+
+[tool.uv.sources]
+doclang = { git = "https://github.com/doclang-project/doclang", rev = "<full-commit>" }
+```
+
+Lock once and commit both files in the consumer. If the project also uses Docling Core, lock a revision that accepts DocLang 0.12. In that case add `--upgrade-package docling-core` to the lock command. For a clean installation, run the sync in a copy containing only the project's metadata, lockfile and Python version file.
+
+```sh
+uv lock --upgrade-package doclang
+uv sync --locked --cache-dir "$(mktemp -d)"
+.venv/bin/python -I /path/to/doclang/utils/check_native_pin.py '<full-commit>' 0.12.1.dev1
+```
+
+Replace `<full-commit>` in both places. On Windows, use the interpreter in `.venv/Scripts`. The [installation check](../../utils/check_native_pin.py) verifies the Git origin, requested and installed revisions, distribution version and loaded extension. It exercises [index construction](../../doclang/_native.pyi#L532), [cell readings](../../doclang/_native.pyi#L470), [heading selection](../../doclang/_native.pyi#L488) and [quad lookup](../../doclang/_native.pyi#L584). A successful second `uv sync --locked` reuses the environment.
+
+For maintainers, keep each tested commit reachable with a dedicated branch after CI passes on Linux, macOS and Windows. Leave that branch in place and use a new branch and development number for the next pin. Keep release tags for releases. When a suitable wheel is published, remove the Git source and refresh the consumer lockfile.
+
 ## Experimental C API
 
 The public [C99 header](../../include/doclang.h) and its generated companion `doclang_version.h` are the build-tree contract. [The C consumer](../../tests/c/test_document.c) shows the error paths and the lifetime of a snapshot. Configure with `-DDOCLANG_BUILD_PYTHON=OFF -DDOCLANG_BUILD_C_TESTS=ON` and link `Doclang::c`. The target supplies both public include directories. The engine, XML dependencies and embedded schema are private.
