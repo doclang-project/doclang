@@ -625,6 +625,12 @@ namespace
               return succeeded([&] { doc.read_xml(xml); });
             },
             "dclg"_a)
+        .def(
+            "read_xml_bytes",
+            [](DoclangDocument& doc, nb::bytes xml) {
+              return succeeded([&] { doc.read_xml(bytes(xml)); });
+            },
+            "xml"_a)
         .def("append_child", &DoclangDocument::append_child, "parent_xpath"_a, "node"_a)
         .def("prepend_child", &DoclangDocument::prepend_child, "parent_xpath"_a, "node"_a)
         .def("insert_before", &DoclangDocument::insert_before, "sibling_xpath"_a, "node"_a)
@@ -687,6 +693,7 @@ namespace
         .def("valid", &DoclangDocument::valid)
         .def("version", &DoclangDocument::version)
         .def("xml", &DoclangDocument::xml)
+        .def("xml_bytes", [](const DoclangDocument& doc) { return binary(doc.xml()); })
         .def("last_error", &DoclangDocument::last_error)
         .def("at", &DoclangDocument::at, nb::kw_only(), "xpath"_a, "mode"_a = "auto")
         .def(

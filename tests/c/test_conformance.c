@@ -228,6 +228,22 @@ static int matrix(int language)
   CHECK(!ferror(f) && !fclose(f) && count == (language ? 69 : 14));
   return 0;
 }
+static int encoded_xml(dclg_document* doc)
+{
+  FILE* file = fopen(FIXTURE "utf16.dclg", "rb");
+  char xml[1024];
+  dclg_buffer* snapshot = NULL;
+  CHECK(file);
+  size_t n = fread(xml, 1, sizeof(xml), file);
+  CHECK(n > 0 && n < sizeof(xml) && !ferror(file) && !fclose(file));
+  CHECK(dclg_document_read_xml(doc, xml, n) == DCLG_OK);
+  CHECK(!compare(doc, "Caf\xc3\xa9\r", NULL));
+  CHECK(dclg_document_xml(doc, &snapshot) == DCLG_OK && dclg_buffer_size(snapshot) == n);
+  CHECK(!memcmp(dclg_buffer_data(snapshot), xml, n));
+  dclg_buffer_release(snapshot);
+  return 0;
+}
+
 static int table_views(void)
 {
   FILE* f = fopen(FIXTURE "tables.dclg", "rb");
@@ -371,6 +387,7 @@ int main(void)
   dclg_issue issue;
   uint8_t present = 1;
   CHECK(dclg_document_empty_version(version, &doc) == DCLG_OK);
+  CHECK(!encoded_xml(doc));
   CHECK(dclg_document_read_xml(doc, "<doclang/>", 10) == DCLG_OK);
   CHECK(dclg_document_version(doc, &version, &present) == DCLG_OK && !present);
   dclg_validation_options options = { sizeof(options), 0, { "0.11", 4 }, 0 };

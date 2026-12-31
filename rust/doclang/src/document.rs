@@ -117,6 +117,10 @@ impl DoclangDocument {
     }
     /// Replaces the document. On parse failure the unloaded handle retains its diagnostic.
     pub fn read_xml(&mut self, xml: &str) -> Result<()> {
+        self.read_xml_bytes(xml.as_bytes())
+    }
+    /// Parse original XML bytes using their declared encoding and keep them for a clean save.
+    pub fn read_xml_bytes(&mut self, xml: &[u8]) -> Result<()> {
         unsafe {
             check(sys::dclg_document_read_xml(
                 self.ptr(),
@@ -125,12 +129,14 @@ impl DoclangDocument {
             ))
         }
     }
+    /// The original bytes for a clean load, or the result of the most recent edit.
     pub fn xml_buffer(&self) -> Result<Buffer> {
         Ok(Buffer(owned!(
             dclg_buffer_release,
             dclg_document_xml(self.ptr())
         )))
     }
+    /// Interpret the XML bytes as UTF-8. Use `xml_buffer()` for other encodings.
     pub fn xml(&self) -> Result<String> {
         self.xml_buffer()?.as_str().map(str::to_owned)
     }

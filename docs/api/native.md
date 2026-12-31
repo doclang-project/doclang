@@ -175,7 +175,7 @@ The wheel installs the extension beside its matching shared library. Upgrade or 
 
 The [maintained stub](../../doclang/_native.pyi) preserves overloads and typed annotation rows. The [reviewed stub snapshot](nanobind.pyi.txt) comes from nanobind 3.1.0 stubgen on CPython 3.13 with private symbols enabled. Compare the installed module with both files using the command above. After reviewing a deliberate API change, run the same command with `--update` to regenerate the snapshot and inspect the diff.
 
-The [operation ledger](native-api.tsv) checks 479 names including registered members, enum values and package exports. The [binding tests](../../tests/test_binding_parity.py) also compare observable values against the [last matching snapshot](../../tests/conformance/python-api.json) captured with both binders. That fixture preserves dictionary order, Unicode, integer hashes and source bytes. Review changes against the shared [operation corpus](../../tests/conformance/cases.tsv) before updating it.
+The [operation ledger](native-api.tsv) checks 481 names including registered members, enum values and package exports. The [binding tests](../../tests/test_binding_parity.py) also compare observable values against the [last matching snapshot](../../tests/conformance/python-api.json) captured with both binders. That fixture preserves dictionary order, Unicode, integer hashes and source bytes. Review changes against the shared [operation corpus](../../tests/conformance/cases.tsv) before updating it.
 
 ### Rolling back a release
 
@@ -256,7 +256,7 @@ Compared with the step 9 pybind11 build, nanobind reduced wheel size by 38% and 
 
 ## Reading the operation ledger
 
-[The TSV inventory](native-api.tsv) has 479 rows for the module's own functions, registered methods, constructors, properties, protocol helpers and enum members. Inherited operations use the defining class row. The package export column refers to the top-level symbol or owning class. The package additionally exports `DoclangXDocument` as an alias of `DocLangXDocument`. Preserve identity and Python inheritance. Exclude compiler internals, pickle plumbing and the pybind11 conduit from the SDK.
+[The TSV inventory](native-api.tsv) has 481 rows for the module's own functions, registered methods, constructors, properties, protocol helpers and enum members. Inherited operations use the defining class row. The package export column refers to the top-level symbol or owning class. The package additionally exports `DoclangXDocument` as an alias of `DocLangXDocument`. Preserve identity and Python inheritance. Exclude compiler internals, pickle plumbing and the pybind11 conduit from the SDK.
 
 Runtime signatures come from the built extension's registration docstrings and enum values. Stub entries come from the syntax tree of `doclang/_native.pyi`. Read the file as literal tab-separated text without CSV quoting. Overloads use a vertical bar with spaces. A candidate names the first matching test by attribute spelling or constructor call. Common names can match another type. Review the receiver and overload before counting a candidate as coverage. The 152 historical test-candidate gaps include individual enum values and generated protocol methods. They identify work for the shared suite. They do not imply the operation is broken.
 

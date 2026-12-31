@@ -113,14 +113,27 @@ namespace doclang::native
         error = "could not parse DocLang XML: empty input or XML byte limit exceeded";
         return false;
       }
+    constexpr int flags = XML_PARSE_NONET | XML_PARSE_NOERROR | XML_PARSE_NOWARNING;
     auto reader = std::unique_ptr<xmlTextReader, decltype(&xmlFreeTextReader)>(
-        xmlReaderForMemory(source.data(), static_cast<int>(source.size()), nullptr, nullptr,
-                           XML_PARSE_NONET | XML_PARSE_NOERROR | XML_PARSE_NOWARNING),
+        xmlReaderForMemory(source.data(), static_cast<int>(source.size()), nullptr, nullptr, flags),
         xmlFreeTextReader);
     std::size_t count = 0;
     int status = -1;
+    bool transcode = false;
     while(reader && (status = xmlTextReaderRead(reader.get())) == 1)
       {
+        if(count == 0)
+          {
+            const auto* encoding = xmlTextReaderConstEncoding(reader.get());
+            transcode = encoding && xmlStrcasecmp(encoding, BAD_CAST "UTF-8") != 0
+                        && xmlStrcasecmp(encoding, BAD_CAST "UTF8") != 0;
+          }
+        if(xmlTextReaderNodeType(reader.get()) == XML_READER_TYPE_ENTITY_REFERENCE)
+          {
+            error = "could not parse DocLang XML: DTD declarations and entity references are not "
+                    "allowed";
+            return false;
+          }
         if(xmlTextReaderDepth(reader.get()) > 256
            || (xmlTextReaderNodeType(reader.get()) == XML_READER_TYPE_ELEMENT && ++count > 1000000))
           {
@@ -128,12 +141,42 @@ namespace doclang::native
             return false;
           }
       }
-    const auto parsed = out.load_buffer(source.data(), source.size(), document_flags);
-    if(status != 0 || !parsed)
+    if(status != 0)
       {
-        error = "could not parse DocLang XML: "
-                + std::string(parsed ? "malformed XML or excessive depth" : parsed.description())
-                + " at offset " + std::to_string(parsed.offset);
+        error = "could not parse DocLang XML: malformed XML, invalid encoding or excessive depth";
+        return false;
+      }
+    reader.reset();
+
+    // Pugixml's encoding_auto recognizes a subset of the encodings accepted
+    // by libxml2. Decode the exceptional path with the preflight parser,
+    // after checking all limits. Never use these bytes for source offsets.
+    std::unique_ptr<xmlChar, decltype(xmlFree)> decoded(nullptr, xmlFree);
+    if(transcode)
+      {
+        auto doc = std::unique_ptr<xmlDoc, decltype(&xmlFreeDoc)>(
+            xmlReadMemory(source.data(), static_cast<int>(source.size()), nullptr, nullptr, flags),
+            xmlFreeDoc);
+        xmlChar* data = nullptr;
+        int length = 0;
+        if(doc)
+          {
+            xmlDocDumpMemoryEnc(doc.get(), &data, &length, "UTF-8");
+          }
+        decoded.reset(data);
+        if(!decoded || length <= 0 || static_cast<std::size_t>(length) > max_xml_bytes)
+          {
+            error = "could not parse DocLang XML: encoding conversion failed or XML byte limit "
+                    "exceeded";
+            return false;
+          }
+        source = { reinterpret_cast<const char*>(data), static_cast<std::size_t>(length) };
+      }
+    const auto parsed = out.load_buffer(source.data(), source.size(), document_flags);
+    if(!parsed)
+      {
+        error = "could not parse DocLang XML: " + std::string(parsed.description()) + " at offset "
+                + std::to_string(parsed.offset);
         out.reset();
         return false;
       }

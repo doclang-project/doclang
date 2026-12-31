@@ -984,12 +984,10 @@ namespace doclang::native
                                                                bool allow_empty_namespace = false)
   {
     pugi::xml_document document;
-    const auto parse
-        = document.load_buffer(xml.data(), xml.size(), pugi::parse_default | pugi::parse_ws_pcdata);
-    if(not parse)
+    std::string error;
+    if(!parse_document(document, xml, error))
       {
-        throw std::invalid_argument(std::string("could not parse DocLang XML: ")
-                                    + parse.description());
+        throw std::invalid_argument(error);
       }
     return validate_schematron(document, allow_empty_namespace);
   }

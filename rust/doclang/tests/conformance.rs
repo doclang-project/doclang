@@ -4,6 +4,23 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 #[test]
+fn encoded_xml() -> Result<()> {
+    let bytes = include_bytes!("../../../tests/conformance/utf16.dclg");
+    let mut doc = DoclangDocument::new()?;
+    doc.read_xml_bytes(bytes)?;
+    assert!(doc.xml().is_err());
+    let mut archive = DoclangXDocument::from_document(&doc)?;
+    let output = archive.write_bytes(WriteOptions::default())?;
+    archive.read_bytes(output.as_bytes(), None)?;
+    assert_eq!(archive.document().xml_buffer()?.as_bytes(), bytes);
+    assert_eq!(
+        archive.document().at("/doclang[1]/heading[1]", "text")?,
+        "Café\r"
+    );
+    Ok(())
+}
+
+#[test]
 fn shared_tables() -> Result<()> {
     let mut doc = DoclangXDocument::new()?;
     doc.read_xml(include_str!("../../../tests/conformance/tables.dclg"))?;

@@ -145,6 +145,7 @@ DoclangDocument.node_at	node_at(self: DoclangDocument, xpath: str) -> DoclangNod
 DoclangDocument.page_number	page_number(self: DoclangDocument, xpath: str) -> int | None	page_number(self, xpath: str) -> int | None	yes	test_native_document::test_bounding_boxes_pages_and_iteration
 DoclangDocument.prepend_child	prepend_child(self: DoclangDocument, parent_xpath: str, node: DoclangNode) -> str	prepend_child(self, parent_xpath: str, node: DoclangNode) -> str	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
 DoclangDocument.read_xml	read_xml(self: DoclangDocument, dclg: str) -> bool	read_xml(self, dclg: str) -> bool	yes	test_native_document::test_parse_errors_and_recovery
+DoclangDocument.read_xml_bytes	read_xml_bytes(self, xml: bytes) -> bool	read_xml_bytes(self, xml: bytes) -> bool	yes	test_native_conformance::test_xml_bytes
 DoclangDocument.replace	replace(self: DoclangDocument, xpath: str, node: DoclangNode) -> str	replace(self, xpath: str, node: DoclangNode) -> str	yes	test_native_editing::test_replace_detached_element
 DoclangDocument.revision	revision(self) -> int	revision(self) -> int	yes	test_native_properties::test_exact_batch
 DoclangDocument.schematron_errors	schematron_errors(self: DoclangDocument, allow_empty_namespace: bool = False) -> list	schematron_errors(self, allow_empty_namespace: bool=False) -> list[dict[str, Any]]	yes	test_native_validation::test_document_validation_is_explicit
@@ -160,6 +161,7 @@ DoclangDocument.valid	valid(self: DoclangDocument) -> bool	valid(self) -> bool	y
 DoclangDocument.validate	validate(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False, spec_version: str | None=None, strict: bool=True) -> ValidationReport	validate(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False, spec_version: str | None=None, strict: bool=True) -> ValidationReport	yes	test_native_conformance::test_version_reports
 DoclangDocument.version	version(self: DoclangDocument) -> DoclangVersion | None	version(self) -> DoclangVersion | None	yes	test_native_vocabulary_version::test_versions_compare_numerically_and_dclx_inherits_the_api
 DoclangDocument.xml	xml(self: DoclangDocument) -> str	xml(self) -> str	yes	test_native_document::test_parse_and_lookup
+DoclangDocument.xml_bytes	xml_bytes(self) -> bytes	xml_bytes(self) -> bytes	yes	test_native_conformance::test_xml_bytes
 DoclangFieldItemNode.__init__	__init__(self: DoclangFieldItemNode) -> None	__init__(self) -> None	yes	test_native_editing::test_picture_tabular_and_validation_scopes
 DoclangFieldItemNode.is_valid	is_valid(self: DoclangFieldItemNode) -> tuple[bool, str]	is_valid(self) -> tuple[bool, str]	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
 DoclangFieldItemNode.is_valid_in	is_valid_in(self: DoclangFieldItemNode, document: doclang::binding::DoclangDocument, site: InsertionSite) -> tuple[bool, str]	is_valid_in(self, document: DoclangDocument, site: InsertionSite) -> tuple[bool, str]	yes	test_native_editing::test_picture_tabular_and_validation_scopes

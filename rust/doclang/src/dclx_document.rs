@@ -149,7 +149,9 @@ impl DoclangXDocument {
     }
     /// Copies the current XML. The DCLX document starts without source, roles or parts.
     pub fn from_document(doc: &DoclangDocument) -> Result<Self> {
-        Self::from_xml(&doc.xml()?)
+        let mut dclx = Self::new()?;
+        dclx.read_xml_bytes(doc.xml_buffer()?.as_bytes())?;
+        Ok(dclx)
     }
     /// An alias for traversal, validation and editing. Edits can make annotations and sidecars stale.
     pub fn document(&self) -> &DoclangDocument {
@@ -157,6 +159,10 @@ impl DoclangXDocument {
     }
     pub fn read_xml(&mut self, xml: &str) -> Result<()> {
         self.0.read_xml(xml)
+    }
+    /// Load an XML byte buffer as the main document of a new archive.
+    pub fn read_xml_bytes(&mut self, xml: &[u8]) -> Result<()> {
+        self.0.read_xml_bytes(xml)
     }
     pub fn read(&mut self, path: &str, limits: Option<&ArchiveLimits>) -> Result<()> {
         let limits = limits.map(ArchiveLimits::raw);

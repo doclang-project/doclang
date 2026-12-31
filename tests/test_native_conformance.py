@@ -119,6 +119,45 @@ def test_sparse_preservation():
             assert before.read(member) == after.read(member)
 
 
+@pytest.mark.parametrize("encoding", ["UTF-16", "ISO-8859-1", "UTF-8"])
+def test_xml_bytes(encoding):
+    source = (
+        f'<?xml version="1.0" encoding="{encoding}"?><!--keep--><?note test?>'
+        '<doclang version="0.12"><heading>Caf<![CDATA[é]]><content>&#13;</content></heading></doclang>'
+    )
+    data = (HERE / "utf16.dclg").read_bytes() if encoding == "UTF-16" else source.encode(encoding)
+    assert data.decode(encoding) == source
+    heading = ROOT + "/heading[1]"
+    assert validate_xml(data).ok()
+    doc = DoclangDocument()
+    assert doc.read_xml_bytes(data)
+    assert doc.xml_bytes() == data
+    assert "".join(ET.fromstring(doc.node_at(heading).to_xml()).itertext()) == "Café\r"
+    docx = DoclangXDocument(doc)
+    assert docx.read_bytes(docx.write_updated_bytes())
+    assert docx.xml_bytes() == data
+    assert docx.document_index().at(heading).text == "Café\r"
+    if encoding != "UTF-8":
+        with pytest.raises(ValueError, match="UTF-8"):
+            docx.set_heading_level(heading, 3)
+        assert docx.xml_bytes() == data
+    report = docx.apply_edits([HeadingLevel(heading, 3)], exact=False, keep_inverse=True)
+    assert docx.at(xpath=heading, mode="text") == "Café\r"
+    assert "<!--keep--><?note test?>" in docx.xml() and 'encoding="UTF-8"' in docx.xml()
+    assert docx.validate().ok()
+    docx.undo(report)
+    assert docx.xml_bytes() == data
+
+
+def test_unknown_encoding_and_entity_reference():
+    doc = DoclangDocument()
+    assert not doc.read_xml_bytes(b'<?xml version="1.0" encoding="unknown-codec"?><doclang/>')
+    assert not doc.read_xml_bytes(
+        b'<!DOCTYPE doclang [<!ENTITY ext SYSTEM "urn:never">]><doclang><text>&ext;</text></doclang>'
+    )
+    assert not doc.valid()
+
+
 def test_version_selection():
     assert DoclangDocument("<doclang/>").version() is None
     assert str(DoclangDocument.empty().version()) == "0.12"

@@ -665,6 +665,12 @@ Each result owns an independent snapshot. The zero-based row views borrow its sp
 
 Resolve a table text XPath to zero-based row and column with [`dclx_document_table_coordinates`](../../include/doclang.h#L718). The fixture maps `/doclang[1]/table[1]/text()[2]` to `(0, 1)`. For a stable hash of UTF-8 text use [`dclg_hash`](../../include/doclang.h#L712). Use the stored hashes when joining records.
 
+### XML encodings
+
+Pass the byte count to [`dclg_document_read_xml`](../../include/doclang.h#L55). Read the result of [`dclg_document_xml`](../../include/doclang.h#L60) using [`dclg_buffer_size`](../../include/doclang.h#L62). An encoded XML buffer can contain zero bytes.
+
+The [parser](../../src/doclang/content.h) decodes XML using its declared encoding and BOM. Available legacy encodings depend on libxml2. Clean XML and archive saves keep the original bytes. The [batch API](#apply-and-undo-a-batch) requires UTF-8 for exact edits. Opt into reserialization to produce UTF-8 from other encodings. Request an inverse to recover the complete original byte sequence.
+
 ## Select a version and inspect issues
 
 New documents default to 0.12. The reader preserves a missing `version` on existing XML, including after an edit. The validator chooses the declared minor or, for an unspecified version, the newest supported minor with a warning. An explicit override lasts for one validation. The SDK release number and the schema patch number do not set the document version.

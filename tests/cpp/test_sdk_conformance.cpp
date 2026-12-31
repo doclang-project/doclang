@@ -5,6 +5,15 @@ using namespace doclang;
 int main()
 {
   {
+    std::ifstream input(test_support::fixture("../conformance/utf16.dclg"), std::ios::binary);
+    std::string xml((std::istreambuf_iterator<char>(input)), {});
+    DoclangXDocument doc(xml);
+    CHECK(doc.validate().ok());
+    CHECK(doc.xml() == xml && doc.at("/doclang[1]/heading[1]", "text") == "Caf\xc3\xa9\r");
+    doc.read_bytes(doc.write_updated_bytes());
+    CHECK(doc.xml() == xml);
+  }
+  {
     DoclangXDocument doc;
     doc.read(test_support::fixture("../conformance/original.dclx").string());
     auto bytes = doc.write_updated_bytes({ .verify = true });
