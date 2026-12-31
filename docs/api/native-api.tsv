@@ -150,6 +150,7 @@ DoclangDocument.last_error	last_error(self) -> str	last_error(self) -> str	yes	t
 DoclangDocument.node_at	node_at(self, xpath: str) -> DoclangNode	node_at(self, xpath: str) -> DoclangNode	yes	test_native_editing::test_replace_detached_element
 DoclangDocument.page_number	page_number(self, xpath: str) -> int | None	page_number(self, xpath: str) -> int | None	yes	test_native_document::test_bounding_boxes_pages_and_iteration
 DoclangDocument.prepend_child	prepend_child(self, parent_xpath: str, node: DoclangNode) -> str	prepend_child(self, parent_xpath: str, node: DoclangNode) -> str	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangDocument.quad	quad(self, xpath: str) -> object	quad(self, xpath: str) -> Quad | None	yes	test_native_quad::test_quad_round_trip
 DoclangDocument.read_xml	read_xml(self, dclg: str) -> bool	read_xml(self, dclg: str) -> bool	yes	test_native_document::test_parse_errors_and_recovery
 DoclangDocument.read_xml_bytes	read_xml_bytes(self, xml: bytes) -> bool	read_xml_bytes(self, xml: bytes) -> bool	yes	test_native_conformance::test_xml_bytes
 DoclangDocument.replace	replace(self, xpath: str, node: DoclangNode) -> str	replace(self, xpath: str, node: DoclangNode) -> str	yes	test_native_editing::test_replace_detached_element
@@ -160,6 +161,7 @@ DoclangDocument.set_heading_level	set_heading_level(self, xpath: str, level: int
 DoclangDocument.set_label	set_label(self, xpath: str, value: str | None) -> None	set_label(self, xpath: str, value: str | None) -> None	yes	test_native_properties::test_label_preserves_chart_data
 DoclangDocument.set_picture_classification	set_picture_classification(self, xpath: str, picture_class: str, label: str | None=None) -> None	set_picture_classification(self, xpath: str, picture_class: str, label: str | None=None) -> None	yes	test_native_editing::test_document_setters_keep_heading_and_picture_content
 DoclangDocument.set_picture_tabular	set_picture_tabular(self, xpath: str, table: DoclangNode | None) -> None	set_picture_tabular(self, xpath: str, table: DoclangNode | None) -> None	yes	test_native_editing::test_document_setters_keep_heading_and_picture_content
+DoclangDocument.set_quad	set_quad(self, xpath: str, points: Sequence[tuple[int, int]] | None, *, resolutions: Sequence[tuple[int, int]] | None=None) -> None	set_quad(self, xpath: str, points: Quad | None, *, resolutions: Quad | None=None) -> None	yes	test_native_quad::test_quad_normalizes_each_coordinate_and_keeps_resolutions
 DoclangDocument.source_uri	source_uri(self, xpath: str) -> str | None	source_uri(self, xpath: str) -> str | None	yes	test_native_properties::test_exact_batch
 DoclangDocument.thread_id	thread_id(self, xpath: str) -> int | None	thread_id(self, xpath: str) -> int | None	yes	test_native_properties::test_head_defaults_and_scope
 DoclangDocument.undo	undo(self, report: EditReport) -> None	undo(self, report: EditReport) -> None	yes	test_native_properties::test_exact_batch

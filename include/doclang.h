@@ -191,6 +191,20 @@ extern "C"
   } dclg_box;
   DCLG_API dclg_status dclg_document_bounding_box(dclg_document* doc, dclg_span xpath,
                                                   dclg_box* out, uint8_t* present);
+  /* Four raw (x,y) pairs, clockwise from the content's upright top left.
+     A box or absent location block gives present=0. See dclg_element_view
+     for each coordinate's effective resolution. */
+  typedef struct dclg_quad
+  {
+    int64_t points[4][2];
+  } dclg_quad;
+  DCLG_API dclg_status dclg_document_quad(const dclg_document* doc, dclg_span xpath, dclg_quad* out,
+                                          uint8_t* present);
+  /* A null points argument clears only a quad. Null resolutions retain an
+     existing quad's scales or use document defaults for a new quad. */
+  DCLG_API dclg_status dclg_document_set_quad(dclg_document* doc, dclg_span xpath,
+                                              const dclg_quad* points,
+                                              const dclg_quad* resolutions);
   DCLG_API dclg_status dclg_document_page_number(dclg_document* doc, dclg_span xpath, size_t* out,
                                                  uint8_t* present);
 

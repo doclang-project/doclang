@@ -319,6 +319,7 @@ namespace doclang
   }
 
   using BoundingBox = std::array<float, 4>;
+  using Quad = std::array<std::pair<std::int64_t, std::int64_t>, 4>;
   struct Item
   {
     std::string name, xml, text;
@@ -1272,6 +1273,9 @@ namespace doclang
     std::string at(std::string_view xpath, std::string_view mode = "auto") const;
     Node node_at(std::string_view xpath) const;
     std::optional<BoundingBox> bounding_box(std::string_view xpath) const;
+    std::optional<Quad> quad(std::string_view xpath) const;
+    void set_quad(std::string_view xpath, const std::optional<Quad>& points,
+                  const std::optional<Quad>& resolutions = std::nullopt);
     std::optional<std::size_t> page_number(std::string_view xpath) const;
     /* traversal */
     Cursor children() const;
@@ -1410,6 +1414,41 @@ namespace doclang
         return std::nullopt;
       }
     return detail::box(b);
+  }
+  inline std::optional<Quad> DoclangDocument::quad(std::string_view xpath) const
+  {
+    dclg_quad raw{};
+    uint8_t present = 0;
+    detail::check(dclg_document_quad(handle, detail::span(xpath), &raw, &present));
+    if(!present)
+      {
+        return std::nullopt;
+      }
+    Quad points{};
+    for(std::size_t i = 0; i < points.size(); ++i)
+      {
+        points[i] = { raw.points[i][0], raw.points[i][1] };
+      }
+    return points;
+  }
+  inline void DoclangDocument::set_quad(std::string_view xpath, const std::optional<Quad>& points,
+                                        const std::optional<Quad>& resolutions)
+  {
+    auto convert = [](const std::optional<Quad>& values, dclg_quad& out) -> const dclg_quad* {
+      if(!values)
+        {
+          return nullptr;
+        }
+      for(std::size_t i = 0; i < values->size(); ++i)
+        {
+          out.points[i][0] = (*values)[i].first;
+          out.points[i][1] = (*values)[i].second;
+        }
+      return &out;
+    };
+    dclg_quad raw{}, scales{};
+    detail::check(dclg_document_set_quad(handle, detail::span(xpath), convert(points, raw),
+                                         convert(resolutions, scales)));
   }
   inline std::optional<std::size_t> DoclangDocument::page_number(std::string_view xpath) const
   {

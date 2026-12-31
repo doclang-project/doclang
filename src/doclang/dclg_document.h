@@ -4,6 +4,7 @@
 #define DOCLANG_NATIVE_DCLG_DOCUMENT_H_
 
 #include <atomic>
+#include <doclang/quad.h>
 #include <doclang/properties.h>
 #include <array>
 #include <cstdint>
@@ -90,6 +91,9 @@ namespace doclang::native
     /* element properties */
     std::uint64_t identity() const;
     head_values element_head(std::string_view xpath) const;
+    std::optional<quad_type> quad(std::string_view xpath) const;
+    void set_quad(std::string_view xpath, const std::optional<quad_type>& points,
+                  const std::optional<quad_type>& resolutions = std::nullopt);
     change_set apply_edits(std::span<const property_edit> edits, edit_options options = {});
     void undo(const change_set& edits);
     void set_label(std::string_view xpath, std::optional<std::string_view> value);
@@ -432,6 +436,64 @@ namespace doclang::native
         throw std::invalid_argument("ambiguous element head");
       }
     return head_properties(host, head);
+  }
+  inline std::optional<quad_type> dclg_document::quad(std::string_view xpath) const
+  {
+    const auto host = require_element(canonical_path(xpath));
+    const auto selected = version().value_or(default_doclang_version);
+    if(!has_element_head(host.name(), selected))
+      {
+        return std::nullopt;
+      }
+    const auto block = geometry_detail::read_block(host, selected);
+    if(block.points)
+      {
+        geometry_detail::validate_quad(root(), block);
+      }
+    return block.points;
+  }
+  inline void dclg_document::set_quad(std::string_view xpath,
+                                      const std::optional<quad_type>& points,
+                                      const std::optional<quad_type>& resolutions)
+  {
+    const auto host = require_element(canonical_path(xpath));
+    const auto selected = version().value_or(default_doclang_version);
+    if(!has_element_head(host.name(), selected))
+      {
+        throw std::invalid_argument("expected an element with a DocLang head");
+      }
+    auto block = geometry_detail::read_block(host, selected);
+    if(!points && resolutions)
+      {
+        throw std::invalid_argument("resolutions require quad points");
+      }
+    if(points && selected.minor < 12)
+      {
+        throw std::invalid_argument("quadrilaterals require DocLang 0.12");
+      }
+    bool changed = block.points != points;
+    block.points = points;
+    if(resolutions)
+      {
+        for(std::size_t i = 0; i < resolutions->size(); ++i)
+          {
+            changed |= block.resolutions[i] != (*resolutions)[i];
+            block.resolutions[i] = (*resolutions)[i];
+          }
+      }
+    if(points)
+      {
+        geometry_detail::validate_quad(root(), block);
+      }
+    if(changed)
+      {
+        std::string serialized;
+        if(dirty)
+          {
+            serialized = serialize_xml(xml_doc);
+          }
+        commit_xml(geometry_detail::patch_quad(dirty ? serialized : raw_dclg, host, block));
+      }
   }
   inline void dclg_document::commit_xml(std::string candidate)
   {

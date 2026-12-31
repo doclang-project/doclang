@@ -392,6 +392,23 @@ namespace doclang::native
              + msecs;
     }
 
+    // Page y increases downwards. Every turn, including the closing ones, must be positive.
+    inline bool clockwise_quad(const std::array<double, 8>& coords)
+    {
+      for(std::size_t a = 0; a < coords.size(); a += 2)
+        {
+          const auto b = (a + 2) % coords.size();
+          const auto c = (b + 2) % coords.size();
+          const double turn = (coords[b] - coords[a]) * (coords[c + 1] - coords[b + 1])
+                              - (coords[b + 1] - coords[a + 1]) * (coords[c] - coords[b]);
+          if(not(turn > 0))
+            {
+              return false;
+            }
+        }
+      return true;
+    }
+
     inline void validate_location_block(pugi::xml_node first, pugi::xml_node root,
                                         doclang_version version, bool accept_empty_namespace,
                                         std::vector<validation_issue>& issues)
@@ -438,19 +455,10 @@ namespace doclang::native
           return;
         }
 
-      // Page y increases downwards. Every turn, including the closing ones, must be positive.
-      for(std::size_t a = 0; a < coords.size(); a += 2)
+      if(!clockwise_quad(coords))
         {
-          const auto b = (a + 2) % coords.size();
-          const auto c = (b + 2) % coords.size();
-          const double turn = (coords[b] - coords[a]) * (coords[c + 1] - coords[b + 1])
-                              - (coords[b + 1] - coords[a + 1]) * (coords[c] - coords[b]);
-          if(not(turn > 0))
-            {
-              add(issues, "location-block-convexity", first,
-                  "Location corners must form a strictly convex clockwise quadrilateral.");
-              break;
-            }
+          add(issues, "location-block-convexity", first,
+              "Location corners must form a strictly convex clockwise quadrilateral.");
         }
     }
 

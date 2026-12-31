@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import TypedDict
 
+Quad = tuple[tuple[int, int], tuple[int, int], tuple[int, int], tuple[int, int]]
+"""Clockwise corners starting at the upright content's top left, in raw coordinates."""
+
 
 class ElementHead(TypedDict):
     heading_level: int | None

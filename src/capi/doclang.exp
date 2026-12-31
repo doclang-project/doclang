@@ -31,6 +31,7 @@ _dclg_document_node_at
 _dclg_document_nodes
 _dclg_document_page_number
 _dclg_document_prepend_child
+_dclg_document_quad
 _dclg_document_read_xml
 _dclg_document_release
 _dclg_document_replace
@@ -41,6 +42,7 @@ _dclg_document_set_heading_level
 _dclg_document_set_label
 _dclg_document_set_picture_classification
 _dclg_document_set_picture_tabular
+_dclg_document_set_quad
 _dclg_document_undo
 _dclg_document_valid
 _dclg_document_validate

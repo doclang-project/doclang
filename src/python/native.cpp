@@ -705,6 +705,22 @@ namespace
               return box(doc.bounding_box(path));
             },
             "xpath"_a)
+        .def(
+            "quad",
+            [](const DoclangDocument& doc, std::string_view xpath) -> nb::object {
+              if(auto q = doc.quad(xpath))
+                {
+                  return nb::make_tuple((*q)[0], (*q)[1], (*q)[2], (*q)[3]);
+                }
+              return nb::none();
+            },
+            "xpath"_a,
+            "Return four raw (x, y) pairs in clockwise reading order, or None for a box or no "
+            "location.")
+        .def("set_quad", &DoclangDocument::set_quad, "xpath"_a, "points"_a.none(), nb::kw_only(),
+             "resolutions"_a = nb::none(),
+             "Set a DocLang 0.12 quad in clockwise order or clear a quad with None. "
+             "Omit resolutions to preserve existing quad scales or use the document defaults.")
         .def("page_number", &DoclangDocument::page_number, "xpath"_a)
         .def("iterate_items", &DoclangDocument::iterate_items, "xpath"_a = nb::none())
         .def("iterate_items_on_page", &DoclangDocument::iterate_items_on_page, "page_no"_a)

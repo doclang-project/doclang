@@ -261,6 +261,27 @@ unsafe extern "C" {
         present: *mut u8,
     ) -> dclg_status;
 }
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_quad {
+    pub points: [[i64; 2usize]; 4usize],
+}
+unsafe extern "C" {
+    pub fn dclg_document_quad(
+        doc: *const dclg_document,
+        xpath: dclg_span,
+        out: *mut dclg_quad,
+        present: *mut u8,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_set_quad(
+        doc: *mut dclg_document,
+        xpath: dclg_span,
+        points: *const dclg_quad,
+        resolutions: *const dclg_quad,
+    ) -> dclg_status;
+}
 unsafe extern "C" {
     pub fn dclg_document_page_number(
         doc: *mut dclg_document,

@@ -124,6 +124,30 @@ int main()
     CHECK(index.item_text("/doclang[1]/track[1]/voice[1]") == "Try y next");
     CHECK_THROWS_AS(index.item_text("/doclang[1]/list[1]"), OutOfRange);
   }
+  {
+    DoclangXDocument doc;
+    doc.read(test_support::fixture("../conformance/quad.dclg").string());
+    const auto path = "/doclang[1]/text[1]";
+    const auto box = "/doclang[1]/text[2]";
+    const Quad corners{ { { 42, 10 }, { 50, 18 }, { 32, 36 }, { 24, 28 } } };
+    CHECK(doc.quad(path) == corners && !doc.quad(box));
+    const auto before = doc.revision();
+    doc.set_quad(path, corners);
+    doc.set_quad(box, std::nullopt);
+    CHECK_THROWS_AS(doc.set_quad(box, Quad{}), InvalidArgument);
+    CHECK(doc.revision() == before);
+    const Quad mixed{ { { 100, 10 }, { 80, 10 }, { 80, 80 }, { 10, 80 } } };
+    const Quad scales{ { { 1000, 100 }, { 100, 100 }, { 100, 100 }, { 100, 100 } } };
+    doc.set_quad(box, mixed, scales);
+    CHECK(doc.quad(box) == mixed && doc.validate().ok());
+    const BoundingBox bounds{ 10, 10, 80, 80 };
+    CHECK(doc.bounding_box(box) == bounds);
+    DoclangDocument copy(doc.xml());
+    copy.set_quad(box, mixed);
+    CHECK(copy.quad(box) == mixed && copy.xml() == doc.xml());
+    copy.set_quad(box, std::nullopt);
+    CHECK(!copy.quad(box) && !copy.bounding_box(box) && copy.at(box) == "Box");
+  }
   const auto virtuals = test_support::cases("virtual");
   CHECK(virtuals.size() == 5);
   for(const auto& row : virtuals)

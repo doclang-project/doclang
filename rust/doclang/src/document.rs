@@ -15,6 +15,10 @@ impl Clone for DoclangDocument {
     }
 }
 
+/// Four raw (x, y) pairs clockwise from the content's upright top left.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Quad(pub [[i64; 2]; 4]);
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BoundingBox(pub [f32; 4]);
 impl From<sys::dclg_box> for BoundingBox {
@@ -165,6 +169,34 @@ impl DoclangDocument {
         };
         let present = output!(dclg_document_bounding_box(self.ptr(), span(xpath), &mut b));
         Ok((present != 0).then(|| b.into()))
+    }
+    /// A box or an element without locations has no quad.
+    pub fn quad(&self, xpath: &str) -> Result<Option<Quad>> {
+        let mut raw = sys::dclg_quad {
+            points: [[0; 2]; 4],
+        };
+        let present = output!(dclg_document_quad(self.ptr(), span(xpath), &mut raw));
+        Ok((present != 0).then_some(Quad(raw.points)))
+    }
+    /// Set a DocLang 0.12 quad or remove just a quad with `None`.
+    /// Omit resolutions to retain the old quad's scales or use document defaults.
+    pub fn set_quad(
+        &self,
+        xpath: &str,
+        points: Option<Quad>,
+        resolutions: Option<Quad>,
+    ) -> Result<()> {
+        let raw = points.map(|q| sys::dclg_quad { points: q.0 });
+        let scales = resolutions.map(|q| sys::dclg_quad { points: q.0 });
+        // SAFETY: both optional inputs are borrowed only through this call.
+        unsafe {
+            check(sys::dclg_document_set_quad(
+                self.ptr(),
+                span(xpath),
+                optional(&raw),
+                optional(&scales),
+            ))
+        }
     }
     pub fn page_number(&self, xpath: &str) -> Result<Option<usize>> {
         let mut n = 0;

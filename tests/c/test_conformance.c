@@ -391,6 +391,46 @@ static int shared_index(void)
   dclg_index_release(index);
   return 0;
 }
+static int quad_geometry(void)
+{
+  dclx_document* doc = NULL;
+  const dclg_span text = span("/doclang[1]/text[1]");
+  const dclg_span box = span("/doclang[1]/text[2]");
+  const dclg_quad rotated = { { { 42, 10 }, { 50, 18 }, { 32, 36 }, { 24, 28 } } };
+  const dclg_quad mixed = { { { 100, 10 }, { 80, 10 }, { 80, 80 }, { 10, 80 } } };
+  const dclg_quad scales = { { { 1000, 100 }, { 100, 100 }, { 100, 100 }, { 100, 100 } } };
+  dclg_quad value;
+  dclg_box bounds;
+  uint8_t present = 0;
+  size_t before = 0, after = 0;
+  CHECK(dclx_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &doc)
+        == DCLG_OK);
+  CHECK(dclx_document_read(doc, span(FIXTURE "quad.dclg"), NULL) == DCLG_OK);
+  CHECK(dclg_document_quad(doc, text, &value, &present) == DCLG_OK && present);
+  CHECK(!memcmp(value.points, rotated.points, sizeof(value.points)));
+  CHECK(dclg_document_quad(doc, box, &value, &present) == DCLG_OK && !present
+        && !value.points[0][0]);
+  CHECK(dclg_document_revision(doc, &before) == DCLG_OK);
+  CHECK(dclg_document_set_quad(doc, box, NULL, NULL) == DCLG_OK);
+  CHECK(dclg_document_set_quad(doc, box, NULL, &scales) == DCLG_INVALID_ARGUMENT);
+  CHECK(dclg_document_set_quad(doc, box, &mixed, NULL) == DCLG_INVALID_ARGUMENT);
+  CHECK(dclg_document_revision(doc, &after) == DCLG_OK && before == after);
+  CHECK(dclg_document_set_quad(doc, box, &mixed, &scales) == DCLG_OK);
+  CHECK(dclg_document_quad(doc, box, &value, &present) == DCLG_OK && present);
+  CHECK(!memcmp(value.points, mixed.points, sizeof(value.points)));
+  CHECK(dclg_document_bounding_box(doc, box, &bounds, &present) == DCLG_OK && present
+        && bounds.x0 == 10 && bounds.x1 == 80);
+  CHECK(dclg_document_set_quad(doc, box, NULL, NULL) == DCLG_OK);
+  CHECK(dclg_document_bounding_box(doc, box, &bounds, &present) == DCLG_OK && !present);
+  CHECK(dclg_document_quad(NULL, text, &value, &present) == DCLG_INVALID_ARGUMENT && !present);
+  CHECK(dclg_document_quad(doc, text, NULL, &present) == DCLG_INVALID_ARGUMENT);
+  CHECK(dclg_document_quad(doc, text, &value, NULL) == DCLG_INVALID_ARGUMENT);
+  CHECK(dclg_document_set_quad(NULL, text, &rotated, NULL) == DCLG_INVALID_ARGUMENT);
+  CHECK(dclg_document_quad(doc, span("/doclang[1]/text[4]"), &value, &present)
+        == DCLG_OUT_OF_RANGE);
+  dclg_document_release(doc);
+  return 0;
+}
 static int complete_item(void)
 {
   dclx_document* doc = NULL;
@@ -545,6 +585,7 @@ int main(void)
         && !report);
   CHECK(!table_views());
   CHECK(!shared_index());
+  CHECK(!quad_geometry());
   CHECK(!complete_item());
   CHECK(!archive_diagnostics());
   CHECK(!producer_spellings());

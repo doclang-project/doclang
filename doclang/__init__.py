@@ -54,6 +54,7 @@ from doclang.types import (
     ElementHead,
     PartInfo,
     PropertyChange,
+    Quad,
     ValidationIssue,
 )
 from doclang.validation import UnsupportedVersionError, ValidationError, validate, validate_document
@@ -103,6 +104,7 @@ __all__ = [
     "PackagingError",
     "PartInfo",
     "PropertyChange",
+    "Quad",
     "SchematronBackendNotFound",
     "SchematronValidator",
     "SchematronViolation",

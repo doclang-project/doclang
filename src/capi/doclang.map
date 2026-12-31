@@ -33,6 +33,7 @@
     dclg_document_nodes;
     dclg_document_page_number;
     dclg_document_prepend_child;
+    dclg_document_quad;
     dclg_document_read_xml;
     dclg_document_release;
     dclg_document_replace;
@@ -43,6 +44,7 @@
     dclg_document_set_label;
     dclg_document_set_picture_classification;
     dclg_document_set_picture_tabular;
+    dclg_document_set_quad;
     dclg_document_undo;
     dclg_document_valid;
     dclg_document_validate;

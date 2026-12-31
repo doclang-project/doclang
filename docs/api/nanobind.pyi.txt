@@ -794,6 +794,16 @@ class DoclangDocument:
 
     def bounding_box(self, xpath: str) -> object: ...
 
+    def quad(self, xpath: str) -> object:
+        """
+        Return four raw (x, y) pairs in clockwise reading order, or None for a box or no location.
+        """
+
+    def set_quad(self, xpath: str, points: Sequence[tuple[int, int]] | None, *, resolutions: Sequence[tuple[int, int]] | None = None) -> None:
+        """
+        Set a DocLang 0.12 quad in clockwise order or clear a quad with None. Omit resolutions to preserve existing quad scales or use the document defaults.
+        """
+
     def page_number(self, xpath: str) -> int | None: ...
 
     def iterate_items(self, xpath: str | None = None) -> _DoclangIterator: ...

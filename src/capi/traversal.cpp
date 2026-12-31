@@ -24,6 +24,19 @@ struct dclg_nodes
 
 namespace
 {
+  std::optional<native::quad_type> coordinates(const dclg_quad* input)
+  {
+    if(!input)
+      {
+        return std::nullopt;
+      }
+    native::quad_type values{};
+    for(std::size_t i = 0; i < values.size(); ++i)
+      {
+        values[i] = input->points[i / 2][i % 2];
+      }
+    return values;
+  }
   dclg_box box(const native::bounding_box_type& b)
   {
     return { b.first.first, b.first.second, b.second.first, b.second.second };
@@ -83,6 +96,29 @@ extern "C"
           dest = box(*b);
           found = 1;
         }
+    });
+  }
+  dclg_status dclg_document_quad(const dclg_document* doc, dclg_span xpath, dclg_quad* out,
+                                 uint8_t* present)
+  {
+    return call([&] {
+      auto& dest = output(out);
+      auto& found = output(present);
+      if(auto points = required(doc).value->quad(text(xpath)))
+        {
+          for(std::size_t i = 0; i < points->size(); ++i)
+            {
+              dest.points[i / 2][i % 2] = (*points)[i];
+            }
+          found = 1;
+        }
+    });
+  }
+  dclg_status dclg_document_set_quad(dclg_document* doc, dclg_span xpath, const dclg_quad* points,
+                                     const dclg_quad* resolutions)
+  {
+    return call([&] {
+      required(doc).value->set_quad(text(xpath), coordinates(points), coordinates(resolutions));
     });
   }
   dclg_status dclg_document_page_number(dclg_document* doc, dclg_span xpath, size_t* out,

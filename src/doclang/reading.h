@@ -109,7 +109,7 @@ namespace doclang::native
   struct head_nodes
   {
     pugi::xml_node label, thread, xref, href, layer, location, description, summary, custom, body,
-        before_description;
+        before_location, before_description;
     bool ambiguous = false;
   };
   inline head_nodes parse_head(pugi::xml_node first, pugi::xml_node end = {})
@@ -125,6 +125,10 @@ namespace doclang::native
         if(slot)
           {
             *slot = n;
+          }
+        if(rank < 5)
+          {
+            nodes.before_location = n;
           }
         if(rank < 7)
           {

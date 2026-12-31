@@ -517,6 +517,41 @@ fn shared_rules() -> Result<()> {
 }
 
 #[test]
+fn quad_geometry() -> Result<()> {
+    let archive = DoclangXDocument::from_xml(include_str!("../../../tests/conformance/quad.dclg"))?;
+    let doc = archive.document();
+    let text = "/doclang[1]/text[1]";
+    let path = "/doclang[1]/text[2]";
+    let rotated = Quad([[42, 10], [50, 18], [32, 36], [24, 28]]);
+    assert_eq!(doc.quad(text)?, Some(rotated));
+    assert_eq!(doc.quad(path)?, None);
+    let rev = doc.revision()?;
+    doc.set_quad(path, None, None)?;
+    doc.set_quad(text, Some(rotated), None)?;
+    let mixed = Quad([[100, 10], [80, 10], [80, 80], [10, 80]]);
+    let scales = Quad([[1000, 100], [100, 100], [100, 100], [100, 100]]);
+    assert_eq!(
+        doc.set_quad(path, Some(mixed), None).unwrap_err().kind(),
+        ErrorKind::InvalidArgument
+    );
+    assert_eq!(doc.revision()?, rev);
+    doc.set_quad(path, Some(mixed), Some(scales))?;
+    assert_eq!(doc.quad(path)?, Some(mixed));
+    assert_eq!(
+        doc.bounding_box(path)?,
+        Some(BoundingBox([10., 10., 80., 80.]))
+    );
+    let copy = DoclangDocument::from_xml(&doc.xml()?)?;
+    copy.set_quad(path, Some(mixed), None)?;
+    assert_eq!(copy.quad(path)?, Some(mixed));
+    copy.set_quad(path, None, None)?;
+    assert_eq!(copy.quad(path)?, None);
+    assert_eq!(copy.bounding_box(path)?, None);
+    assert_eq!(copy.at(path, "text")?, "Box");
+    Ok(())
+}
+
+#[test]
 fn complete_item_readings() -> Result<()> {
     let index = DoclangDocument::from_xml(include_str!("../../../tests/conformance/items.dclg"))?
         .document_index()?;
