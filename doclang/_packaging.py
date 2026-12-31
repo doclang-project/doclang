@@ -710,6 +710,8 @@ def _check_csv(archive: zipfile.ZipFile, part: str) -> None:
             for key, value in fields.items():
                 if "\0" in value:
                     raise ValueError(f"Record {index} contains a NUL")
+                if key == "xpath" and (not value.startswith("/") or value.endswith("/") or "//" in value):
+                    raise ValueError(f"Expected an absolute element path in record {index}")
                 if key in {"ehash", "ihash", "char_i", "char_j", "count", "hash_i", "hash_j"}:
                     if not value.isascii() or not value.isdecimal():
                         raise ValueError(f"Invalid {key} in record {index}")

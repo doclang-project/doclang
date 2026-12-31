@@ -190,7 +190,39 @@ static int reading(const char* xml, const char* expected, const char* owners)
   dclg_document_release(toc);
   return 0;
 }
-static int matrix(const char* path, int language, int expected_rows)
+static int virtual_reading(const char* host, const char* body, const char* first,
+                           const char* second)
+{
+  dclg_document* doc = NULL;
+  dclg_buffer* result = NULL;
+  char xml[8192], path[256], expected[4096];
+  const int chart = !strcmp(host, "tabular");
+  int n = snprintf(xml, sizeof(xml), "<doclang>%s<%s>%s</%s>%s</doclang>",
+                   chart ? "<picture class=\"chart\">" : "", host, body, host,
+                   chart ? "</picture>" : "");
+  CHECK(n > 0 && (size_t)n < sizeof(xml));
+  CHECK(dclg_document_empty(&doc) == DCLG_OK);
+  CHECK(dclg_document_read_xml(doc, xml, (size_t)n) == DCLG_OK);
+  n = snprintf(path, sizeof(path), "/doclang[1]%s/%s[1]", chart ? "/picture[1]" : "", host);
+  CHECK(n > 0 && (size_t)n < sizeof(path));
+  CHECK(dclg_document_at(doc, span(path), span("text"), &result) == DCLG_OK);
+  dclg_document_release(doc);
+  n = snprintf(expected, sizeof(expected), "%s\n%s", first, second);
+  CHECK(n > 0 && (size_t)n < sizeof(expected));
+  const dclg_span text = { dclg_buffer_data(result), dclg_buffer_size(result) };
+  CHECK(same(text, expected));
+  dclg_buffer_release(result);
+  return 0;
+}
+
+enum matrix_kind
+{
+  language_pair,
+  assertion_pair,
+  reading_case,
+  virtual_case
+};
+static int matrix(const char* path, enum matrix_kind kind, int expected_rows)
 {
   FILE* f = fopen(path, "rb");
   char row[4096], xml[8192];
@@ -203,7 +235,7 @@ static int matrix(const char* path, int language, int expected_rows)
       char* a = strtok(NULL, "\t");
       char* b = strtok(NULL, "\t\r\n");
       CHECK(key && a && b);
-      if(language)
+      if(kind == language_pair || kind == assertion_pair)
         {
           for(int i = 0; i < 2; i++)
             {
@@ -211,11 +243,33 @@ static int matrix(const char* path, int language, int expected_rows)
               dclg_report_view info;
               dclg_validation_info context;
               snprintf(xml, sizeof(xml), "<doclang version=\"0.12\">%s</doclang>", i ? b : a);
-              CHECK(dclg_validate_xml(span(xml), 0, &report) == DCLG_OK);
-              CHECK(dclg_report_info(report, &context) == DCLG_OK && context.complete);
-              CHECK(dclg_report_get(report, &info) == DCLG_OK && info.ok == !i);
+              CHECK(dclg_validate_xml(span(xml), kind == assertion_pair ? DCLG_SCHEMATRON_ONLY : 0,
+                                      &report)
+                    == DCLG_OK);
+              CHECK(dclg_report_get(report, &info) == DCLG_OK);
+              if(kind == assertion_pair)
+                {
+                  int matched = 0;
+                  for(size_t j = 0; j < info.schematron_count; ++j)
+                    {
+                      dclg_schematron_issue issue;
+                      CHECK(dclg_report_schematron(report, j, &issue) == DCLG_OK);
+                      matched |= same(issue.assertion, key);
+                    }
+                  CHECK(matched == i);
+                }
+              else
+                {
+                  CHECK(dclg_report_info(report, &context) == DCLG_OK && context.complete);
+                  CHECK(info.ok == !i);
+                }
               dclg_report_release(report);
             }
+        }
+      else if(kind == virtual_case)
+        {
+          char* last = strtok(NULL, "\r\n");
+          CHECK(last && !virtual_reading(key, a, b, last));
         }
       else
         {
@@ -464,8 +518,10 @@ int main(void)
   CHECK(!archive_diagnostics());
   CHECK(!producer_spellings());
   CHECK(!original());
-  CHECK(!matrix(FIXTURE "readings.tsv", 0, 14));
-  CHECK(!matrix(FIXTURE "language.tsv", 1, 69));
-  CHECK(!matrix(FIXTURE "contexts.tsv", 1, 24));
+  CHECK(!matrix(FIXTURE "readings.tsv", reading_case, 14));
+  CHECK(!matrix(FIXTURE "virtual.tsv", virtual_case, 5));
+  CHECK(!matrix(FIXTURE "validation.tsv", assertion_pair, 30));
+  CHECK(!matrix(FIXTURE "language.tsv", language_pair, 69));
+  CHECK(!matrix(FIXTURE "contexts.tsv", language_pair, 24));
   return 0;
 }

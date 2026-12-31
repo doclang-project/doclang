@@ -517,6 +517,31 @@ fn shared_rules() -> Result<()> {
 }
 
 #[test]
+fn virtual_readings() -> Result<()> {
+    let mut count = 0;
+    for row in include_str!("../../../tests/conformance/virtual.tsv")
+        .lines()
+        .skip(1)
+    {
+        let [host, body, first, second] = row.split('\t').collect::<Vec<_>>().try_into().unwrap();
+        let mut value = format!("<{host}>{body}</{host}>");
+        let mut parent = "/doclang[1]";
+        if host == "tabular" {
+            value = format!(r#"<picture class="chart">{value}</picture>"#);
+            parent = "/doclang[1]/picture[1]";
+        }
+        let doc = DoclangDocument::from_xml(&format!("<doclang>{value}</doclang>"))?;
+        assert_eq!(
+            doc.at(&format!("{parent}/{host}[1]"), "text")?,
+            format!("{first}\n{second}")
+        );
+        count += 1;
+    }
+    assert_eq!(count, 5);
+    Ok(())
+}
+
+#[test]
 fn annex_and_readings() -> Result<()> {
     for row in [
         include_str!("../../../tests/conformance/language.tsv"),

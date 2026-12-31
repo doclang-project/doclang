@@ -110,6 +110,21 @@ int main()
             }
         }
     }
+  const auto virtuals = test_support::cases("virtual");
+  CHECK(virtuals.size() == 5);
+  for(const auto& row : virtuals)
+    {
+      const auto& host = row[0];
+      auto body = "<" + host + ">" + row[1] + "</" + host + ">";
+      std::string parent = "/doclang[1]";
+      if(host == "tabular")
+        {
+          body = "<picture class=\"chart\">" + body + "</picture>";
+          parent += "/picture[1]";
+        }
+      DoclangDocument doc("<doclang>" + body + "</doclang>");
+      CHECK(doc.at(parent + "/" + host + "[1]", "text") == row[2] + "\n" + row[3]);
+    }
   const auto h = "/doclang[1]/heading[1]";
   for(auto& row : test_support::cases("readings"))
     {

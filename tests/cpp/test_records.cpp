@@ -56,9 +56,9 @@ namespace
     error.clear();
     CHECK(!load_properties_csv("type,xpath,label,confidence\na,b,c\n", properties, error));
     CHECK(error.find("width") != std::string::npos);
-    CHECK_THROWS_AS(
-        load_properties_csv("type,xpath,label,confidence\na,b,c,NaN\n", properties, error),
-        std::invalid_argument);
+    CHECK_THROWS_AS(load_properties_csv("type,xpath,label,confidence\na,/doclang[1],c,NaN\n",
+                                        properties, error),
+                    std::invalid_argument);
   }
 
   void vocabulary_hash_and_version()

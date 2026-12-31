@@ -383,6 +383,17 @@ namespace doclang::native
     return value;
   }
 
+  // Annex B requires an absolute element path. A producer may use a different
+  // XPath spelling. Preserve imported strings and require the indexed SDK form
+  // when authoring a new table.
+  inline void check_annotation_path(std::string_view value)
+  {
+    if(!value.starts_with('/') || value.ends_with('/') || value.find("//") != value.npos)
+      {
+        throw std::invalid_argument("expected an absolute annotation element path");
+      }
+  }
+
   inline bool load_properties_csv(std::string_view csv, std::vector<base_property>& properties,
                                   std::string& error)
   {
@@ -400,6 +411,7 @@ namespace doclang::native
             error = "unexpected row width in " + PROPERTIES_CSV;
             return false;
           }
+        check_annotation_path(row[1]);
         properties.emplace_back(row[0], row[1], row[2], parse_float_cell(row[3]));
       }
     return true;
@@ -422,6 +434,7 @@ namespace doclang::native
             error = "unexpected row width in " + INSTANCES_CSV;
             return false;
           }
+        check_annotation_path(row[2]);
         const auto start = parse_integral_cell<base_types::ind_type>(row[6]);
         const auto end = parse_integral_cell<base_types::ind_type>(row[7]);
         if(end < start)

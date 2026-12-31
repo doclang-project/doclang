@@ -43,8 +43,8 @@ namespace
 
   native::base_property record(const dclg_property_view& row)
   {
-    return { field_text(row.type), field_text(row.xpath), field_text(row.label),
-             score(row.confidence) };
+    return { field_text(row.type), native::canonical_path(field_text(row.xpath)),
+             field_text(row.label), score(row.confidence) };
   }
 
   native::base_instance record(const dclg_instance_view& row)
@@ -55,7 +55,7 @@ namespace
       }
     return { field_text(row.type),
              field_text(row.subtype),
-             field_text(row.xpath),
+             native::canonical_path(field_text(row.xpath)),
              score(row.conf),
              row.ehash,
              row.ihash,

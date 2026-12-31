@@ -51,6 +51,10 @@ namespace
     p.append_relation(relation);
     auto alias = p;
     auto old = p.properties();
+    auto invalid = property;
+    invalid.xpath = "/doclang[1]/text[0]";
+    CHECK_THROWS_AS(p.set_properties({ property, invalid }), InvalidArgument);
+    CHECK(p.properties() == old);
     property.label = "metal, \"alloy\"\n鉄";
     alias.update_property(0, property);
     CHECK(old[0].label == "材料" && p.properties()[0] == property);

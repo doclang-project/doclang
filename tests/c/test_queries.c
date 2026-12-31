@@ -57,6 +57,9 @@ int main(void)
   CHECK(dclx_document_set_instances(doc, NULL, 1) == DCLG_INVALID_ARGUMENT);
   CHECK(dclx_document_append_instance(doc, NULL) == DCLG_INVALID_ARGUMENT);
   dclg_instance_view batch[2] = { row, row };
+  batch[1].xpath = span("text[1]");
+  CHECK(dclx_document_set_instances(doc, batch, 2) == DCLG_INVALID_ARGUMENT);
+  batch[1].xpath = row.xpath;
   batch[1].name.data = NULL;
   CHECK(dclx_document_set_instances(doc, batch, 2) == DCLG_INVALID_ARGUMENT);
   batch[1].name = span("\xff");

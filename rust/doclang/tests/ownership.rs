@@ -310,6 +310,13 @@ fn annotation_edits_are_owned_and_persisted() -> Result<()> {
     )?;
     let mut hits = dclx.instances()?;
     dclx.set_instances(&hits)?;
+    let mut invalid = hits[0].clone();
+    invalid.xpath = "text[1]".into();
+    assert_eq!(
+        dclx.update_instance(0, &invalid).unwrap_err().kind(),
+        ErrorKind::InvalidArgument
+    );
+    assert_eq!(dclx.instances()?, hits);
     hits[0].original = "Fe,Se".into();
     dclx.update_instance(0, &hits[0])?;
     let mut links = dclx.relations()?;

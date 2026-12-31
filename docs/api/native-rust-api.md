@@ -265,6 +265,8 @@ fn main() -> Result<()> {
 
 ## Edit annotation tables
 
+For property and instance rows, use an [absolute element path](../../spec.md#annotation-csv-headers). New rows accept indexed paths such as `/doclang[1]/text[1]` and [Docling paths](#apply-and-undo-a-batch) such as `/d:doclang/d:text[1]`. Both give the same canonical path. A bad path rejects the whole edit. Reading a table preserves the producer's absolute path spelling. Rewriting it uses the [SDK path parser](../../src/doclang/content.h). Check the target and the producer's offset convention separately.
+
 Each table supports full replacement and individual row edits. Each operation copies its input. Editing a query result changes your local copy until you pass it back to the document.
 
 | Table | Create or replace all rows | Append | Replace one row | Delete one row |
@@ -357,11 +359,11 @@ Read [annotations.dclx](../../tests/conformance/annotations.dclx) to reproduce t
 
 The [DCLX writer](../../src/doclang/io/writer.h) serializes only explicitly edited tables, including headers for empty tables. It also writes attached DCLG companions and omits cleared roles. To check whether a table has rows, inspect the counts in the overview or use the reader for that table.
 
-The [CSV reader](../../src/doclang/annotations.h#L387) expects the headers in their declared order, finite scores and unsigned decimal hashes. [Loading the archive](../../src/doclang/annotations.h#L488) reports malformed rows. The generic attachment setter rejects reserved annotation paths.
+The [CSV reader](../../src/doclang/annotations.h#L398) expects the headers in their declared order, finite scores and unsigned decimal hashes. [Loading the archive](../../src/doclang/annotations.h#L501) reports malformed rows. The generic attachment setter rejects reserved annotation paths.
 
 ### Fields and filters
 
-Each file lives under `annotations/`. Reads return independent snapshots. See the [CSV readers](../../src/doclang/annotations.h#L387) and [serialization code](../../src/doclang/annotations.h#L579).
+Each file lives under `annotations/`. Reads return independent snapshots. See the [CSV readers](../../src/doclang/annotations.h#L398) and [serialization code](../../src/doclang/annotations.h#L592).
 
 | Table and readers | Returned fields | Accepted filters |
 | --- | --- | --- |

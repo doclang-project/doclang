@@ -42,7 +42,7 @@ namespace test_support
           {
             fields.push_back(decode(value));
           }
-        CHECK(fields.size() == (file == "readings" ? 4 : 3));
+        CHECK(fields.size() == (file == "readings" || file == "virtual" ? 4 : 3));
       }
     CHECK(!result.empty());
     return result;

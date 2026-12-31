@@ -1,5 +1,6 @@
 ## Unreleased
 
+* Property and instance edits now reject unsupported paths before changing a table. Native and Python validators reject relative annotation paths. The four APIs share [virtual text examples](tests/conformance/virtual.tsv) and [semantic assertion pairs](tests/conformance/validation.tsv).
 * Native text, caption and list writers preserve significant whitespace. Caption edits keep cell metadata intact. Source and link setters escape new IRI references. Python packing escapes shared original paths in both OPC relationships and overrides.
 * Concurrent first reads of independent XML documents now initialize libxml2 once. This fixes an intermittent crash when decoding UTF-16 on macOS.
 * [Detailed DCLX reports](docs/api/native-py-api.md#check-an-archive-before-saving) expose XML and archive issues with their part, path and severity in C, C++, Python and Rust. A failed archive read discards partially loaded markup and annotation tables.

@@ -554,6 +554,24 @@ def annotated_parts(**annotations):
     return data
 
 
+def test_imported_absolute_paths_keep_their_spelling_until_rewritten(tmp_path):
+    path = "/d:doclang/d:heading[01]"
+    data = annotated_parts(**{"properties.csv": PROPERTIES.replace(H, path)})
+    file = tmp_path / "paths.dclx"
+    original = archive(data)
+    file.write_bytes(original)
+    validate(file)
+    doc = DoclangXDocument()
+    assert doc.read_bytes(original), doc.last_error()
+    assert doc.properties()[0]["xpath"] == path
+    assert doc.write_updated_bytes() == original
+    doc.set_properties(doc.properties())
+    assert doc.properties()[0]["xpath"] == H
+    copy = DoclangXDocument()
+    assert copy.read_bytes(doc.write_updated_bytes())
+    assert copy.properties() == doc.properties()
+
+
 def test_annex_b_optional_parts(tmp_path):
     data = annotated_parts(**ANNOTATIONS)
     data["governance/policy.abc"] = b"arbitrary"
@@ -573,6 +591,10 @@ def test_annex_b_optional_parts(tmp_path):
 @pytest.mark.parametrize(
     ("filename", "value"),
     [
+        ("properties.csv", PROPERTIES.replace(H, "heading[1]")),
+        ("instances.csv", INSTANCES.replace(H, "")),
+        ("instances.csv", INSTANCES.replace(H, "//heading[1]")),
+        ("properties.csv", PROPERTIES.replace(H, H + "/")),
         ("properties.csv", PROPERTIES.replace("label,confidence", "confidence,label")),
         ("properties.csv", PROPERTIES.replace("1.25", "inf")),
         ("properties.csv", PROPERTIES + 'x,y,"unclosed'),

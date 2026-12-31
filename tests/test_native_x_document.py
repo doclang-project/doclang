@@ -569,6 +569,22 @@ def test_annotation_edits(plural, singular, field, replacement):
     assert read() == []
 
 
+@pytest.mark.parametrize("table", ["properties", "instances"])
+@pytest.mark.parametrize(
+    "invalid", ["", "heading[1]", "/doclang[1]/text[0]", "/d:doclang/f:text[1]", "/doclang[1]/text()[1]"]
+)
+def test_invalid_annotation_path_is_atomic(table, invalid):
+    doc = DocLangXDocument()
+    assert doc.read(str(Path(__file__).parent / "conformance" / "annotations.dclx"))
+    read = getattr(doc, table)
+    values = read()
+    before = doc.write_updated_bytes()
+    with pytest.raises(ValueError):
+        getattr(doc, "set_" + table)([*values, {**values[0], "xpath": invalid}])
+    assert read() == values
+    assert doc.write_updated_bytes() == before
+
+
 def test_annotation_validation_and_review():
     doc = DocLangXDocument()
     assert doc.read(str(Path(__file__).parent / "conformance" / "annotations.dclx"))
