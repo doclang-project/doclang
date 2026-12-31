@@ -10,6 +10,7 @@ struct dclg_report
 {
   native::validation_report data;
   std::string first = data.first_error();
+  std::vector<native::diagnostic> issues = data.issues();
 };
 
 namespace
@@ -23,6 +24,21 @@ namespace
       }
     return { bool(flags & DCLG_ALLOW_EMPTY_NAMESPACE), bool(flags & DCLG_XSD_ONLY),
              bool(flags & DCLG_SCHEMATRON_ONLY) };
+  }
+  native::validation_options selected(const dclg_validation_options* input)
+  {
+    if(!input)
+      {
+        return {};
+      }
+    if(input->struct_size < sizeof(dclg_validation_options) || input->tolerant > 1)
+      {
+        throw std::invalid_argument("invalid validation options");
+      }
+    auto value = options(input->flags);
+    value.spec_version = text(input->spec_version);
+    value.strict = !input->tolerant;
+    return value;
   }
   native::insertion_site site(uint32_t kind, dclg_span xpath)
   {
@@ -47,6 +63,40 @@ namespace
 
 extern "C"
 {
+  dclg_status dclg_validate_xml_with(dclg_span xml, const dclg_validation_options* input,
+                                     dclg_report** out)
+  {
+    return result(out, [&] {
+      return new dclg_report{ native::validate_doclang_xml(bytes(xml), selected(input)) };
+    });
+  }
+  dclg_status dclg_document_validate_with(const dclg_document* doc,
+                                          const dclg_validation_options* input, dclg_report** out)
+  {
+    return result(
+        out, [&] { return new dclg_report{ required(doc).value->validate(selected(input)) }; });
+  }
+  dclg_status dclg_report_info(const dclg_report* report, dclg_validation_info* out)
+  {
+    return call([&] {
+      auto& info = output(out);
+      const auto& r = required(report);
+      const auto& d = r.data;
+      info = { view(d.declared), view(d.requested), view(d.effective),
+               r.issues.size(),  d.has_declaration, d.loaded,
+               d.complete,       d.xsd_checked,     d.rules_checked };
+    });
+  }
+  dclg_status dclg_report_issue(const dclg_report* report, size_t index, dclg_issue* out)
+  {
+    return call([&] {
+      auto& info = output(out);
+      const auto& i = required(report).issues.at(index);
+      info = { view(i.code),         view(i.severity), view(i.phase),
+               view(i.spec_version), view(i.part),     view(i.xpath),
+               view(i.message),      i.line,           i.column };
+    });
+  }
   dclg_status dclg_validate_xml(dclg_span xml, uint32_t flags, dclg_report** out)
   {
     return result(out, [&] {

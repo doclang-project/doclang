@@ -79,60 +79,82 @@ namespace doclang::native
 
   namespace detail
   {
+    struct location_data
+    {
+      std::vector<double> points;
+      std::vector<double> resolutions;
+      std::array<float, 4> bounds{};
+    };
+
+    // Keep unscaled points and per-coordinate resolutions alongside the
+    // envelope. With mixed scales the envelope uses the document's axes.
+    inline std::optional<location_data> locations(pugi::xml_node node, pugi::xml_node first = {})
+    {
+      const auto root = node.root().child("doclang");
+      auto loc = first ? first : property(node, "location");
+      location_data data;
+      for(; loc && std::string_view(loc.name()) == "location";
+          loc = validation_detail::next_element(loc))
+        {
+          if(data.points.size() == 8)
+            {
+              return {};
+            }
+          double value = validation_detail::number(loc.attribute("value").value());
+          double res = validation_detail::coordinate_resolution(loc, root,
+                                                                data.points.size() % 2 == 0, true);
+          if(!std::isfinite(value) || !(res > 0) || !std::isfinite(res))
+            {
+              return {};
+            }
+          data.points.push_back(value);
+          data.resolutions.push_back(res);
+        }
+      if(data.points.size() != 4 && data.points.size() != 8)
+        {
+          return {};
+        }
+      for(std::size_t axis = 0; axis < 2; ++axis)
+        {
+          double scale = data.resolutions[axis];
+          for(std::size_t i = axis; i < data.points.size(); i += 2)
+            {
+              if(data.resolutions[i] != scale)
+                {
+                  scale = validation_detail::default_limit(root, axis == 0, true);
+                  break;
+                }
+            }
+          double lo = std::numeric_limits<double>::infinity(), hi = -lo;
+          for(std::size_t i = axis; i < data.points.size(); i += 2)
+            {
+              double value = data.points[i] * (scale / data.resolutions[i]);
+              if(!std::isfinite(value) || std::abs(value) > std::numeric_limits<float>::max())
+                {
+                  return {};
+                }
+              lo = std::min(lo, value);
+              hi = std::max(hi, value);
+            }
+          data.bounds[axis] = static_cast<float>(lo);
+          data.bounds[axis + 2] = static_cast<float>(hi);
+        }
+      return data;
+    }
+
     inline std::optional<std::array<float, 4>> doclang_location_values(pugi::xml_node node,
                                                                        std::string* error = nullptr)
     {
-      std::array<float, 4> values{};
-      std::size_t count = 0;
-      for(pugi::xml_node location : node.children("location"))
-        {
-          const pugi::xml_attribute attribute = location.attribute("value");
-          if(count == values.size() or not attribute)
-            {
-              if(error)
-                {
-                  *error = "invalid DocLang bounding box at: ";
-                }
-              return std::nullopt;
-            }
-
-          const std::string token = attribute.value();
-          std::size_t parsed = 0;
-          try
-            {
-              values[count] = std::stof(token, &parsed);
-            }
-          catch(const std::exception&)
-            {
-              if(error)
-                {
-                  *error = "invalid DocLang bounding box at: ";
-                }
-              return std::nullopt;
-            }
-
-          if(parsed != token.size() or not std::isfinite(values[count]) or values[count] < 0
-             or values[count] > 1000)
-            {
-              if(error)
-                {
-                  *error = "invalid DocLang bounding box at: ";
-                }
-              return std::nullopt;
-            }
-          count += 1;
-        }
-
-      if(count != values.size())
+      auto location = locations(node);
+      if(!location)
         {
           if(error)
             {
-              *error = "DocLang bounding box requires four locations at: ";
+              *error = "invalid DocLang bounding box or missing four or eight locations at: ";
             }
-          return std::nullopt;
+          return {};
         }
-
-      return values;
+      return location->bounds;
     }
 
     inline std::optional<std::array<int, 4>>
@@ -145,7 +167,12 @@ namespace doclang::native
       std::array<int, 4> rounded{};
       for(std::size_t i = 0; i < rounded.size(); ++i)
         {
-          rounded[i] = static_cast<int>(std::lround((*values)[i]));
+          auto value = std::round(static_cast<double>((*values)[i]));
+          if(value < std::numeric_limits<int>::min() || value > std::numeric_limits<int>::max())
+            {
+              return {};
+            }
+          rounded[i] = static_cast<int>(value);
         }
       return rounded;
     }
@@ -191,25 +218,6 @@ namespace doclang::native
       return path;
     }
 
-    inline void append_list_item_text(pugi::xml_node node, std::string& text)
-    {
-      if(node.type() == pugi::node_pcdata or node.type() == pugi::node_cdata)
-        {
-          text += node.value();
-          return;
-        }
-
-      if(node.type() != pugi::node_element or std::string_view(node.name()) == "location"
-         or std::string_view(node.name()) == "marker")
-        {
-          return;
-        }
-
-      for(pugi::xml_node child : node.children())
-        {
-          append_list_item_text(child, text);
-        }
-    }
   }
 
   inline document_cursor::document_cursor(std::shared_ptr<dclg_document> value,
@@ -240,20 +248,27 @@ namespace doclang::native
 
     pugi::xml_document fragment;
     pugi::xml_node item_node = fragment.append_child("list_item");
-    std::string text;
     for(pugi::xml_node node = delimiter; node and node != next_delimiter;
         node = node.next_sibling())
       {
         item_node.append_copy(node);
-        detail::append_list_item_text(node, text);
       }
 
     traversal_item item;
     item.name = "list_item";
     item.xml = serialize_node(item_node);
-    item.text = strip_content(text);
+    item.text = read_virtual(delimiter, next_delimiter, false).text;
 
-    auto values = detail::doclang_location_values(item_node);
+    auto first = delimiter.next_sibling();
+    while(first
+          && (trivia(first)
+              || (first.type() == pugi::node_element && head_property(first.name())
+                  && std::string_view(first.name()) != "location")))
+      {
+        first = first.next_sibling();
+      }
+    const auto item_location = first ? detail::locations(delimiter.parent(), first) : std::nullopt;
+    auto values = item_location ? std::optional(item_location->bounds) : std::nullopt;
     if(not values)
       {
         values = detail::doclang_location_values(delimiter);

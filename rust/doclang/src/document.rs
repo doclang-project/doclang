@@ -100,6 +100,16 @@ impl DoclangDocument {
     pub fn empty() -> Result<Self> {
         Ok(Self(owned!(dclg_document_release, dclg_document_empty())))
     }
+    pub fn empty_version(version: Version) -> Result<Self> {
+        let v = sys::dclg_version {
+            major: version.major,
+            minor: version.minor,
+        };
+        Ok(Self(owned!(
+            dclg_document_release,
+            dclg_document_empty_version(v)
+        )))
+    }
     pub fn from_xml(xml: &str) -> Result<Self> {
         let mut doc = Self::new()?;
         doc.read_xml(xml)?;

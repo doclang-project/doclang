@@ -14,6 +14,8 @@
 
 #include <pugixml.hpp>
 
+#include <doclang/reading.h>
+#include <doclang/version.h>
 #include <doclang/content.h>
 
 namespace doclang::native
@@ -146,6 +148,10 @@ namespace doclang::native
       result.push_back(root);
       for(std::size_t i = 0; i < result.size(); ++i)
         {
+          if(local_name(result[i]) == "custom")
+            {
+              continue;
+            }
           for(pugi::xml_node child : result[i].children())
             {
               if(child.type() == pugi::node_element)
@@ -327,7 +333,7 @@ namespace doclang::native
     }
 
     inline void validate_location_block(pugi::xml_node first, pugi::xml_node root,
-                                        bool accept_empty_namespace,
+                                        doclang_version version, bool accept_empty_namespace,
                                         std::vector<validation_issue>& issues)
     {
       std::array<double, 8> coords{};
@@ -337,9 +343,21 @@ namespace doclang::native
         {
           if(count < coords.size())
             {
-              coords[count]
-                  = number(node.attribute("value").value())
-                    / coordinate_resolution(node, root, count % 2 == 0, accept_empty_namespace);
+              const auto value = number(node.attribute("value").value());
+              const auto limit
+                  = coordinate_resolution(node, root, count % 2 == 0, accept_empty_namespace);
+              if(version.minor < 12 && !(value >= 0 && value < limit))
+                {
+                  add(issues, "location-value-range", node,
+                      "Coordinate " + std::string(node.attribute("value").value()) + " outside [0, "
+                          + std::to_string(limit) + ").");
+                }
+              if(!(limit > 0))
+                {
+                  add(issues, "location-resolution", node,
+                      "Effective resolution must be positive.");
+                }
+              coords[count] = value / limit;
             }
           ++count;
         }
@@ -352,10 +370,11 @@ namespace doclang::native
             }
           return;
         }
-      if(count != 8)
+      if(count != 8 || version.minor < 12)
         {
           add(issues, "location-block-size", first,
-              "A location block must contain four or eight coordinates.");
+              version.minor < 12 ? "A location block must contain four coordinates."
+                                 : "A location block must contain four or eight coordinates.");
           return;
         }
 
@@ -375,8 +394,55 @@ namespace doclang::native
         }
     }
 
+    // These are the patterns implemented by the native rule visitors. Check
+    // the selected resource, so a new pattern cannot silently appear covered.
+    inline bool supported_rules(std::string_view rules, doclang_version version)
+    {
+      static const std::set<std::string_view> known = { "list-structure",
+                                                        "table-structure",
+                                                        "table-rectangular-grid",
+                                                        "element-head-placement",
+                                                        "xref-href-mutual-exclusivity",
+                                                        "xref-thread-defined",
+                                                        "location-block",
+                                                        "location-value-range",
+                                                        "location-block-order",
+                                                        "thread-host-type-consistency",
+                                                        "list-virtual-text-element-head",
+                                                        "table-virtual-text-element-head",
+                                                        "field-structure-placement",
+                                                        "picture-body",
+                                                        "track-structure",
+                                                        "track-cue-block",
+                                                        "track-cue-block-timestamp-order",
+                                                        "track-cue-block-sequence",
+                                                        "track-chapter-strictly-increasing",
+                                                        "track-audio-requires-end",
+                                                        "track-virtual-text-element-head" };
+      constexpr std::string_view pattern = "<sch:pattern id=\"";
+      std::size_t count = 0;
+      while(true)
+        {
+          auto pos = rules.find(pattern);
+          if(pos == rules.npos)
+            {
+              break;
+            }
+          rules.remove_prefix(pos + pattern.size());
+          if(!known.contains(rules.substr(0, rules.find('"'))))
+            {
+              return false;
+            }
+          ++count;
+        }
+      return count
+             == (version.minor == 7    ? 13
+                 : version.minor <= 10 ? 19
+                 : version.minor == 11 ? 18
+                                       : 17);
+    }
     inline void validate_track(pugi::xml_node track, bool accept_empty_namespace,
-                               std::vector<validation_issue>& issues)
+                               doclang_version version, std::vector<validation_issue>& issues)
     {
       const auto first_body = first_body_element(track, accept_empty_namespace);
       if(first_body and not named(first_body, "cover", accept_empty_namespace)
@@ -410,11 +476,24 @@ namespace doclang::native
             }
         }
 
+      if(!first_bdiv)
+        {
+          for(auto child : track.children())
+            {
+              if(character_data(child) && !is_xml_whitespace(child.value()))
+                {
+                  add(issues, "track-structure", track,
+                      "A transcript requires a bdiv before its text.");
+                  break;
+                }
+            }
+        }
+      double previous = -1, chapter_time = -1;
       for(auto bdiv = first_bdiv; bdiv;)
         {
           pugi::xml_node next_bdiv;
           std::vector<pugi::xml_node> seconds;
-          bool audio = false;
+          bool audio = false, chapter = false;
           bool text_before_element = false;
           pugi::xml_node first_element;
           for(auto child = bdiv.next_sibling(); child; child = child.next_sibling())
@@ -435,6 +514,7 @@ namespace doclang::native
                       seconds.push_back(child);
                     }
                   audio = audio or named(child, "audio", accept_empty_namespace);
+                  chapter = chapter || named(child, "chapter", accept_empty_namespace);
                 }
               else if((child.type() == pugi::node_pcdata or child.type() == pugi::node_cdata)
                       and not first_element and not is_xml_whitespace(child.value()))
@@ -462,13 +542,95 @@ namespace doclang::native
               add(issues, "track-audio-requires-end", bdiv,
                   "A timed track cue block with audio must have an end time.");
             }
+          if(version.minor <= 10 && !seconds.empty())
+            {
+              auto start = timestamp_ms(seconds.front(), accept_empty_namespace);
+              if(start < previous)
+                {
+                  add(issues, "track-cue-block-sequence", bdiv,
+                      "Cue start precedes the previous start at " + std::to_string(previous)
+                          + " ms.");
+                }
+              if(chapter)
+                {
+                  if(start <= chapter_time)
+                    {
+                      add(issues, "track-chapter-strictly-increasing", bdiv,
+                          "Chapter times must strictly increase.");
+                    }
+                  chapter_time = start;
+                }
+              previous = start;
+            }
           bdiv = next_bdiv;
         }
     }
   }
 
-  inline std::vector<validation_issue> validate_schematron(const pugi::xml_document& document,
-                                                           bool allow_empty_namespace = false)
+  // Match the expanded name, then use local names internally so unqualified
+  // DocLang paths select the same nodes for a prefixed input. Leave custom
+  // payloads and the original byte buffer alone.
+  inline bool normalize_namespace(pugi::xml_document& doc, std::string& error)
+  {
+    auto root = doc.document_element();
+    auto base = validation_detail::namespace_uri(root);
+    if(!base.empty() && base != validation_detail::doclang_namespace)
+      {
+        error = "conflicting DocLang namespace: " + base;
+        return false;
+      }
+    std::vector<pugi::xml_node> pending{ root };
+    std::vector<pugi::xml_node> prefixed;
+    while(!pending.empty())
+      {
+        auto node = pending.back();
+        pending.pop_back();
+        auto name = std::string_view(node.name());
+        const auto uri = validation_detail::namespace_uri(node);
+        if((uri.empty() && (!base.empty() || name.find(':') != name.npos))
+           || (!uri.empty() && uri != validation_detail::doclang_namespace))
+          {
+            error = "conflicting DocLang namespace at " + std::string(name) + ": " + uri;
+            return false;
+          }
+        if(name.find(':') != name.npos)
+          {
+            prefixed.push_back(node);
+          }
+        if(validation_detail::local_name(node) == "custom")
+          {
+            continue;
+          }
+        for(auto child : node.children())
+          {
+            if(child.type() == pugi::node_element)
+              {
+                pending.push_back(child);
+              }
+          }
+      }
+    for(auto node : prefixed)
+      {
+        auto name = std::string(validation_detail::local_name(node));
+        if(!node.set_name(name.c_str()))
+          {
+            throw std::bad_alloc();
+          }
+        if(node.attribute("xmlns"))
+          {
+            node.attribute("xmlns") = validation_detail::doclang_namespace.data();
+          }
+      }
+    if(!prefixed.empty() && !root.attribute("xmlns"))
+      {
+        root.append_attribute("xmlns") = validation_detail::doclang_namespace.data();
+      }
+    return true;
+  }
+
+  inline std::vector<validation_issue>
+  validate_schematron(const pugi::xml_document& document, bool allow_empty_namespace = false,
+                      doclang_version version = default_doclang_version)
   {
     namespace detail = validation_detail;
     std::vector<validation_issue> issues;
@@ -493,9 +655,9 @@ namespace doclang::native
                             "List must have ldiv as first element after optional element head.");
               }
           }
-        if(detail::named(node, "track", accept_empty_namespace))
+        if(version.minor >= 8 && detail::named(node, "track", accept_empty_namespace))
           {
-            detail::validate_track(node, accept_empty_namespace, issues);
+            detail::validate_track(node, accept_empty_namespace, version, issues);
           }
       }
     for(const auto node : nodes)
@@ -555,11 +717,11 @@ namespace doclang::native
 
     // element-head-placement
     const std::set<std::string_view> head_hosts
-        = { "text",         "heading",       "code",        "formula",  "caption", "description",
-            "summary",      "page_header",   "page_footer", "footnote", "picture", "marker",
-            "field_region", "field_heading", "field_item",  "key",      "value",   "list",
-            "table",        "index",         "group",       "surface",  "track",   "voice",
-            "chapter",      "cover",         "frame",       "audio" };
+        = { "text",    "heading",      "code",          "formula",    "caption", "description",
+            "summary", "page_header",  "page_footer",   "footnote",   "picture", "marker",
+            "hint",    "field_region", "field_heading", "field_item", "key",     "value",
+            "list",    "table",        "index",         "group",      "surface", "track",
+            "voice",   "chapter",      "cover",         "frame",      "audio" };
     for(const auto node : nodes)
       {
         if(detail::namespace_uri(node) != detail::doclang_namespace
@@ -646,7 +808,7 @@ namespace doclang::native
            and not detail::named(detail::previous_element(node), "location",
                                  accept_empty_namespace))
           {
-            detail::validate_location_block(node, root, accept_empty_namespace, issues);
+            detail::validate_location_block(node, root, version, accept_empty_namespace, issues);
           }
       }
 
@@ -675,8 +837,9 @@ namespace doclang::native
     // Virtual text in transcript turns, list items and table cells.
     for(const auto node : nodes)
       {
-        if((detail::named(node, "bdiv", accept_empty_namespace)
-            or detail::named(node, "voice", accept_empty_namespace))
+        if(version.minor >= 11
+           && (detail::named(node, "bdiv", accept_empty_namespace)
+               or detail::named(node, "voice", accept_empty_namespace))
            and detail::named(node.parent(), "track", accept_empty_namespace))
           {
             auto stop = node.next_sibling();
@@ -736,6 +899,11 @@ namespace doclang::native
     // Field ancestry and the per-field-item key limit.
     for(const auto node : nodes)
       {
+        if(version.minor >= 12 && detail::named(node, "hint", accept_empty_namespace)
+           && !detail::has_ancestor(node, "field_region", accept_empty_namespace))
+          {
+            detail::add(issues, "hint-region", node, "A hint must be within a field_region.");
+          }
         if(detail::named(node, "field_heading", accept_empty_namespace)
            and not detail::has_ancestor(node, "field_region", accept_empty_namespace))
           {

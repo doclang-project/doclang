@@ -65,10 +65,10 @@
   <xs:element name="marker" type="dl:component_with_semantic_seq"/>
 
   <!-- ============================================ -->
-  <!-- HINT ELEMENT: contains an instance of formatting -->
+  <!-- HINT ELEMENT: field-scoped semantic element -->
   <!-- ============================================ -->
 
-  <xs:element name="hint" type="dl:formatting_cat"/>
+  <xs:element name="hint" type="dl:component_with_semantic_seq"/>
 
   <!-- ============================================ -->
   <!-- CHECKBOX ELEMENT: empty element with optional class attribute -->
@@ -254,12 +254,12 @@
   <!-- PICTURE ELEMENT: element_head + src + tabular (chart) + semantic body -->
   <!-- ============================================ -->
 
-  <xs:complexType name="picture_type" mixed="true">
+  <xs:complexType name="picture_type">
     <xs:sequence>
       <xs:group ref="dl:element_head"/>
       <xs:element ref="dl:src" minOccurs="0"/>
       <xs:element ref="dl:tabular" minOccurs="0"/>
-      <xs:group ref="dl:virtual_text_content" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:group ref="dl:top_level_cat" minOccurs="0" maxOccurs="unbounded"/>
     </xs:sequence>
     <xs:attribute name="class" use="optional" default="undefined">
       <xs:simpleType>
@@ -304,15 +304,13 @@
   </xs:group>
 
   <!-- ============================================ -->
-  <!-- HEADLESS_TXT: formatting, marker, hint, checkbox, redaction (no picture) -->
+  <!-- HEADLESS_TXT: formatting, checkbox, redaction (no picture) -->
   <!-- Reuses formatting_group -->
   <!-- ============================================ -->
 
   <xs:group name="headless_txt">
     <xs:choice>
       <xs:group ref="dl:formatting_group"/>
-      <xs:element ref="dl:marker"/>
-      <xs:element ref="dl:hint"/>
       <xs:element ref="dl:checkbox"/>
       <xs:element ref="dl:redaction"/>
     </xs:choice>
@@ -358,7 +356,7 @@
       <xs:group ref="dl:element_head"/>
       <xs:choice minOccurs="0" maxOccurs="unbounded">
         <xs:element ref="dl:content"/>
-        <xs:group ref="dl:headless"/>
+        <xs:group ref="dl:headless_txt"/>
       </xs:choice>
     </xs:sequence>
   </xs:complexType>
@@ -479,6 +477,8 @@
   <xs:group name="top_level_cat">
     <xs:choice>
       <xs:element ref="dl:text"/>
+      <xs:element ref="dl:marker"/>
+      <xs:element ref="dl:hint"/>
       <xs:element ref="dl:heading"/>
       <xs:element ref="dl:code"/>
       <xs:element ref="dl:formula"/>
@@ -626,13 +626,10 @@
   <!-- ============================================ -->
 
   <xs:element name="field_region">
-    <xs:complexType mixed="true">
+    <xs:complexType>
       <xs:sequence>
         <xs:group ref="dl:element_head"/>
-        <xs:choice minOccurs="0" maxOccurs="unbounded">
-          <xs:group ref="dl:headless_txt"/>
-          <xs:group ref="dl:top_level_cat"/>
-        </xs:choice>
+        <xs:group ref="dl:top_level_cat" minOccurs="0" maxOccurs="unbounded"/>
       </xs:sequence>
     </xs:complexType>
   </xs:element>
@@ -660,12 +657,13 @@
   <!-- ============================================ -->
 
   <xs:element name="field_item">
-    <xs:complexType mixed="true">
+    <xs:complexType>
       <xs:sequence>
         <xs:group ref="dl:element_head"/>
         <xs:choice minOccurs="0" maxOccurs="unbounded">
-          <xs:group ref="dl:headless_txt"/>
           <xs:group ref="dl:top_level_cat"/>
+          <!-- The form examples use an empty checkbox as a field control. -->
+          <xs:element ref="dl:checkbox"/>
         </xs:choice>
       </xs:sequence>
     </xs:complexType>
@@ -773,11 +771,11 @@
   <xs:element name="bdiv"><xs:complexType/></xs:element>
 
   <!-- FRAME / AUDIO: picture_type minus <tabular> and minus @class -->
-  <xs:complexType name="media_capture_type" mixed="true">
+  <xs:complexType name="media_capture_type">
     <xs:sequence>
       <xs:group ref="dl:element_head"/>
       <xs:element ref="dl:src" minOccurs="0"/>
-      <xs:group ref="dl:virtual_text_content" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:group ref="dl:top_level_cat" minOccurs="0" maxOccurs="unbounded"/>
     </xs:sequence>
   </xs:complexType>
   <xs:element name="frame" type="dl:media_capture_type"/>

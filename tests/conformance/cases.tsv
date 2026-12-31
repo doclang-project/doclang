@@ -1,5 +1,5 @@
 id	fixture	operation	arguments	outcome	expected
-doc.empty	empty	version	{}	ok	"0.7"
+doc.empty	empty	version	{}	ok	"0.12"
 doc.lookup	text	at	{"xpath":"/doclang[1]/text[1]"}	ok	"A"
 doc.missing	text	at	{"xpath":"/doclang[1]/text[2]"}	diagnostic	"not found"
 doc.reload	text	read_xml	{"xml":"<doclang>"}	rejected	{"valid":false,"xml":"","diagnostic":"could not parse DocLang XML"}

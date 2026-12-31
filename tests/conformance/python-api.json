@@ -1,5 +1,5 @@
 {
-  "version": "DoclangVersion('0.7')",
+  "version": "DoclangVersion('0.12')",
   "elements": {
     "audio": [
       0,
@@ -308,7 +308,7 @@
       "/doclang[1]/text[1]",
       {
         "name": "text",
-        "xml": "<text>É🙂</text>\n",
+        "xml": "<text>É🙂</text>",
         "text": "É🙂"
       },
       1,

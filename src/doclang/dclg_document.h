@@ -34,7 +34,7 @@ namespace doclang::native
     dclg_document();
 
     /* construction and state */
-    static dclg_document create_empty();
+    static dclg_document create_empty(doclang_version version = default_doclang_version);
     static std::uint64_t hash(std::string_view text);
     void clear();
 
@@ -153,13 +153,16 @@ namespace doclang::native
     last_error = std::move(msg);
   }
 
-  inline dclg_document dclg_document::create_empty()
+  inline dclg_document dclg_document::create_empty(doclang_version version)
   {
+    if(!supported_version(version))
+      {
+        throw std::invalid_argument("unsupported DocLang producer version " + version.to_string());
+      }
     dclg_document result;
     auto root = result.xml_doc.append_child(xml_name(element_tag::doclang));
     root.append_attribute(xml_name(attribute_name::xmlns)) = "https://www.doclang.ai/ns/v0";
-    root.append_attribute(xml_name(attribute_name::version))
-        = default_doclang_version.to_string().c_str();
+    root.append_attribute(xml_name(attribute_name::version)) = version.to_string().c_str();
     result.dirty = true;
     return result;
   }
@@ -171,7 +174,11 @@ namespace doclang::native
         return std::nullopt;
       }
     const auto attribute = root().attribute(xml_name(attribute_name::version));
-    return attribute ? doclang_version::parse(attribute.value()) : default_doclang_version;
+    if(!attribute)
+      {
+        return std::nullopt;
+      }
+    return doclang_version::parse(attribute.value());
   }
 
   inline std::uint64_t dclg_document::hash(std::string_view text)
@@ -192,16 +199,13 @@ namespace doclang::native
   {
     clear();
 
-    const auto result = xml_doc.load_buffer(dclg.data(), dclg.size(),
-                                            pugi::parse_default | pugi::parse_ws_pcdata);
-    if(not result)
+    if(!parse_document(xml_doc, dclg, last_error))
       {
-        std::stringstream ss;
-        ss << "could not parse DocLang XML: " << result.description() << " at offset "
-           << result.offset;
-
+        return false;
+      }
+    if(!normalize_namespace(xml_doc, last_error))
+      {
         xml_doc.reset();
-        last_error = ss.str();
         return false;
       }
 
@@ -562,51 +566,21 @@ namespace doclang::native
     return oss.str();
   }
 
-  inline std::string table_text_content(pugi::xml_node table)
+  inline std::string node_text_content(const dclg_document&, pugi::xml_node node)
   {
-    std::vector<std::string> values;
-
-    for(pugi::xml_node child : table.children())
-      {
-        if((child.type() == pugi::node_pcdata or child.type() == pugi::node_cdata)
-           and not is_xml_whitespace(child.value()))
-          {
-            values.push_back(strip_content(child.value()));
-          }
-      }
-
-    return join_doclang_text(values);
-  }
-
-  inline std::string picture_text_content(const dclg_document& doc, pugi::xml_node picture)
-  {
-    std::vector<std::string> values;
-
-    doc.iterate_picture_text(picture, [&](pugi::xml_node, pugi::xml_node text_node) {
-      values.push_back(strip_content(direct_text_content(text_node)));
-    });
-
-    return join_doclang_text(values);
-  }
-
-  inline std::string node_text_content(const dclg_document& doc, pugi::xml_node node)
-  {
-    if(node.type() == pugi::node_pcdata or node.type() == pugi::node_cdata)
-      {
-        return strip_content(node.value());
-      }
-
-    if(std::string_view(node.name()) == "table")
-      {
-        return table_text_content(node);
-      }
-
+    // Preserve the historical aggregate picture view, keeping each caption
+    // separate from the image's own body in the semantic index.
     if(is_picture_like_name(node.name()))
       {
-        return picture_text_content(doc, node);
+        std::vector<std::string> values;
+        for(auto n : node.children("caption"))
+          {
+            values.push_back(semantic_text(n));
+          }
+        values.push_back(semantic_text(node));
+        return join_doclang_text(std::move(values));
       }
-
-    return strip_content(direct_text_content(node));
+    return semantic_text(node);
   }
 
   inline std::string dclg_document::at(std::string_view xpath, std::string_view mode)

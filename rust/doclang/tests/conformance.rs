@@ -416,6 +416,62 @@ fn shared_rules() -> Result<()> {
         }
         n += 1;
     }
-    assert_eq!(n, 27);
+    assert_eq!(n, 28);
+    Ok(())
+}
+
+#[test]
+fn annex_and_readings() -> Result<()> {
+    for row in include_str!("../../../tests/conformance/language.tsv")
+        .lines()
+        .skip(1)
+    {
+        let fields: Vec<_> = row.split('\t').collect();
+        for (i, body) in fields[1..].iter().enumerate() {
+            let xml = format!("<doclang version='0.12'>{body}</doclang>");
+            let report = validate_xml(xml.as_bytes(), ValidationOptions::default())?;
+            assert!(report.loaded && report.complete);
+            assert_eq!(report.ok, i == 0, "{row}");
+        }
+    }
+    let decode = |s: &str| {
+        s.replace("\\n", "\n")
+            .replace("\\r", "\r")
+            .replace("\\t", "\t")
+    };
+    let path = "/doclang[1]/heading[1]";
+    for row in include_str!("../../../tests/conformance/readings.tsv")
+        .lines()
+        .skip(1)
+    {
+        let fields: Vec<_> = row.split('\t').map(decode).collect();
+        let mut archive = DoclangXDocument::new()?;
+        archive.read_xml(&format!(
+            "<doclang><heading>{}</heading></doclang>",
+            fields[1]
+        ))?;
+        assert_eq!(archive.document().at(path, "text")?, fields[2]);
+        archive.document().set_heading_level(path, 3)?;
+        assert!(archive.create_toc(TocOptions::default())?);
+        for _ in 0..2 {
+            let buf = archive.write_bytes(WriteOptions::default())?;
+            archive.read_bytes(buf.as_bytes(), None)?;
+            assert_eq!(archive.document().at(path, "text")?, fields[2]);
+            assert_eq!(
+                archive
+                    .get_role(Role::TableOfContents)?
+                    .unwrap()
+                    .at(path, "text")?,
+                fields[2]
+            );
+        }
+    }
+    let doc = DoclangDocument::empty_version("0.8".parse()?)?;
+    let report = doc.validate(ValidationOptions {
+        spec_version: Some("0.12".parse()?),
+        ..Default::default()
+    })?;
+    assert_eq!(report.declared_version.as_deref(), Some("0.8"));
+    assert_eq!(report.issues[0].code, "version.override");
     Ok(())
 }

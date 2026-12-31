@@ -42,14 +42,7 @@ namespace doclang::native::toc_detail
 
   inline std::string label(pugi::xml_node item)
   {
-    std::string text;
-    visit_body(item, [&](pugi::xml_node node) {
-      if(node.type() == pugi::node_pcdata or node.type() == pugi::node_cdata)
-        {
-          text += node.value();
-        }
-    });
-    return strip_content(std::move(text));
+    return semantic_text(item);
   }
 
   inline std::string captions(pugi::xml_node item)
@@ -58,7 +51,7 @@ namespace doclang::native::toc_detail
     // A caption after a cell marker belongs to the cell, not the table.
     for(auto child : item.children())
       {
-        if(child.type() == pugi::node_pcdata and is_xml_whitespace(child.value()))
+        if(trivia(child))
           {
             continue;
           }
@@ -103,11 +96,11 @@ namespace doclang::native::toc_detail
       const auto level = source.attribute("level");
       if(not entry or (level and not entry.append_copy(level))
          or not entry.append_child("href").append_attribute("uri").set_value(
-             target_uri(source).c_str())
-         or not entry.append_child(pugi::node_pcdata).set_value(text.c_str()))
+             target_uri(source).c_str()))
         {
           throw std::bad_alloc();
         }
+      append_reading(entry, text);
     };
 
     visit_body(root, [&](pugi::xml_node node) {

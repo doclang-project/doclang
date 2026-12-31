@@ -31,6 +31,14 @@ namespace
 }
 extern "C"
 {
+  dclg_status dclg_document_empty_version(dclg_version version, dclg_document** out)
+  {
+    return result(out, [&] {
+      auto doc = std::make_unique<dclg_document>();
+      *doc->value = native::dclg_document::create_empty({ version.major, version.minor });
+      return doc.release();
+    });
+  }
   dclg_status dclg_document_empty(dclg_document** out)
   {
     return result(out, [] {

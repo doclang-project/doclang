@@ -15,7 +15,7 @@ namespace
   void assertions()
   {
     auto rows = test_support::validation_cases();
-    CHECK(rows.size() == 27);
+    CHECK(rows.size() == 28);
     for(const auto& row : rows)
       {
         auto matches = [&](const SchematronIssue& issue) { return issue.assertion == row.id; };

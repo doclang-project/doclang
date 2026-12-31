@@ -8,9 +8,9 @@ All rows apply to 0.12 unless marked otherwise. P means producer, R processor an
 
 | Key | C | C++ | Python | Rust |
 | --- | --- | --- | --- | --- |
-| A | [language](../../tests/c/test_validation.c) | [language](../../tests/cpp/test_sdk_validation.cpp) | [test_annex_a](../../tests/test_native_conformance.py) | [language](../../rust/doclang/tests/conformance.rs) |
+| A | [language](../../tests/c/test_conformance.c) | [language](../../tests/cpp/test_sdk_conformance.cpp) | [test_annex_a](../../tests/test_native_conformance.py) | [language](../../rust/doclang/tests/conformance.rs) |
 | V | [reports](../../tests/c/test_validation.c) | [assertions](../../tests/cpp/test_sdk_validation.cpp) | [validation](../../tests/test_native_validation.py) | [validation](../../rust/doclang/tests/conformance.rs) |
-| R | [traversal](../../tests/c/test_traversal.c) | [traversal](../../tests/cpp/test_sdk_traversal.cpp) | [readings](../../tests/test_native_conformance.py) | [conformance](../../rust/doclang/tests/conformance.rs) |
+| R | [readings](../../tests/c/test_conformance.c) | [readings](../../tests/cpp/test_sdk_conformance.cpp) | [readings](../../tests/test_native_conformance.py) | [conformance](../../rust/doclang/tests/conformance.rs) |
 | B | [archive](../../tests/c/test_dclx.c) | [archive](../../tests/cpp/test_sdk_dclx.cpp) | [ZIP witnesses](../../tests/test_native_conformance.py) | [conformance](../../rust/doclang/tests/conformance.rs) |
 | E | [editing](../../tests/c/test_editing.c) | [editing](../../tests/cpp/test_sdk_editing.cpp) | [editing](../../tests/test_native_conformance.py) | [conformance](../../rust/doclang/tests/conformance.rs) |
 
@@ -136,11 +136,13 @@ The B fixture IDs below denote pairs of package variations. These rules apply to
 
 ## Recommendations and SDK decisions
 
+[Annex A](../../spec.md#checkbox) describes checkboxes in raw-text contexts. The [form examples](../../spec.md#field-region-examples) also place the empty control directly under `field_item`, whose body disallows raw text. The SDK accepts that documented control and rejects direct raw text. [The working schema](../../doclang/doclang.xsd) supplies 0.12. The [released snapshots](../../doclang/schemas) supply 0.7 through 0.11. A quadrilateral keeps the supplied first corner because identifying the upright top-left from page coordinates alone would require knowing the content orientation.
+
 Producers should declare a version, validate output, use literal content only as necessary, choose an unambiguous extension prefix and prefer `source.ext` or `source` for new originals. Consumers should tolerate malformed external IRIs and unknown descriptor extensions. [Annex C](../../spec.md#annex-c-informative-recommendations) label lists and cross-cue timing guidance do not restrict conformance. Future extensions and post-1.0 compatibility confer no automatic compatibility between 0.x minors. The in-memory index, exact inverse, limits, default joins and zero-based code-point convention for new SDK spans are implementation choices. Imported offsets can use a different convention.
 
 ## Reproducible baseline
 
-On `b517b05`, run `python -m pytest -q -rx tests/test_native_conformance.py` against the installed wheel. The checks use a hand-built DEFLATE archive and ElementTree to inspect saved XML. Expected failures identify gaps, never expected output. The remaining runner links above describe the planned cross-language coverage until each step lands.
+For the original results, install `b517b05` and use the step 1 tests at `9173ab6`. Run `python -m pytest -q -rx tests/test_native_conformance.py` against the installed wheel. The checks use a hand-built DEFLATE archive and ElementTree to inspect saved XML. Expected failures identify gaps, never expected output. The remaining runner links above describe the planned cross-language coverage until each step lands.
 
 * `tight_save` finds a newline and two tabs between `</bold>` and `<italic>` on a clean ZIP save and both edited saves. Clean XML alone keeps the tags adjacent.
 * `source_default` reads a valid source relationship as absent. `sparse_preservation` observes four extra CSV members and an octet-stream override shadowing the PDF default.

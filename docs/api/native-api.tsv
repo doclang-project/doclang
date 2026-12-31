@@ -94,10 +94,10 @@ DoclangDocument.append_child	append_child(self: DoclangDocument, parent_xpath: s
 DoclangDocument.at	at(self: DoclangDocument, *, xpath: str, mode: str = 'auto') -> str	at(self, *, xpath: str, mode: str='auto') -> str	yes	test_native_document::test_parse_and_lookup
 DoclangDocument.bounding_box	bounding_box(self: DoclangDocument, xpath: str) -> tuple[tuple[float, float], tuple[float, float]] | None	bounding_box(self, xpath: str) -> tuple[tuple[float, float], tuple[float, float]] | None	yes	test_native_document::test_bounding_boxes_pages_and_iteration
 DoclangDocument.delete	delete(self: DoclangDocument, xpath: str) -> None	delete(self, xpath: str) -> None	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
-DoclangDocument.empty	empty() -> DoclangDocument	empty() -> DoclangDocument	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangDocument.empty	empty(version: object | None=None) -> DoclangDocument	empty(version: str | DoclangVersion | None=None) -> DoclangDocument	yes	test_native_conformance::test_version_reports
 DoclangDocument.insert_after	insert_after(self: DoclangDocument, sibling_xpath: str, node: DoclangNode) -> str	insert_after(self, sibling_xpath: str, node: DoclangNode) -> str	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
 DoclangDocument.insert_before	insert_before(self: DoclangDocument, sibling_xpath: str, node: DoclangNode) -> str	insert_before(self, sibling_xpath: str, node: DoclangNode) -> str	yes	test_native_editing::test_empty_parent_and_failed_edits
-DoclangDocument.is_valid	is_valid(self: DoclangDocument, allow_empty_namespace: bool = False, xsd_only: bool = False, schematron_only: bool = False) -> tuple[bool, str]	is_valid(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False) -> tuple[bool, str]	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
+DoclangDocument.is_valid	is_valid(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False, spec_version: str | None=None, strict: bool=True) -> tuple[bool, str]	is_valid(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False, spec_version: str | None=None, strict: bool=True) -> tuple[bool, str]	yes	test_native_conformance::test_version_reports
 DoclangDocument.iter_nodes	iter_nodes(self: DoclangDocument, xpath: str | None = None, limit: typing.SupportsInt | typing.SupportsIndex = 1000, max_text_chars: typing.SupportsInt | typing.SupportsIndex = 65536) -> list	iter_nodes(self, xpath: str | None=None, limit: int=1000, max_text_chars: int=65536) -> list[DoclangNodeRecord]	yes	test_native_x_document::test_sidecar_staleness_and_structured_nodes
 DoclangDocument.iterate_items	iterate_items(self: DoclangDocument, xpath: str | None = None) -> _DoclangIterator	iterate_items(self, xpath: str | None=None) -> Iterator[Any]	yes	test_native_document::test_bounding_boxes_pages_and_iteration
 DoclangDocument.iterate_items_on_page	iterate_items_on_page(self: DoclangDocument, page_no: typing.SupportsInt | typing.SupportsIndex) -> _DoclangIterator	iterate_items_on_page(self, page_no: int) -> Iterator[Any]	yes	test_native_document::test_bounding_boxes_pages_and_iteration
@@ -113,7 +113,7 @@ DoclangDocument.set_heading_level	set_heading_level(self: DoclangDocument, xpath
 DoclangDocument.set_picture_classification	set_picture_classification(self: DoclangDocument, xpath: str, picture_class: str, label: str | None = None) -> None	set_picture_classification(self, xpath: str, picture_class: str, label: str | None=None) -> None	yes	test_native_editing::test_document_setters_keep_heading_and_picture_content
 DoclangDocument.set_picture_tabular	set_picture_tabular(self: DoclangDocument, xpath: str, table: DoclangNode | None) -> None	set_picture_tabular(self, xpath: str, table: DoclangNode | None) -> None	yes	test_native_editing::test_document_setters_keep_heading_and_picture_content
 DoclangDocument.valid	valid(self: DoclangDocument) -> bool	valid(self) -> bool	yes	test_native_document::test_parse_and_lookup
-DoclangDocument.validate	validate(self: DoclangDocument, allow_empty_namespace: bool = False, xsd_only: bool = False, schematron_only: bool = False) -> ValidationReport	validate(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False) -> ValidationReport	yes	test_native_validation::test_validate_document_checks_in_memory_xml (indirect)
+DoclangDocument.validate	validate(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False, spec_version: str | None=None, strict: bool=True) -> ValidationReport	validate(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False, spec_version: str | None=None, strict: bool=True) -> ValidationReport	yes	test_native_conformance::test_version_reports
 DoclangDocument.version	version(self: DoclangDocument) -> DoclangVersion | None	version(self) -> DoclangVersion | None	yes	test_native_vocabulary_version::test_versions_compare_numerically_and_dclx_inherits_the_api
 DoclangDocument.xml	xml(self: DoclangDocument) -> str	xml(self) -> str	yes	test_native_document::test_parse_and_lookup
 DoclangFieldItemNode.__init__	__init__(self: DoclangFieldItemNode) -> None	__init__(self) -> None	yes	test_native_editing::test_picture_tabular_and_validation_scopes
@@ -262,6 +262,7 @@ ElementTag.page_break	enum=44	declared enum member	yes	gap: ElementTag.page_brea
 ElementTag.page_footer	enum=45	declared enum member	yes	gap: ElementTag.page_footer
 ElementTag.page_header	enum=46	declared enum member	yes	gap: ElementTag.page_header
 ElementTag.picture	enum=47	declared enum member	yes	gap: ElementTag.picture
+ElementTag.redaction	enum=68	declared enum member	yes	test_native_vocabulary_version::test_vocabulary_covers_schema_elements_and_attributes
 ElementTag.rhed	enum=48	declared enum member	yes	gap: ElementTag.rhed
 ElementTag.rtl	enum=49	declared enum member	yes	gap: ElementTag.rtl
 ElementTag.seconds	enum=50	declared enum member	yes	gap: ElementTag.seconds
@@ -271,6 +272,7 @@ ElementTag.strikethrough	enum=53	declared enum member	yes	gap: ElementTag.strike
 ElementTag.subscript	enum=54	declared enum member	yes	gap: ElementTag.subscript
 ElementTag.summary	enum=55	declared enum member	yes	gap: ElementTag.summary
 ElementTag.superscript	enum=56	declared enum member	yes	gap: ElementTag.superscript
+ElementTag.surface	enum=69	declared enum member	yes	test_native_vocabulary_version::test_vocabulary_covers_schema_elements_and_attributes
 ElementTag.table	enum=57	declared enum member	yes	gap: ElementTag.table
 ElementTag.tabular	enum=58	declared enum member	yes	gap: ElementTag.tabular
 ElementTag.text	enum=59	declared enum member	yes	gap: ElementTag.text
@@ -282,8 +284,6 @@ ElementTag.value	enum=64	declared enum member	yes	gap: ElementTag.value
 ElementTag.voice	enum=65	declared enum member	yes	gap: ElementTag.voice
 ElementTag.xcel	enum=66	declared enum member	yes	gap: ElementTag.xcel
 ElementTag.xref	enum=67	declared enum member	yes	gap: ElementTag.xref
-ElementTag.redaction	enum=68	declared enum member	yes	test_native_vocabulary_version::test_vocabulary_covers_schema_elements_and_attributes
-ElementTag.surface	enum=69	declared enum member	yes	test_native_vocabulary_version::test_vocabulary_covers_schema_elements_and_attributes
 InsertionSite.after	after(sibling_xpath: str) -> InsertionSite	after(sibling_xpath: str) -> InsertionSite	yes	gap: InsertionSite.after
 InsertionSite.append_child	append_child(parent_xpath: str) -> InsertionSite	append_child(parent_xpath: str) -> InsertionSite	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
 InsertionSite.before	before(sibling_xpath: str) -> InsertionSite	before(sibling_xpath: str) -> InsertionSite	yes	gap: InsertionSite.before
@@ -307,10 +307,18 @@ OtslToken.sr	enum=5	declared enum member	yes	gap: OtslToken.sr
 OtslToken.uc	enum=7	declared enum member	yes	gap: OtslToken.uc
 OtslToken.value	descriptor	runtime only	yes	gap: OtslToken.value
 OtslToken.xc	enum=8	declared enum member	yes	gap: OtslToken.xc
+ValidationReport.complete	property	complete(self) -> bool	yes	test_native_conformance::test_version_reports
+ValidationReport.declared_version	property	declared_version(self) -> str | None	yes	test_native_conformance::test_version_reports
+ValidationReport.effective_version	property	effective_version(self) -> str | None	yes	test_native_conformance::test_version_reports
 ValidationReport.first_error	first_error(self: ValidationReport) -> str	first_error(self) -> str	yes	gap: ValidationReport.first_error
+ValidationReport.issues	property	issues(self) -> list[ValidationIssue]	yes	test_native_conformance::test_version_reports
+ValidationReport.loaded	property	loaded(self) -> bool	yes	test_native_conformance::test_version_reports
 ValidationReport.ok	ok(self: ValidationReport) -> bool	ok(self) -> bool	yes	gap: ValidationReport.ok
+ValidationReport.requested_version	property	requested_version(self) -> str | None	yes	test_native_conformance::test_version_reports
+ValidationReport.rules_checked	property	rules_checked(self) -> bool	yes	test_native_conformance::test_version_reports
 ValidationReport.schematron_errors	property	schematron_errors(self) -> list[dict[str, Any]]	yes	test_native_validation::test_document_validation_is_explicit
 ValidationReport.scope	property	scope(self) -> str	yes	test_native_editing::test_picture_tabular_and_validation_scopes
+ValidationReport.xsd_checked	property	xsd_checked(self) -> bool	yes	test_native_conformance::test_version_reports
 ValidationReport.xsd_errors	property	xsd_errors(self) -> list[dict[str, Any]]	yes	test_native_editing::test_local_xsd_errors_and_contextual_checks_do_not_mutate_inputs
 _DoclangIterator.__iter__	__iter__(self: _DoclangIterator) -> _DoclangIterator	runtime only	internal	gap: _DoclangIterator.__iter__
 _DoclangIterator.__next__	__next__(self: _DoclangIterator) -> object	runtime only	internal	gap: _DoclangIterator.__next__
@@ -319,4 +327,5 @@ _schematron_errors_xml	_schematron_errors_xml(xml: str, allow_empty_namespace: b
 attribute_name_from_string	attribute_name_from_string(arg0: str) -> AttributeName | None	attribute_name_from_string(value: str) -> AttributeName	yes	test_native_vocabulary_version::test_vocabulary_covers_schema_elements_and_attributes
 element_tag_from_string	element_tag_from_string(arg0: str) -> ElementTag | None	element_tag_from_string(value: str) -> ElementTag	yes	test_native_vocabulary_version::test_vocabulary_covers_schema_elements_and_attributes
 otsl_token_from_string	otsl_token_from_string(arg0: str) -> OtslToken | None	otsl_token_from_string(value: str) -> OtslToken	yes	test_native_vocabulary_version::test_otsl_short_names_round_trip
+validate_xml	validate_xml(xml: bytes, spec_version: str | None=None, strict: bool=True) -> ValidationReport	validate_xml(xml: bytes, spec_version: str | None=None, strict: bool=True) -> ValidationReport	yes	test_native_conformance::test_version_reports
 xml_name	xml_name(arg0: ElementTag) -> str | xml_name(arg0: AttributeName) -> str | xml_name(arg0: OtslToken) -> str	xml_name(value: ElementTag) -> str | xml_name(value: AttributeName) -> str | xml_name(value: OtslToken) -> str	yes	test_native_vocabulary_version::test_vocabulary_covers_schema_elements_and_attributes

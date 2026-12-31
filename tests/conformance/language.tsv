@@ -18,7 +18,7 @@ marker	<marker><label/>x</marker>	<marker>x<label/></marker>
 group	<group><text>x</text></group>	<group>x</group>
 surface	<surface><text>x</text></surface>	<surface>x</surface>
 field_heading	<field_region><group><field_heading/></group></field_region>	<field_heading/>
-field_item	<field_region><group><field_item/></group></field_region>	<field_item/>
+field_item	<field_region><group><field_item><checkbox/></field_item></group></field_region>	<field_item/>
 key	<field_region><field_item><key/><field_item><key/></field_item></field_item></field_region>	<field_region><field_item><key/><group><key/></group></field_item></field_region>
 value	<field_region><field_item><value/><value class="fillable"/></field_item></field_region>	<field_region><field_item><value class="unknown"/></field_item></field_region>
 hint	<field_region><group><hint/></group></field_region>	<hint/>

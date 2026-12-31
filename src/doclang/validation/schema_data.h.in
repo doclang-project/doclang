@@ -1,9 +1,16 @@
 #ifndef DOCLANG_NATIVE_SCHEMA_DATA_H_
 #define DOCLANG_NATIVE_SCHEMA_DATA_H_
 
+#include <string_view>
 namespace doclang::native
 {
-  inline constexpr char bundled_xsd[] = R"DOCLANG_XSD(@DOCLANG_XSD_TEXT@)DOCLANG_XSD";
+  struct schema_source
+  {
+    std::string_view xsd;
+    std::string_view rules;
+  };
+  inline constexpr schema_source schema_sources[] = {
+@DOCLANG_SCHEMA_DATA@  };
 }
 
 #endif

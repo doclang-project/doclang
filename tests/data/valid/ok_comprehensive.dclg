@@ -250,14 +250,14 @@
   </text>
 
   <!-- Example 10: Text with hint element -->
-  <text>
+  <field_region><text>
     This is important information <hint>hover for details</hint> in the text.
-  </text>
+  </text></field_region>
 
   <!-- Example 11: Hint with formatted content -->
-  <text>
+  <field_region><text>
     See the <hint><bold>tooltip</bold></hint> for more information.
-  </text>
+  </text></field_region>
 
   <!-- Example 12: Text with line breaks (whitespace in content) -->
   <text>
@@ -294,7 +294,7 @@ Third line</content>
   <!-- Example 15: List with formatted content and checkboxes -->
   <list class="unordered">
     <ldiv><marker><checkbox/></marker></ldiv>
-    <text>Complete task 1 <hint>due today</hint></text>
+    <field_region><text>Complete task 1 <hint>due today</hint></text></field_region>
     <ldiv><marker><checkbox/></marker></ldiv>
     <text>Complete task 2</text>
     <ldiv><marker>!</marker></ldiv>
@@ -346,7 +346,7 @@ Third line</content>
   </table>
 
   <!-- Example 19: Caption in element head with its own element head -->
-  <group>
+  <field_region><group>
     <caption>
       <location value="0"/>
       <location value="200"/>
@@ -354,7 +354,7 @@ Third line</content>
       <location value="220"/>
       <bold>Figure 3:</bold> Complex visualization with <hint>interactive elements</hint>
     </caption>
-  </group>
+  </group></field_region>
 
   <!-- Example 20: Text with complete element head -->
   <text>
@@ -370,9 +370,9 @@ Third line</content>
   </text>
 
   <!-- Example 21: Complex nested formatting -->
-  <text>
+  <field_region><text>
     <hint><bold>This is bold with <italic>nested italic</italic> and tooltip</bold></hint>, plus <marker>mark</marker> and <checkbox/>.
-  </text>
+  </text></field_region>
 
   <!-- Example 22: OTSL with element head and all separator types -->
   <table>

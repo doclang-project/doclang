@@ -1,5 +1,8 @@
 ## Unreleased
 
+* Native XML producers default to 0.12. An omitted version now remains absent in C, C++, Python and Rust. Version-specific validation covers 0.7 through 0.12 and reports structured issues, warnings and coverage. The working schema covers the current minor, including redaction and corrected field and inline contexts.
+* Mixed text uses the specification’s XML whitespace rules. Compact XML and DCLX serialization preserve adjacent formatting, comments and processing instructions. Signed and quadrilateral locations now support derived bounds.
+
 * Python wheels now bundle the nanobind extension and its matching DocLang runtime. Source builds use nanobind through the C++ SDK. The build selector has been removed. Build the standalone SDK for C, C++ and Rust with `-DDOCLANG_BUILD_PYTHON=OFF`.
 * The native vocabulary now covers `redaction` and `surface`. The native validator follows the current Schematron rules for off-page coordinates, quadrilaterals and transcript turns.
 

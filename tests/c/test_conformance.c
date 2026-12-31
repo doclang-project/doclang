@@ -1,0 +1,122 @@
+#include "check.h"
+#include <stdlib.h>
+#define HEADING "/doclang[1]/heading[1]"
+#define FIXTURE DOCLANG_SOURCE_DIR "/tests/conformance/"
+
+static char* decode(char* p)
+{
+  char* start = p;
+  char* out = p;
+  while(*p)
+    {
+      if(*p == '\\' && p[1])
+        {
+          ++p;
+          *out++ = *p == 'n' ? '\n' : *p == 'r' ? '\r' : '\t';
+          ++p;
+        }
+      else
+        {
+          *out++ = *p++;
+        }
+    }
+  *out = 0;
+  return start;
+}
+static int compare(dclg_document* doc, const char* expected)
+{
+  dclg_buffer* buf = NULL;
+  CHECK(dclg_document_at(doc, span(HEADING), span("text"), &buf) == DCLG_OK);
+  CHECK(strlen(expected) == dclg_buffer_size(buf)
+        && !memcmp(expected, dclg_buffer_data(buf), strlen(expected)));
+  dclg_buffer_release(buf);
+  return 0;
+}
+static int reading(const char* xml, const char* expected)
+{
+  dclx_document* doc = NULL;
+  dclg_document* toc = NULL;
+  uint8_t made = 0;
+  CHECK(dclx_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &doc)
+        == DCLG_OK);
+  CHECK(dclg_document_read_xml(doc, xml, strlen(xml)) == DCLG_OK);
+  CHECK(!compare(doc, expected));
+  CHECK(dclg_document_set_heading_level(doc, span(HEADING), 3) == DCLG_OK);
+  CHECK(dclx_document_create_toc(doc, 0, &made) == DCLG_OK && made);
+  for(int i = 0; i < 2; ++i)
+    {
+      dclg_buffer* zip = NULL;
+      CHECK(dclx_document_write_bytes(doc, 0, &zip) == DCLG_OK);
+      dclg_span data = { dclg_buffer_data(zip), dclg_buffer_size(zip) };
+      CHECK(dclx_document_read_bytes(doc, data, NULL) == DCLG_OK);
+      dclg_buffer_release(zip);
+      CHECK(!compare(doc, expected));
+    }
+  CHECK(dclx_document_get_role(doc, DCLG_TABLE_OF_CONTENTS, &toc) == DCLG_OK && toc);
+  dclg_document_release(doc);
+  CHECK(!compare(toc, expected));
+  dclg_document_release(toc);
+  return 0;
+}
+static int matrix(int language)
+{
+  FILE* f = fopen(language ? FIXTURE "language.tsv" : FIXTURE "readings.tsv", "rb");
+  char row[4096], xml[8192];
+  int count = 0;
+  CHECK(f && fgets(row, sizeof(row), f));
+  while(fgets(row, sizeof(row), f))
+    {
+      CHECK(strchr(row, '\n'));
+      char* key = strtok(row, "\t");
+      char* a = strtok(NULL, "\t");
+      char* b = strtok(NULL, "\t\r\n");
+      CHECK(key && a && b);
+      if(language)
+        {
+          for(int i = 0; i < 2; i++)
+            {
+              dclg_report* report = NULL;
+              dclg_report_view info;
+              dclg_validation_info context;
+              snprintf(xml, sizeof(xml), "<doclang version=\"0.12\">%s</doclang>", i ? b : a);
+              CHECK(dclg_validate_xml(span(xml), 0, &report) == DCLG_OK);
+              CHECK(dclg_report_info(report, &context) == DCLG_OK && context.complete);
+              CHECK(dclg_report_get(report, &info) == DCLG_OK && info.ok == !i);
+              dclg_report_release(report);
+            }
+        }
+      else
+        {
+          snprintf(xml, sizeof(xml), "<doclang><heading>%s</heading></doclang>", decode(a));
+          CHECK(!reading(xml, decode(b)));
+        }
+      ++count;
+    }
+  CHECK(!ferror(f) && !fclose(f) && count == (language ? 69 : 14));
+  return 0;
+}
+int main(void)
+{
+  dclg_version version = { 0, 9 };
+  dclg_document* doc = NULL;
+  dclg_report* report = NULL;
+  dclg_validation_info info;
+  dclg_issue issue;
+  uint8_t present = 1;
+  CHECK(dclg_document_empty_version(version, &doc) == DCLG_OK);
+  CHECK(dclg_document_read_xml(doc, "<doclang/>", 10) == DCLG_OK);
+  CHECK(dclg_document_version(doc, &version, &present) == DCLG_OK && !present);
+  dclg_validation_options options = { sizeof(options), 0, { "0.11", 4 }, 0 };
+  CHECK(dclg_document_validate_with(doc, &options, &report) == DCLG_OK);
+  dclg_document_release(doc);
+  CHECK(dclg_report_info(report, &info) == DCLG_OK && info.loaded && info.complete
+        && !info.has_declaration && info.issue_count == 1);
+  CHECK(dclg_report_issue(report, 0, &issue) == DCLG_OK && issue.code.size == 15);
+  dclg_report_release(report);
+  options.struct_size = 0;
+  CHECK(dclg_validate_xml_with(span("<doclang/>"), &options, &report) == DCLG_INVALID_ARGUMENT
+        && !report);
+  CHECK(!matrix(0));
+  CHECK(!matrix(1));
+  return 0;
+}

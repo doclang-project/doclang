@@ -35,6 +35,7 @@ def test_native_matrix_covers_every_schema_assertion():
         "location-block-size": "location-block",
         "location-block-order": "location-block",
         "location-block-convexity": "location-block",
+        "hint-region": "field-structure-placement",
         "field-heading-region": "field-structure-placement",
         "field-item-region": "field-structure-placement",
         "key-field-item": "field-structure-placement",
@@ -87,7 +88,7 @@ def test_native_rules_resolve_prefixed_and_optional_empty_namespaces():
     prefixed = '<dl:doclang xmlns:dl="https://www.doclang.ai/ns/v0"><dl:text>Body<dl:label/></dl:text></dl:doclang>'
     empty = "<doclang><text>Body<label/></text></doclang>"
     assert [issue["assertion"] for issue in _schematron_errors_xml(prefixed)] == ["element-head-placement"]
-    assert _schematron_errors_xml(empty) == []
+    assert _schematron_errors_xml(empty) == _schematron_errors_xml(prefixed)
     assert [issue["assertion"] for issue in _schematron_errors_xml(empty, True)] == ["element-head-placement"]
 
 

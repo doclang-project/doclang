@@ -54,7 +54,23 @@ else()
 endif()
 
 find_package(LibXml2 REQUIRED)
-file(READ "${CMAKE_CURRENT_SOURCE_DIR}/doclang/doclang.xsd" DOCLANG_XSD_TEXT)
+# Keep schema selection in lockstep with doclang/_schemas.py. Never use
+# the working minor's grammar to validate a different pre-1.0 version.
+set(DOCLANG_SCHEMA_DATA "")
+foreach(minor RANGE 7 12)
+  if(minor EQUAL 12)
+    set(schema_dir "${CMAKE_CURRENT_SOURCE_DIR}/doclang")
+  else()
+    set(schema_dir "${CMAKE_CURRENT_SOURCE_DIR}/doclang/schemas/0.${minor}")
+  endif()
+  foreach(kind IN ITEMS xsd sch)
+    set(path "${schema_dir}/doclang.${kind}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${path}")
+    file(READ "${path}" ${kind})
+  endforeach()
+  string(APPEND DOCLANG_SCHEMA_DATA
+    "  { R\"XSD(${xsd})XSD\", R\"SCH(${sch})SCH\" },\n")
+endforeach()
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated/doclang/validation")
 configure_file(
   "${CMAKE_CURRENT_SOURCE_DIR}/src/doclang/validation/schema_data.h.in"

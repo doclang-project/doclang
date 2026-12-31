@@ -56,7 +56,7 @@ namespace doclang::native
   }
   inline std::string element_view::text_content() const
   {
-    return node_value.child_value();
+    return semantic_text(node_value);
   }
   inline pugi::xml_node element_view::node() const
   {

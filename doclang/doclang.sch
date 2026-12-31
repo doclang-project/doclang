@@ -105,7 +105,7 @@
 
   <sch:pattern id="element-head-placement">
     <sch:rule context="dl:text | dl:heading | dl:code | dl:formula | dl:caption | dl:description | dl:summary |
-                       dl:page_header | dl:page_footer | dl:footnote | dl:picture | dl:marker |
+                       dl:page_header | dl:page_footer | dl:footnote | dl:picture | dl:marker | dl:hint |
                        dl:field_region | dl:field_heading | dl:field_item | dl:key | dl:value |
                        dl:group | dl:surface | dl:voice | dl:chapter | dl:cover | dl:frame | dl:audio">
       <sch:let name="header-elements" value="dl:label | dl:thread | dl:xref | dl:href | dl:layer | dl:location | dl:caption | dl:description | dl:summary | dl:custom"/>
@@ -307,6 +307,12 @@
   <!-- Enforces Appendix A field ancestry constraints -->
   <!-- ============================================ -->
   <sch:pattern id="field-structure-placement">
+    <sch:rule context="dl:hint">
+      <sch:assert test="exists(ancestor::dl:field_region)">
+        A hint must be a descendant of field_region.
+      </sch:assert>
+    </sch:rule>
+
     <sch:rule context="dl:field_heading">
       <sch:assert test="exists(ancestor::dl:field_region)">
         field_heading and field_item must be descendants of field_region.

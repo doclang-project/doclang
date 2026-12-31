@@ -29,7 +29,7 @@ int main(void)
         && id == DCLG_ELEMENT_SURFACE);
   CHECK(dclg_vocabulary_lookup(DCLG_ELEMENT, span("unknown"), &id) == DCLG_OK && id == 0);
   CHECK(dclg_document_empty(&doc) == DCLG_OK);
-  CHECK(dclg_document_version(doc, &v, &present) == DCLG_OK && present && v.minor == 7);
+  CHECK(dclg_document_version(doc, &v, &present) == DCLG_OK && present && v.minor == 12);
   const char* xml = "<doclang><text>A</text><text>B</text></doclang>";
   CHECK(dclg_document_read_xml(doc, xml, strlen(xml)) == DCLG_OK);
   CHECK(dclg_document_nodes(doc, NULL, 0, 1, &nodes) == DCLG_INVALID_ARGUMENT && !nodes);

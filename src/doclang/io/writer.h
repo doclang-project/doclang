@@ -70,7 +70,7 @@ namespace doclang::native
         zip = doc.artifacts();
       }
 
-    zip.set_text("document.xml", serialize_xml(doc.xml()));
+    zip.set_text("document.xml", doc.raw());
     zip.erase("annotations/edges.csv");
 
     if(options.include_annotations)

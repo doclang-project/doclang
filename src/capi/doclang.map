@@ -13,6 +13,7 @@
     dclg_document_children;
     dclg_document_create;
     dclg_document_empty;
+    dclg_document_empty_version;
     dclg_document_erase;
     dclg_document_insert_after;
     dclg_document_insert_before;
@@ -33,6 +34,7 @@
     dclg_document_set_picture_tabular;
     dclg_document_valid;
     dclg_document_validate;
+    dclg_document_validate_with;
     dclg_document_version;
     dclg_document_xml;
     dclg_entities_get;
@@ -92,6 +94,8 @@
     dclg_relations_release;
     dclg_relations_size;
     dclg_report_get;
+    dclg_report_info;
+    dclg_report_issue;
     dclg_report_release;
     dclg_report_schematron;
     dclg_report_xsd;
@@ -111,6 +115,7 @@
     dclg_table_set_cell;
     dclg_text_create;
     dclg_validate_xml;
+    dclg_validate_xml_with;
     dclg_version_format;
     dclg_version_parse;
     dclg_vocabulary_lookup;

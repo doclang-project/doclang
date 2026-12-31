@@ -407,6 +407,11 @@ namespace doclang
   {
     std::string assertion, location, message;
   };
+  struct Issue
+  {
+    std::string code, severity, phase, spec_version, part, xpath, message;
+    std::int32_t line = 0, column = 0;
+  };
   struct ValidationReport
   {
     bool ok() const noexcept;
@@ -416,12 +421,17 @@ namespace doclang
     std::string first_message;
     std::vector<XsdIssue> xsd_errors;
     std::vector<SchematronIssue> schematron_errors;
+    std::vector<Issue> issues;
+    std::optional<std::string> declared_version, requested_version, effective_version;
+    bool loaded = false, complete = false, xsd_checked = false, rules_checked = false;
   };
   struct ValidationOptions
   {
     bool allow_empty_namespace = false;
     bool xsd_only = false;
     bool schematron_only = false;
+    std::string spec_version;
+    bool strict = true;
   };
   enum class InsertionKind : std::uint32_t
   {
@@ -623,7 +633,7 @@ namespace doclang
     void set_picture_classification(std::string_view xpath, std::string_view picture_class,
                                     std::optional<std::string_view> label = std::nullopt);
     void erase(std::string_view xpath);
-    static DoclangDocument empty();
+    static DoclangDocument empty(std::optional<Version> version = std::nullopt);
     bool valid() const;
     std::optional<Version> version() const;
     std::string last_error() const;
@@ -722,10 +732,11 @@ namespace doclang
     return detail::string_result(raw);
   }
 
-  inline DoclangDocument DoclangDocument::empty()
+  inline DoclangDocument DoclangDocument::empty(std::optional<Version> version)
   {
     dclg_document* raw = nullptr;
-    detail::check(dclg_document_empty(&raw));
+    detail::check(version ? dclg_document_empty_version({ version->major, version->minor }, &raw)
+                          : dclg_document_empty(&raw));
     return adopt(raw);
   }
   inline bool DoclangDocument::valid() const
@@ -1061,7 +1072,7 @@ namespace doclang
 
   inline bool ValidationReport::ok() const noexcept
   {
-    return xsd_errors.empty() and schematron_errors.empty();
+    return first_message.empty() && xsd_errors.empty() and schematron_errors.empty();
   }
   inline std::string ValidationReport::first_error() const
   {
@@ -1099,6 +1110,11 @@ namespace doclang
       return (o.allow_empty_namespace ? DCLG_ALLOW_EMPTY_NAMESPACE : 0)
              | (o.xsd_only ? DCLG_XSD_ONLY : 0) | (o.schematron_only ? DCLG_SCHEMATRON_ONLY : 0);
     }
+    inline dclg_validation_options selection(const ValidationOptions& o)
+    {
+      return { sizeof(dclg_validation_options), flags(o), span(o.spec_version),
+               static_cast<uint8_t>(!o.strict) };
+    }
     inline ValidationReport report(dclg_report* raw)
     {
       Owner<dclg_report, dclg_report_release> owner(raw);
@@ -1107,6 +1123,33 @@ namespace doclang
       ValidationReport result;
       result.scope = copy(info.scope);
       result.first_message = copy(info.first_error);
+      dclg_validation_info context{};
+      check(dclg_report_info(raw, &context));
+      if(context.has_declaration)
+        {
+          result.declared_version = copy(context.declared_version);
+        }
+      if(context.requested_version.size)
+        {
+          result.requested_version = copy(context.requested_version);
+        }
+      if(context.effective_version.size)
+        {
+          result.effective_version = copy(context.effective_version);
+        }
+      result.loaded = context.loaded;
+      result.complete = context.complete;
+      result.xsd_checked = context.xsd_checked;
+      result.rules_checked = context.rules_checked;
+      result.issues.reserve(context.issue_count);
+      for(std::size_t j = 0; j < context.issue_count; ++j)
+        {
+          dclg_issue i{};
+          check(dclg_report_issue(raw, j, &i));
+          result.issues.push_back({ copy(i.code), copy(i.severity), copy(i.phase),
+                                    copy(i.spec_version), copy(i.part), copy(i.xpath),
+                                    copy(i.message), i.line, i.column });
+        }
       result.xsd_errors.reserve(info.xsd_count);
       for(std::size_t i = 0; i < info.xsd_count; ++i)
         {
@@ -1128,13 +1171,15 @@ namespace doclang
   inline ValidationReport validate_xml(std::string_view xml, ValidationOptions options = {})
   {
     dclg_report* raw = nullptr;
-    detail::check(dclg_validate_xml(detail::span(xml), detail::flags(options), &raw));
+    auto config = detail::selection(options);
+    detail::check(dclg_validate_xml_with(detail::span(xml), &config, &raw));
     return detail::report(raw);
   }
   inline ValidationReport DoclangDocument::validate(ValidationOptions options) const
   {
     dclg_report* raw = nullptr;
-    detail::check(dclg_document_validate(handle, detail::flags(options), &raw));
+    auto config = detail::selection(options);
+    detail::check(dclg_document_validate_with(handle, &config, &raw));
     return detail::report(raw);
   }
   inline std::pair<bool, std::string> DoclangDocument::is_valid(ValidationOptions options) const

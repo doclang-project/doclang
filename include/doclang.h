@@ -177,6 +177,8 @@ extern "C"
 #define DCLG_OTSL_NL 10
 
   DCLG_API dclg_status dclg_document_empty(dclg_document** out);
+  /* New instances default to 0.12. Parsed XML without version has present=0. */
+  DCLG_API dclg_status dclg_document_empty_version(dclg_version version, dclg_document** out);
   DCLG_API dclg_status dclg_document_valid(const dclg_document* doc, uint8_t* out);
   DCLG_API dclg_status dclg_document_version(const dclg_document* doc, dclg_version* out,
                                              uint8_t* present);
@@ -333,6 +335,34 @@ extern "C"
   {
     dclg_span assertion, location, message;
   } dclg_schematron_issue;
+  /* Initialize to { sizeof(dclg_validation_options), 0, {NULL, 0}, 0 }.
+     An empty spec_version selects the declared or latest supported version.
+     Setting tolerant allows a documented, incomplete fallback for an unknown declaration. */
+  typedef struct dclg_validation_options
+  {
+    size_t struct_size;
+    uint32_t flags;
+    dclg_span spec_version;
+    uint8_t tolerant;
+  } dclg_validation_options;
+  typedef struct dclg_validation_info
+  {
+    dclg_span declared_version, requested_version, effective_version;
+    size_t issue_count;
+    uint8_t has_declaration, loaded, complete, xsd_checked, rules_checked;
+  } dclg_validation_info;
+  typedef struct dclg_issue
+  {
+    dclg_span code, severity, phase, spec_version, part, xpath, message;
+    int32_t line, column;
+  } dclg_issue;
+  DCLG_API dclg_status dclg_validate_xml_with(dclg_span xml, const dclg_validation_options* options,
+                                              dclg_report** out);
+  DCLG_API dclg_status dclg_document_validate_with(const dclg_document* doc,
+                                                   const dclg_validation_options* options,
+                                                   dclg_report** out);
+  DCLG_API dclg_status dclg_report_info(const dclg_report* report, dclg_validation_info* out);
+  DCLG_API dclg_status dclg_report_issue(const dclg_report* report, size_t index, dclg_issue* out);
   DCLG_API dclg_status dclg_validate_xml(dclg_span xml, uint32_t options, dclg_report** out);
   DCLG_API dclg_status dclg_document_validate(const dclg_document* doc, uint32_t options,
                                               dclg_report** out);

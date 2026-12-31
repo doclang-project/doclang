@@ -22,7 +22,12 @@ namespace doclang::native
     auto operator<=>(const doclang_version&) const = default;
   };
 
-  inline constexpr doclang_version default_doclang_version{ 0, 7 };
+  inline constexpr doclang_version default_doclang_version{ 0, 12 };
+
+  inline bool supported_version(doclang_version v)
+  {
+    return v.major == 0 && v.minor >= 7 && v.minor <= default_doclang_version.minor;
+  }
 
   inline doclang_version doclang_version::parse(std::string_view value)
   {

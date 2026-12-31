@@ -3,6 +3,10 @@
 #ifndef DOCLANG_NATIVE_CONTENT_H_
 #define DOCLANG_NATIVE_CONTENT_H_
 
+#include <limits>
+#include <algorithm>
+#include <memory>
+#include <libxml/xmlreader.h>
 #include <sstream>
 #include <optional>
 #include <utility>
@@ -98,11 +102,83 @@ namespace doclang::native
     return result;
   }
 
+  // Reject unbounded input before any recursive operations. No DTD loading,
+  // entity substitution, recovery, external I/O or XML_PARSE_HUGE.
+  inline constexpr auto document_flags = pugi::parse_full | pugi::parse_ws_pcdata;
+  inline constexpr std::size_t max_xml_bytes = 256u * 1024u * 1024u;
+  inline bool parse_document(pugi::xml_document& out, std::string_view source, std::string& error)
+  {
+    if(source.empty() || source.size() > max_xml_bytes)
+      {
+        error = "could not parse DocLang XML: empty input or XML byte limit exceeded";
+        return false;
+      }
+    auto reader = std::unique_ptr<xmlTextReader, decltype(&xmlFreeTextReader)>(
+        xmlReaderForMemory(source.data(), static_cast<int>(source.size()), nullptr, nullptr,
+                           XML_PARSE_NONET | XML_PARSE_NOERROR | XML_PARSE_NOWARNING),
+        xmlFreeTextReader);
+    std::size_t count = 0;
+    int status = -1;
+    while(reader && (status = xmlTextReaderRead(reader.get())) == 1)
+      {
+        if(xmlTextReaderDepth(reader.get()) > 256
+           || (xmlTextReaderNodeType(reader.get()) == XML_READER_TYPE_ELEMENT && ++count > 1000000))
+          {
+            error = "could not parse DocLang XML: depth or element limit exceeded";
+            return false;
+          }
+      }
+    const auto parsed = out.load_buffer(source.data(), source.size(), document_flags);
+    if(status != 0 || !parsed)
+      {
+        error = "could not parse DocLang XML: "
+                + std::string(parsed ? "malformed XML or excessive depth" : parsed.description())
+                + " at offset " + std::to_string(parsed.offset);
+        out.reset();
+        return false;
+      }
+    // The editable tree and full serialization use UTF-8. A clean buffer
+    // retains its original encoding, declaration and BOM.
+    for(auto n : out.children())
+      {
+        if(n.type() == pugi::node_declaration && n.attribute("encoding"))
+          {
+            n.attribute("encoding") = "UTF-8";
+          }
+      }
+    return true;
+  }
+
+  inline std::string compact_xml(pugi::xml_node node)
+  {
+    std::ostringstream out;
+    node.print(out, "", pugi::format_raw, pugi::encoding_utf8);
+    auto text = out.str();
+    // PCDATA CR from &#13; would become LF on the next XML parse. Literal
+    // line endings in comments, PI and CDATA have already been normalized.
+    if(text.find('\r') == text.npos)
+      {
+        return text;
+      }
+    std::string escaped;
+    escaped.reserve(text.size());
+    for(char c : text)
+      {
+        if(c == '\r')
+          {
+            escaped += "&#13;";
+          }
+        else
+          {
+            escaped += c;
+          }
+      }
+    return escaped;
+  }
+
   inline std::string serialize_xml(const pugi::xml_document& doc)
   {
-    std::ostringstream oss;
-    doc.save(oss);
-    return oss.str();
+    return compact_xml(doc);
   }
 
   inline std::string serialize_node(pugi::xml_node node)
@@ -112,9 +188,7 @@ namespace doclang::native
         return node.value();
       }
 
-    std::ostringstream oss;
-    node.print(oss);
-    return oss.str();
+    return compact_xml(node);
   }
 
   inline std::string direct_text_content(pugi::xml_node parent)
@@ -184,7 +258,12 @@ namespace doclang::native
             return false;
           }
 
-        index = 10 * index + static_cast<std::size_t>(c - '0');
+        auto digit = static_cast<std::size_t>(c - '0');
+        if(index > (std::numeric_limits<std::size_t>::max() - digit) / 10)
+          {
+            return false;
+          }
+        index = 10 * index + digit;
       }
 
     return index > 0;
@@ -301,7 +380,9 @@ namespace doclang::native
   inline std::optional<std::pair<std::size_t, std::size_t>> table_coordinates(pugi::xml_node target)
   {
     pugi::xml_node table = target;
-    while(table and std::string_view(table.name()) != "table")
+    while(table and std::string_view(table.name()) != "table"
+          && std::string_view(table.name()) != "index"
+          && std::string_view(table.name()) != "tabular")
       {
         table = table.parent();
       }

@@ -16,8 +16,7 @@ namespace doclang::native::editing_detail
   {
     for(auto child : element.children())
       {
-        if((child.type() == pugi::node_pcdata or child.type() == pugi::node_cdata)
-           and is_xml_whitespace(child.value()))
+        if(trivia(child))
           {
             continue;
           }
@@ -52,7 +51,7 @@ namespace doclang::native::editing_detail
           "caption", "page_header", "page_footer", "footnote",     "group",         "surface",
           "list",    "table",       "index",       "field_region", "field_heading", "field_item",
           "key",     "value",       "frame",       "audio",        "cover",         "voice",
-          "chapter", "track" })
+          "chapter", "track",       "hint" })
       {
         if(validation_detail::named(host, name, true))
           {
@@ -76,11 +75,7 @@ namespace doclang::native::editing_detail
       }
     auto description = present ? anchor : insert_element(host, element_tag::description, anchor);
     description.remove_children();
-    if(not text->empty()
-       and not description.append_child(pugi::node_pcdata).set_value(std::string(*text).c_str()))
-      {
-        throw std::runtime_error("could not set description");
-      }
+    append_reading(description, *text);
     return true;
   }
 

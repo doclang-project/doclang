@@ -5,6 +5,18 @@ from __future__ import annotations
 from typing import TypedDict
 
 
+class ValidationIssue(TypedDict):
+    code: str
+    severity: str
+    phase: str
+    spec_version: str
+    part: str
+    xpath: str
+    line: int | None
+    column: int | None
+    message: str
+
+
 class DoclangNodeRecord(TypedDict):
     xpath: str
     parent_xpath: str

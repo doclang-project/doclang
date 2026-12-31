@@ -86,7 +86,7 @@ class ValidationError(Exception):
 def validate(
     xml_file: Union[str, Path],
     *,
-    allow_empty_namespace: bool = False,
+    allow_empty_namespace: bool = True,
     xsd_only: bool = False,
     schematron_only: bool = False,
     schematron: SchematronValidator | None = None,
@@ -246,9 +246,11 @@ def _validate_document(
 def validate_document(
     document: DoclangDocument,
     *,
-    allow_empty_namespace: bool = False,
+    allow_empty_namespace: bool = True,
     xsd_only: bool = False,
     schematron_only: bool = False,
+    spec_version: str | None = None,
+    strict: bool = True,
 ) -> None:
     """Validate XML held by a native document without writing a temporary file."""
     if not isinstance(document, DoclangDocument):
@@ -263,9 +265,19 @@ def validate_document(
         allow_empty_namespace=allow_empty_namespace,
         xsd_only=xsd_only,
         schematron_only=schematron_only,
+        spec_version=spec_version,
+        strict=strict,
     )
+    for issue in report.issues:
+        if issue["severity"] == "warning":
+            warnings.warn(issue["message"], UserWarning, stacklevel=2)
     if not report.ok():
         raise ValidationError(
-            xsd_errors=report.xsd_errors,
+            xsd_errors=report.xsd_errors
+            + [
+                {"error": issue["message"]}
+                for issue in report.issues
+                if issue["severity"] == "error" and issue["phase"] == "version"
+            ],
             schematron_errors=report.schematron_errors,
         )

@@ -26,3 +26,4 @@ track-cue-block	<track><bdiv/><seconds value="0"/></track>	<track><bdiv/>stray<s
 track-cue-block-timestamp-order	<track><bdiv/><seconds value="1"/><seconds value="2"/></track>	<track><bdiv/><seconds value="2"/><seconds value="1"/></track>
 track-virtual-text-element-head	<track><bdiv/>Intro<voice>A</voice><label/>Body</track>	<track><bdiv/>Intro<voice>A</voice>Body<label/></track>
 track-audio-requires-end	<track><bdiv/><seconds value="1"/><seconds value="2"/><audio/></track>	<track><bdiv/><seconds value="1"/><audio/></track>
+hint-region	<field_region><group><hint/></group></field_region>	<hint/>

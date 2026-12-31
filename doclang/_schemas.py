@@ -1,8 +1,9 @@
 """Bundled DocLang schema paths and spec-version selection (internal).
 
 ``schemas/<MAJOR.MINOR>/`` holds the latest released schemas of each spec minor version.
-The schemas directly in the package directory are the development head: they are used when no
-version is specified, and as a fallback for a declared version that has no ``schemas/`` folder.
+The working schemas in the package directory cover their own minor version and unspecified
+documents. Older minors use their released folders. Only tolerant calls may fall back to the
+current schemas for an unsupported declaration.
 At release, the head is copied to ``schemas/<MAJOR.MINOR>/`` (see ``utils/prepare_release.py``).
 """
 
@@ -170,7 +171,7 @@ def _select_schemas(
             raise UnsupportedVersionError(
                 f"No schema for DocLang spec version '{spec_version}'; available versions: {available}"
             )
-        xsd, sch = _versioned_paths(version)
+        xsd, sch = _bundled_schema_paths() if version == _current_version() else _versioned_paths(version)
         return SchemaSelection(version=version, xsd=xsd, sch=sch, declared=True)
 
     declared_version = _declared_version(xml_file)
@@ -180,7 +181,7 @@ def _select_schemas(
 
     version = _resolve_in_folders(declared_version)
     if version is not None:
-        xsd, sch = _versioned_paths(version)
+        xsd, sch = _bundled_schema_paths() if version == _current_version() else _versioned_paths(version)
         return SchemaSelection(version=version, xsd=xsd, sch=sch, declared=True)
 
     if strict_declared_version:

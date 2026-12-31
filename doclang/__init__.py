@@ -24,13 +24,14 @@ from doclang._native import (
     attribute_name_from_string,
     element_tag_from_string,
     otsl_token_from_string,
+    validate_xml,
     xml_name,
 )
 from doclang.migration import MigrationError, MigrationResult, migrate
 from doclang.packaging import PackagingError, pack
 from doclang.schematron import SchematronBackendNotFound, SchematronValidator, SchematronViolation
 from doclang.tokenization import get_special_tokens
-from doclang.types import DclxIssue, DclxReport, DoclangNodeRecord
+from doclang.types import DclxIssue, DclxReport, DoclangNodeRecord, ValidationIssue
 from doclang.validation import UnsupportedVersionError, ValidationError, validate, validate_document
 
 DoclangXDocument = DocLangXDocument
@@ -67,6 +68,7 @@ __all__ = [
     "SchematronViolation",
     "UnsupportedVersionError",
     "ValidationError",
+    "ValidationIssue",
     "ValidationReport",
     "attribute_name_from_string",
     "element_tag_from_string",
@@ -76,5 +78,6 @@ __all__ = [
     "pack",
     "validate",
     "validate_document",
+    "validate_xml",
     "xml_name",
 ]

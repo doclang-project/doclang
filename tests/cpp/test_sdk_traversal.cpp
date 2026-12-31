@@ -32,7 +32,7 @@ namespace
   {
     auto doc = DoclangDocument::empty();
     CHECK(doc.valid());
-    CHECK(doc.version() == Version::parse("0.7"));
+    CHECK(doc.version() == Version::parse("0.12"));
     CHECK(not DoclangDocument{}.version());
     doc.read_xml(
         "<doclang><text><location value='1'/><location value='2.5'/><location value='3'/><location "

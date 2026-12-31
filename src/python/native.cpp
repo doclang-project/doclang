@@ -330,20 +330,25 @@ namespace
   }
 
   ValidationReport validate(const DoclangDocument& doc, bool allow_empty_namespace, bool xsd_only,
-                            bool schematron_only)
+                            bool schematron_only, std::optional<std::string> version, bool strict)
   {
     if(xsd_only && schematron_only)
       {
         // Both legacy switches skip their opposite checks. Keep parse and DTD diagnostics.
-        auto report = doc.validate({ allow_empty_namespace, false, true });
+        auto report
+            = doc.validate({ allow_empty_namespace, false, true, version.value_or(""), strict });
         report.schematron_errors.clear();
+        report.rules_checked = false;
+        report.complete = false;
+        std::erase_if(report.issues, [](const auto& i) { return i.phase == "semantic"; });
         if(report.xsd_errors.empty())
           {
             report.first_message.clear();
           }
         return report;
       }
-    return doc.validate({ allow_empty_namespace, xsd_only, schematron_only });
+    return doc.validate(
+        { allow_empty_namespace, xsd_only, schematron_only, version.value_or(""), strict });
   }
 
   nb::list schematron_xml(std::string_view xml, bool allow_empty_namespace)
@@ -373,7 +378,20 @@ namespace
               new(self) DoclangDocument(std::move(doc));
             },
             "dclg"_a)
-        .def_static("empty", &DoclangDocument::empty)
+        .def_static(
+            "empty",
+            [](nb::object value) {
+              if(value.is_none())
+                {
+                  return DoclangDocument::empty();
+                }
+              if(nb::isinstance<nb::str>(value))
+                {
+                  return DoclangDocument::empty(Version::parse(nb::cast<std::string>(value)));
+                }
+              return DoclangDocument::empty(nb::cast<Version>(value));
+            },
+            "version"_a = nb::none())
         .def(
             "read_xml",
             [](DoclangDocument& doc, std::string_view xml) {
@@ -394,13 +412,14 @@ namespace
              "picture_class"_a, "label"_a = nb::none())
         .def("delete", &DoclangDocument::erase, "xpath"_a)
         .def("validate", &validate, "allow_empty_namespace"_a = false, "xsd_only"_a = false,
-             "schematron_only"_a = false)
+             "schematron_only"_a = false, "spec_version"_a = nb::none(), "strict"_a = true)
         .def(
             "is_valid",
-            [](const DoclangDocument& doc, bool ns, bool xsd, bool sch) {
-              return validate(doc, ns, xsd, sch).is_valid();
-            },
-            "allow_empty_namespace"_a = false, "xsd_only"_a = false, "schematron_only"_a = false)
+            [](const DoclangDocument& doc, bool ns, bool xsd, bool sch,
+               std::optional<std::string> version,
+               bool strict) { return validate(doc, ns, xsd, sch, version, strict).is_valid(); },
+            "allow_empty_namespace"_a = false, "xsd_only"_a = false, "schematron_only"_a = false,
+            "spec_version"_a = nb::none(), "strict"_a = true)
         .def("valid", &DoclangDocument::valid)
         .def("version", &DoclangDocument::version)
         .def("xml", &DoclangDocument::xml)
@@ -434,6 +453,29 @@ namespace
   {
     nb::class_<ValidationReport>(m, "ValidationReport")
         .def_ro("scope", &ValidationReport::scope)
+        .def_ro("declared_version", &ValidationReport::declared_version)
+        .def_ro("requested_version", &ValidationReport::requested_version)
+        .def_ro("effective_version", &ValidationReport::effective_version)
+        .def_ro("loaded", &ValidationReport::loaded)
+        .def_ro("complete", &ValidationReport::complete)
+        .def_ro("xsd_checked", &ValidationReport::xsd_checked)
+        .def_ro("rules_checked", &ValidationReport::rules_checked)
+        .def_prop_ro("issues",
+                     [](const ValidationReport& r) {
+                       return rows(r.issues, [](const Issue& i) {
+                         nb::dict row;
+                         row["code"] = i.code;
+                         row["severity"] = i.severity;
+                         row["phase"] = i.phase;
+                         row["spec_version"] = i.spec_version;
+                         row["part"] = i.part;
+                         row["xpath"] = i.xpath;
+                         row["line"] = i.line ? nb::cast(i.line) : nb::none();
+                         row["column"] = i.column ? nb::cast(i.column) : nb::none();
+                         row["message"] = i.message;
+                         return row;
+                       });
+                     })
         .def_prop_ro("xsd_errors",
                      [](const ValidationReport& r) {
                        return rows(r.xsd_errors, [](const auto& issue) {
@@ -447,6 +489,13 @@ namespace
                      [](const ValidationReport& r) { return issues(r.schematron_errors); })
         .def("ok", &ValidationReport::ok)
         .def("first_error", &ValidationReport::first_error);
+    m.def(
+        "validate_xml",
+        [](nb::bytes xml, std::optional<std::string> version, bool strict) {
+          return validate_xml(std::string_view(xml.c_str(), xml.size()),
+                              { .spec_version = version.value_or(""), .strict = strict });
+        },
+        "xml"_a, "spec_version"_a = nb::none(), "strict"_a = true);
 
     m.def(
         "_schematron_errors_xml",

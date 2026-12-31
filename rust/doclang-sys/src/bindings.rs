@@ -213,6 +213,12 @@ unsafe extern "C" {
     pub fn dclg_document_empty(out: *mut *mut dclg_document) -> dclg_status;
 }
 unsafe extern "C" {
+    pub fn dclg_document_empty_version(
+        version: dclg_version,
+        out: *mut *mut dclg_document,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
     pub fn dclg_document_valid(doc: *const dclg_document, out: *mut u8) -> dclg_status;
 }
 unsafe extern "C" {
@@ -632,6 +638,67 @@ pub struct dclg_schematron_issue {
     pub assertion: dclg_span,
     pub location: dclg_span,
     pub message: dclg_span,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_validation_options {
+    pub struct_size: usize,
+    pub flags: u32,
+    pub spec_version: dclg_span,
+    pub tolerant: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_validation_info {
+    pub declared_version: dclg_span,
+    pub requested_version: dclg_span,
+    pub effective_version: dclg_span,
+    pub issue_count: usize,
+    pub has_declaration: u8,
+    pub loaded: u8,
+    pub complete: u8,
+    pub xsd_checked: u8,
+    pub rules_checked: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_issue {
+    pub code: dclg_span,
+    pub severity: dclg_span,
+    pub phase: dclg_span,
+    pub spec_version: dclg_span,
+    pub part: dclg_span,
+    pub xpath: dclg_span,
+    pub message: dclg_span,
+    pub line: i32,
+    pub column: i32,
+}
+unsafe extern "C" {
+    pub fn dclg_validate_xml_with(
+        xml: dclg_span,
+        options: *const dclg_validation_options,
+        out: *mut *mut dclg_report,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_validate_with(
+        doc: *const dclg_document,
+        options: *const dclg_validation_options,
+        out: *mut *mut dclg_report,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_report_info(
+        report: *const dclg_report,
+        out: *mut dclg_validation_info,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_report_issue(
+        report: *const dclg_report,
+        index: usize,
+        out: *mut dclg_issue,
+    ) -> dclg_status;
 }
 unsafe extern "C" {
     pub fn dclg_validate_xml(

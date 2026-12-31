@@ -172,7 +172,8 @@ def test_create_toc(with_tables, with_pictures):
     for heading, (text, path, level) in zip(root, expected, strict=True):
         assert heading.tag == "{https://www.doclang.ai/ns/v0}heading"
         assert heading.get("level", "1") == level
-        assert len(heading) == 1
+        # A literal preserves the separator between distinct captions.
+        assert len(heading) == (2 if "\n" in text else 1)
         assert heading[0].tag == "{https://www.doclang.ai/ns/v0}href"
         assert heading[0].get("uri") == "#" + quote("/doclang[1]/" + path, safe="")
         assert "".join(heading.itertext()).strip() == text

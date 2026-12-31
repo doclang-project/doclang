@@ -11,6 +11,7 @@ _dclg_document_bounding_box
 _dclg_document_children
 _dclg_document_create
 _dclg_document_empty
+_dclg_document_empty_version
 _dclg_document_erase
 _dclg_document_insert_after
 _dclg_document_insert_before
@@ -31,6 +32,7 @@ _dclg_document_set_picture_classification
 _dclg_document_set_picture_tabular
 _dclg_document_valid
 _dclg_document_validate
+_dclg_document_validate_with
 _dclg_document_version
 _dclg_document_xml
 _dclg_entities_get
@@ -90,6 +92,8 @@ _dclg_relations_get
 _dclg_relations_release
 _dclg_relations_size
 _dclg_report_get
+_dclg_report_info
+_dclg_report_issue
 _dclg_report_release
 _dclg_report_schematron
 _dclg_report_xsd
@@ -109,6 +113,7 @@ _dclg_table_set_caption
 _dclg_table_set_cell
 _dclg_text_create
 _dclg_validate_xml
+_dclg_validate_xml_with
 _dclg_version_format
 _dclg_version_parse
 _dclg_vocabulary_lookup

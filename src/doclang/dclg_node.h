@@ -9,6 +9,7 @@
 #include <pugixml.hpp>
 
 #include <doclang/content.h>
+#include <doclang/reading.h>
 #include <doclang/validation/rules.h>
 #include <doclang/vocabulary.h>
 
@@ -110,11 +111,10 @@ namespace doclang::native
   inline dclg_node dclg_node::from_xml(std::string_view fragment)
   {
     pugi::xml_document parsed;
-    const auto status = parsed.load_buffer(fragment.data(), fragment.size(),
-                                           pugi::parse_default | pugi::parse_ws_pcdata);
-    if(not status or parsed.document_element().next_sibling())
+    std::string error;
+    if(!parse_document(parsed, fragment, error))
       {
-        throw std::invalid_argument("expected one DocLang element fragment");
+        throw std::invalid_argument("expected one DocLang element fragment: " + error);
       }
     return copy_of(parsed.document_element());
   }
