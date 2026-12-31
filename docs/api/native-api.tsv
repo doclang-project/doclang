@@ -1,10 +1,10 @@
 operation	runtime	stub	package_export	test_candidate_or_gap
 ArchiveLimits.__init__	__init__(self: ArchiveLimits) -> None	__init__(self) -> None	yes	test_native_source::test_source_line_ending_metadata_validation_and_archive_limits
-ArchiveLimits.max_archive_bytes	property	int	yes	gap: ArchiveLimits.max_archive_bytes
-ArchiveLimits.max_compression_ratio	property	int	yes	test_native_x_document::test_archive_rejects_bad_paths_duplicates_and_limits
-ArchiveLimits.max_entries	property	int	yes	gap: ArchiveLimits.max_entries
-ArchiveLimits.max_entry_bytes	property	int	yes	test_native_source::test_source_line_ending_metadata_validation_and_archive_limits
-ArchiveLimits.max_total_bytes	property	int	yes	gap: ArchiveLimits.max_total_bytes
+ArchiveLimits.max_archive_bytes	property	int	yes	test_native_opc::test_limits
+ArchiveLimits.max_compression_ratio	property	int	yes	test_native_opc::test_limits
+ArchiveLimits.max_entries	property	int	yes	test_native_opc::test_limits
+ArchiveLimits.max_entry_bytes	property	int	yes	test_native_opc::test_limits
+ArchiveLimits.max_total_bytes	property	int	yes	test_native_opc::test_limits
 AttributeName.__eq__	__eq__(self: AttributeName, other: AttributeName, /) -> bool | __eq__(self: AttributeName, other: object, /) -> bool	runtime only	yes	gap: AttributeName.__eq__
 AttributeName.__hash__	__hash__(self: object, /) -> int	runtime only	yes	gap: AttributeName.__hash__
 AttributeName.__init__	__init__(self: AttributeName, value: typing.SupportsInt | typing.SupportsIndex) -> None	runtime only	yes	gap: AttributeName.__init__
@@ -83,6 +83,8 @@ DocLangXDocument.update_relation	update_relation(self: DocLangXDocument, index: 
 DocLangXDocument.validate_dclx	validate_dclx(self: DocLangXDocument) -> dict	validate_dclx(self) -> DclxReport	yes	test_native_source::test_constructor_with_xml_or_document
 DocLangXDocument.write	write(self: DocLangXDocument, path: str, allow_stale_annotations: bool = False, allow_stale_sidecars: bool = False) -> bool	write(self, path: str, allow_stale_annotations: bool=False, allow_stale_sidecars: bool=False) -> bool	yes	test_native_editing::test_dclx_write_uses_edited_xml
 DocLangXDocument.write_bytes	write_bytes(self: DocLangXDocument, allow_stale_annotations: bool = False, allow_stale_sidecars: bool = False) -> bytes	write_bytes(self, allow_stale_annotations: bool=False, allow_stale_sidecars: bool=False) -> bytes	yes	test_native_source::test_constructor_with_xml_or_document
+DocLangXDocument.write_updated	write_updated(self, destination: str, *, verify: bool=False, allow_stale_annotations: bool=False, allow_stale_sidecars: bool=False) -> None	write_updated(self, destination: str, *, verify: bool=False, allow_stale_annotations: bool=False, allow_stale_sidecars: bool=False) -> None	yes	test_native_opc::test_copy_and_retry
+DocLangXDocument.write_updated_bytes	write_updated_bytes(self, *, verify: bool=False, allow_stale_annotations: bool=False, allow_stale_sidecars: bool=False) -> bytes	write_updated_bytes(self, *, verify: bool=False, allow_stale_annotations: bool=False, allow_stale_sidecars: bool=False) -> bytes	yes	test_native_opc::test_copy_and_retry
 DocLangXDocumentRole.CONCEPTS	enum=2	declared enum member	yes	gap: DocLangXDocumentRole.CONCEPTS
 DocLangXDocumentRole.REFERENCES	enum=3	declared enum member	yes	gap: DocLangXDocumentRole.REFERENCES
 DocLangXDocumentRole.SUMMARY	enum=0	declared enum member	yes	gap: DocLangXDocumentRole.SUMMARY

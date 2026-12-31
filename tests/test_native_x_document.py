@@ -130,8 +130,8 @@ def test_dclx_tables_queries_and_round_trip(tmp_path):
     assert doc.write(str(output))
     with ZipFile(output) as archive:
         assert archive.read("assets/keep.bin") == b"opaque payload"
-        assert "annotations/edges.csv" not in archive.namelist()
-        assert archive.read("annotations/entities.csv").startswith(b"type,subtype,name,ehash,count")
+        assert archive.read("annotations/edges.csv") == b"legacy graph edges"
+        assert "annotations/entities.csv" not in archive.namelist()
         assert archive.read("annotations/instances.csv").startswith(b"type,subtype,xpath,conf,ehash")
 
     restored = DocLangXDocument()
@@ -389,15 +389,13 @@ def test_sidecars_clear_and_plain_xml_replaces_dclx_state(tmp_path):
     assert restored.overview()["instances"] == 0
 
 
-def test_typed_roles_reject_invalid_doclang_and_obsolete_parts():
+def test_typed_roles_reject_invalid_doclang():
     doc = DocLangXDocument()
     assert doc.read_xml("<doclang><text>Body</text></doclang>")
     assert not doc.set(R.SUMMARY, _document("<doclang><toc/></doclang>"))
     assert "summary.dclg" in doc.last_error()
 
     for path, xml in (
-        ("annotations/references.bib", "@article{old}"),
-        ("annotations/document_reference.bib", "@article{old}"),
         ("annotations/toc.dclg", "<doclang><toc/></doclang>"),
         ("annotations/concepts.dclg", "<doclang><concepts/></doclang>"),
     ):

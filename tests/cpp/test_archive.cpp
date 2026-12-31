@@ -10,6 +10,28 @@ using namespace doclang::native;
 
 namespace
 {
+  void lazy_copy()
+  {
+    archive zip;
+    CHECK(zip.load_from_file(test_support::fixture("../conformance/original.dclx"), {}));
+    CHECK(zip.parts_read() == 0);
+    archive::bytes_type bytes;
+    archive::write_stats stats;
+    CHECK(zip.write_to_memory(bytes, false, &stats));
+    CHECK(stats.copied == 6 && !stats.encoded && zip.parts_read() == 0);
+    zip.set_text("document.xml", "<doclang/>");
+    CHECK(zip.write_to_memory(bytes, false, &stats));
+    CHECK(stats.copied == 5 && stats.encoded == 1 && zip.parts_read() == 0);
+    CHECK(zip.write_to_memory(bytes, true, &stats));
+    CHECK(zip.parts_read() == 5 && stats.verified == 5);
+    std::ostringstream closed;
+    closed.setstate(std::ios::badbit);
+    zip_detail::output out;
+    out.file = &closed;
+    CHECK_THROWS_AS(zip.write(out), std::runtime_error);
+    CHECK(zip.write_to_memory(bytes));
+  }
+
   void round_trip_and_preservation()
   {
     archive original;
@@ -70,7 +92,8 @@ namespace
 
 int main()
 {
-  return test_support::run({ { "round trip and preservation", round_trip_and_preservation },
+  return test_support::run({ { "lazy copy and failed stream", lazy_copy },
+                             { "round trip and preservation", round_trip_and_preservation },
                              { "bad archive", bad_archive },
                              { "paths and limits", paths_and_limits } });
 }

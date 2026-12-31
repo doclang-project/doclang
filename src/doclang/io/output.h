@@ -11,10 +11,11 @@ namespace doclang::native
 {
   // Publish only closed, complete files. Creating the staging directory is
   // exclusive. A hard link gives atomic no-replace even in a race.
-  template <class Write> void publish_file(const std::filesystem::path& path, Write write)
+  template <class Write>
+  void publish_file(const std::filesystem::path& path, Write write, bool replace = false)
   {
     namespace fs = std::filesystem;
-    if(path.filename().empty() || fs::exists(path))
+    if(path.filename().empty() || (!replace && fs::exists(path)))
       {
         throw std::invalid_argument("destination already exists or is invalid");
       }
@@ -41,7 +42,14 @@ namespace doclang::native
           {
             throw std::runtime_error("output close failed");
           }
-        fs::create_hard_link(temp, path);
+        if(replace)
+          {
+            fs::rename(temp, path);
+          }
+        else
+          {
+            fs::create_hard_link(temp, path);
+          }
       }
     catch(...)
       {

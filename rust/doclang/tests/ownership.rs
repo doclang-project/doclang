@@ -123,6 +123,15 @@ fn original_part_outlives_archive() -> Result<()> {
         include_bytes!("../../../tests/conformance/original.dclx"),
         None,
     )?;
+    let saved = doc.write_updated_bytes(doclang::UpdateOptions {
+        verify: true,
+        ..Default::default()
+    })?;
+    assert_eq!(
+        saved.as_bytes(),
+        include_bytes!("../../../tests/conformance/original.dclx")
+    );
+    doc.read_bytes(saved.as_bytes(), None)?;
     let info = doc.source_info()?.unwrap();
     assert_eq!(
         doc.resolve_src("assets/paper%201.pdf")?.unwrap(),
@@ -134,6 +143,8 @@ fn original_part_outlives_archive() -> Result<()> {
     );
     doc.clear_source()?;
     assert!(doc.source_info()?.is_none());
+    assert!(doc.validate_dclx()?.is_empty());
+    assert_eq!(doc.dclx_warnings()?.len(), 2);
     doc.bind_source(&info.part_path, None)?;
     assert!(doc.source_info()?.unwrap().name.is_none());
     let bytes = doc.write_bytes(WriteOptions::default())?;

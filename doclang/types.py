@@ -47,6 +47,7 @@ class DclxIssue(TypedDict):
 class DclxReport(TypedDict):
     ok: bool
     errors: list[DclxIssue]
+    warnings: list[DclxIssue]
 
 
 class PropertyRecord(TypedDict):

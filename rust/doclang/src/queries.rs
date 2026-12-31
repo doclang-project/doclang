@@ -39,16 +39,33 @@ impl DoclangXDocument {
             has_concepts: info.has_concepts != 0,
         })
     }
-    /// Returns every issue. An empty list means that the DCLX document passed validation.
+    /// Returns errors only. An empty list means that the DCLX document passed validation.
     pub fn validate_dclx(&self) -> Result<Vec<DclxIssue>> {
+        self.dclx_issues(false)
+    }
+    /// Non-fatal findings, including extension parts without references.
+    pub fn dclx_warnings(&self) -> Result<Vec<DclxIssue>> {
+        self.dclx_issues(true)
+    }
+    fn dclx_issues(&self, warnings: bool) -> Result<Vec<DclxIssue>> {
         let report = owned!(
             dclx_document_report_release,
             dclx_document_validate(self.ptr())
         );
-        let n = unsafe { sys::dclx_document_report_size(report.ptr()) };
+        let n = unsafe {
+            if warnings {
+                sys::dclx_document_report_warning_count(report.ptr())
+            } else {
+                sys::dclx_document_report_size(report.ptr())
+            }
+        };
         (0..n)
             .map(|i| {
-                let issue = output!(dclx_document_report_get(report.ptr(), i));
+                let issue = if warnings {
+                    output!(dclx_document_report_warning(report.ptr(), i))
+                } else {
+                    output!(dclx_document_report_get(report.ptr(), i))
+                };
                 unsafe {
                     Ok(DclxIssue {
                         code: text(issue.code)?,

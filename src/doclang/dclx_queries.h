@@ -29,6 +29,7 @@ namespace doclang::native
   struct dclx_report
   {
     std::vector<dclx_issue> errors;
+    std::vector<dclx_issue> warnings;
     bool ok() const;
   };
 
@@ -172,6 +173,21 @@ namespace doclang::native
                 }
             };
             check_sources(doc.root());
+            auto references = referenced_parts(zip, doc.root(), model, true);
+            auto managed = dclx_document::annotation_paths();
+            for(const auto& path : zip.paths())
+              {
+                if(path == "document.xml" || path == TYPES_PATH || path == RELS_PATH
+                   || (path.ends_with(".rels") && path.find("_rels/") != path.npos)
+                   || media_part(path) || path.starts_with("governance/")
+                   || std::find(managed.begin(), managed.end(), path) != managed.end()
+                   || references.targets.contains(path))
+                  {
+                    continue;
+                  }
+                result.warnings.push_back(
+                    { "unreferenced_part", path, "part has no markup or relationship reference" });
+              }
           }
       }
     return result;

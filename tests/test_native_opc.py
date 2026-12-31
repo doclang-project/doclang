@@ -2,13 +2,15 @@
 
 from io import BytesIO
 from pathlib import Path
+from struct import unpack_from
 from xml.etree import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 from zlib import crc32
 
 import pytest
 
-from doclang import DoclangXDocument, ValidationError, pack, validate
+from doclang import ArchiveLimits, DoclangDocument, DoclangXDocument, ValidationError, pack, validate
+from doclang import DocLangXDocumentRole as Role
 
 FIXTURE = Path(__file__).parent / "conformance" / "original.dclx"
 TYPES = "[Content_Types].xml"
@@ -115,6 +117,8 @@ def test_original(tmp_path):
         assert b"application/octet-stream" not in z.read(TYPES)
     doc.clear_source()
     assert doc.source_info() is None
+    report = doc.validate_dclx()
+    assert report["ok"] and {w["path"] for w in report["warnings"]} == {ORIGINAL, META}
     assert doc.get_part_bytes(ORIGINAL) == PAYLOAD
     doc.bind_source(ORIGINAL, name=NAME)
     assert doc.get_source() == (PAYLOAD, "application/pdf")
@@ -260,6 +264,8 @@ def test_extraction_error_discards_staging(tmp_path):
     offset = data.index(ORIGINAL.encode(), data.index(b"PK\x01\x02")) - 46
     assert data[offset : offset + 4] == b"PK\x01\x02"
     data[offset + 16] ^= 1
+    with ZipFile(FIXTURE) as source:
+        data[source.getinfo(ORIGINAL).header_offset + 14] ^= 1
     doc = DoclangXDocument()
     assert doc.read_bytes(bytes(data)), doc.last_error()
     assert doc.source_info()["size"] == len(PAYLOAD)
@@ -270,6 +276,14 @@ def test_extraction_error_discards_staging(tmp_path):
         doc.get_source()
     with pytest.raises((ValueError, RuntimeError)):
         doc.get_part_bytes(ORIGINAL)
+    # Raw mode never inflates the corrupt member, and makes no claim about its CRC.
+    with ZipFile(BytesIO(doc.write_updated_bytes())) as copied:
+        assert copied.testzip() == ORIGINAL
+    with pytest.raises(ValueError, match="CRC"):
+        doc.write_updated_bytes(verify=True)
+    with pytest.raises(ValueError, match="CRC"):
+        doc.write_updated(str(tmp_path / "bad.dclx"), verify=True)
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_explicit_source_binding_and_sparse_pages():
@@ -334,3 +348,194 @@ def test_media_positions_and_relative_references(tmp_path, path, code):
     assert code in {err["code"] for err in doc.validate_dclx()["errors"]}
     with pytest.raises(ValidationError):
         validate(file)
+
+
+def member_record(data, info):
+    offset = info.header_offset
+    name, extra = unpack_from("<HH", data, offset + 26)
+    return data[offset : offset + 30 + name + extra + info.compress_size]
+
+
+def assert_preserved(before, after, changed):
+    with ZipFile(BytesIO(before)) as a, ZipFile(BytesIO(after)) as b:
+        assert b.testzip() is None and b.comment == a.comment
+        assert a.namelist() == b.namelist()
+        for old, new in zip(a.infolist(), b.infolist()):
+            for field in [
+                "filename",
+                "date_time",
+                "comment",
+                "create_system",
+                "external_attr",
+                "internal_attr",
+                "extra",
+                "compress_type",
+            ]:
+                assert getattr(old, field) == getattr(new, field), (old.filename, field)
+            if old.filename not in changed:
+                assert member_record(before, old) == member_record(after, new)
+                assert a.read(old) == b.read(new)
+                assert old.CRC == new.CRC
+            else:
+                assert a.read(old) != b.read(new)
+
+
+def test_copy_and_retry(tmp_path):
+    original = FIXTURE.read_bytes()
+    doc = DoclangXDocument()
+    assert doc.read(str(FIXTURE))
+    assert doc.write_updated_bytes() == original
+    doc.set_heading_level(H, 4)
+    path = tmp_path / "saved.dclx"
+    path.write_bytes(b"existing")
+    for destination in (path, tmp_path / "missing" / "folder" / "x.dclx", FIXTURE):
+        with pytest.raises(ValueError):
+            doc.write_updated(str(destination))
+    assert path.read_bytes() == b"existing"
+    assert FIXTURE.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [path]
+    out = tmp_path / "archive.dclx"
+    doc.write_updated(str(out), verify=True)
+    edited = out.read_bytes()
+    assert_preserved(original, edited, {"document.xml"})
+    assert edited == doc.write_updated_bytes() == doc.write_bytes()
+    for _ in range(2):
+        assert doc.read_bytes(edited)
+        assert doc.write_updated_bytes(verify=True) == edited
+        assert doc.get_source() == (PAYLOAD, "application/pdf")
+        assert doc.at(xpath=H, mode="text") == "Example"
+
+
+@pytest.mark.parametrize("seekable", [True, False])
+@pytest.mark.parametrize("force_zip64", [True, False])
+def test_stream_descriptors_and_zip64(seekable, force_zip64):
+    class Sequential(BytesIO):
+        def seek(self, *args, **kwargs):
+            raise OSError("not seekable")
+
+    stream = BytesIO() if seekable else Sequential()
+    with ZipFile(stream, "w", ZIP_DEFLATED) as z:
+        z.comment = b"footer"
+        z.writestr("assets/", b"")
+        for path, content in parts().items():
+            with z.open(path, "w", force_zip64=force_zip64) as dst:
+                dst.write(content.encode() if isinstance(content, str) else content)
+    data = stream.getvalue()
+    doc = DoclangXDocument()
+    assert doc.read_bytes(data), doc.last_error()
+    assert data == doc.write_updated_bytes()
+    doc.set_heading_level(H, 2)
+    updated = doc.write_updated_bytes(verify=True)
+    assert_preserved(data, updated, {"document.xml"})
+    assert doc.read_bytes(updated), doc.last_error()
+
+
+def test_changed_part_set_and_csv_states(tmp_path):
+    table = "annotations/properties.csv"
+    entities = "annotations/entities.csv"
+    header = b"type,xpath,label,confidence"
+    data = parts()
+    data[TYPES] = data[TYPES].replace(
+        "</t:Types>",
+        '<t:Default Extension="csv" ContentType="text/csv"/><t:Default Extension="bib" ContentType="application/x-bibtex"/></t:Types>',
+    )
+    data[table] = header + b"\r\n"
+    data["annotations/instances.csv"] = (
+        b"type,subtype,xpath,conf,ehash,ihash,char_i,char_j,name,original\ntype,sub,/doclang[1]/heading[1],1,7,9,0,7,Example,Example\n"
+    )
+    data["annotations/edges.csv"] = b"\x00legacy"
+    data["annotations/references.bib"] = b"unrecognized"
+    data["annotations/other.abc"] = b"unrecognized"
+    doc = DoclangXDocument()
+    original = archive(data)
+    assert doc.read_bytes(original), doc.last_error()
+    assert doc.entities()[0]["name"] == "Example"
+    assert doc.properties() == []
+    assert doc.write_updated_bytes() == original
+    doc.set_entities([])
+    doc.set_properties([{"type": "lang", "xpath": H, "label": "en", "confidence": 1.0}])
+    doc.remove_part("annotations/other.abc")
+    doc.set_part_bytes("annotations/edges.csv", b"edited", "text/csv")
+    doc.set_part_text("vendor/extra.txt", "hello", "text/plain")
+    updated = doc.write_updated_bytes()
+    with ZipFile(BytesIO(updated)) as z:
+        assert z.read(entities).splitlines() == [b"type,subtype,name,ehash,count"]
+        assert b",en," in z.read(table)
+        assert z.read("annotations/references.bib") == b"unrecognized"
+        assert "annotations/other.abc" not in z.namelist()
+        assert z.read("annotations/edges.csv") == b"edited"
+        assert z.read("vendor/extra.txt") == b"hello"
+        assert z.read(RELS) == data[RELS].encode()
+    assert doc.read_bytes(updated)
+    assert doc.entities() == []
+    doc.remove_part(entities)
+    doc.remove_part(table)
+    doc.remove_part("vendor/extra.txt")
+    saved = tmp_path / "sparse.dclx"
+    doc.write_updated(str(saved))
+    with ZipFile(saved) as z:
+        assert entities not in z.namelist() and table not in z.namelist()
+        assert b"vendor/extra.txt" not in z.read(TYPES)
+    assert doc.read(str(saved))
+    assert doc.entities()[0]["ehash"] == 7
+
+
+@pytest.mark.parametrize(
+    "csv",
+    [
+        b"",
+        b"wrong,header",
+        b"type,xpath,label,confidence\nvalue,only",
+        b'type,xpath,label,confidence\n"unclosed',
+        b'type,xpath,label,confidence\na,b,c,1"2"',
+        b'type,xpath,label,confidence\n"quoted"x,b,c,1',
+    ],
+)
+def test_invalid_optional_table(csv):
+    data = parts()
+    data["annotations/properties.csv"] = csv
+    doc = DoclangXDocument()
+    assert not doc.read_bytes(archive(data))
+    assert "properties.csv" in doc.last_error()
+
+
+def test_failed_save_keeps_review_and_dangling_toc(tmp_path):
+    doc = DoclangXDocument(XML)
+    doc.set_properties([{"type": "lang", "xpath": H, "label": "en", "confidence": 1.0}])
+    assert doc.set(Role.SUMMARY, DoclangDocument(XML))
+    assert doc.create_toc()
+    doc.set_heading_level(H, 2)
+    assert doc.annotations_stale() and doc.sidecars_stale()
+    assert doc.create_toc(force=True)
+    assert doc.sidecars_stale()
+    with pytest.raises(ValueError):
+        doc.write_updated_bytes()
+    with pytest.raises(ValueError):
+        doc.write_updated(str(tmp_path), allow_stale_annotations=True, allow_stale_sidecars=True)
+    assert doc.annotations_stale() and doc.sidecars_stale()
+    doc.write_updated(str(tmp_path / "reviewed.dclx"), allow_stale_annotations=True, allow_stale_sidecars=True)
+    assert not doc.annotations_stale() and not doc.sidecars_stale()
+    doc.delete(H)
+    with pytest.raises(ValueError, match="does not resolve"):
+        doc.write_updated_bytes(allow_stale_annotations=True, allow_stale_sidecars=True)
+
+
+@pytest.mark.parametrize(
+    "field", ["max_archive_bytes", "max_entries", "max_entry_bytes", "max_total_bytes", "max_compression_ratio"]
+)
+def test_limits(tmp_path, field):
+    doc = DoclangXDocument()
+    limits = ArchiveLimits()
+    setattr(limits, field, 1)
+    assert not doc.read(str(FIXTURE), limits)
+    assert not doc.read_bytes(FIXTURE.read_bytes(), limits)
+
+
+@pytest.mark.parametrize(("field", "mask"), [(8, 1), (10, 0x40)])
+def test_unsupported_flags_and_methods(field, mask):
+    data = bytearray(FIXTURE.read_bytes())
+    offset = data.index(ORIGINAL.encode(), data.index(b"PK\x01\x02")) - 46
+    data[offset + field] |= mask
+    doc = DoclangXDocument()
+    assert not doc.read_bytes(bytes(data))
+    assert "unsupported" in doc.last_error()

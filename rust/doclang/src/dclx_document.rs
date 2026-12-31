@@ -19,6 +19,26 @@ impl WriteOptions {
             | (u32::from(self.allow_stale_sidecars) * sys::DCLG_ALLOW_STALE_SIDECARS)
     }
 }
+/// Options for a preserving save. Verification reads and checks every copied member.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct UpdateOptions {
+    pub verify: bool,
+    pub allow_stale_annotations: bool,
+    pub allow_stale_sidecars: bool,
+}
+impl UpdateOptions {
+    fn raw(self) -> sys::dclx_update_options {
+        sys::dclx_update_options {
+            struct_size: std::mem::size_of::<sys::dclx_update_options>(),
+            flags: WriteOptions {
+                allow_stale_annotations: self.allow_stale_annotations,
+                allow_stale_sidecars: self.allow_stale_sidecars,
+            }
+            .flags(),
+            verify: self.verify.into(),
+        }
+    }
+}
 /// Select captioned tables or pictures in addition to titles and headings.
 /// Set `force` to replace an existing table of contents.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -172,6 +192,22 @@ impl DoclangXDocument {
         Ok(Buffer(owned!(
             dclg_buffer_release,
             dclx_document_write_bytes(self.ptr(), options.flags())
+        )))
+    }
+    /// Write to a new file. Existing destinations are never overwritten.
+    pub fn write_updated(&mut self, destination: &str, options: UpdateOptions) -> Result<()> {
+        unsafe {
+            check(sys::dclx_document_write_updated(
+                self.ptr(),
+                span(destination),
+                &options.raw(),
+            ))
+        }
+    }
+    pub fn write_updated_bytes(&mut self, options: UpdateOptions) -> Result<Buffer> {
+        Ok(Buffer(owned!(
+            dclg_buffer_release,
+            dclx_document_write_updated_bytes(self.ptr(), &options.raw())
         )))
     }
     pub fn annotations_stale(&self) -> Result<bool> {

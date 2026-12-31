@@ -252,7 +252,11 @@ namespace doclang::native
     std::vector<std::vector<std::string>> rows;
     std::vector<std::string> row;
     std::string cell;
-    bool in_quotes = false;
+    if(text.find('\0') != text.npos || !utf8_string(std::string(text)))
+      {
+        throw std::invalid_argument("invalid CSV text");
+      }
+    bool in_quotes = false, closed = false;
 
     for(std::size_t i = 0; i < text.size(); i++)
       {
@@ -270,6 +274,7 @@ namespace doclang::native
                 else
                   {
                     in_quotes = false;
+                    closed = true;
                   }
               }
             else
@@ -280,24 +285,35 @@ namespace doclang::native
             continue;
           }
 
+        if(closed && c != ',' && c != '\r' && c != '\n')
+          {
+            throw std::invalid_argument("text after quoted CSV field");
+          }
         if(c == '"')
           {
+            if(!cell.empty())
+              {
+                throw std::invalid_argument("quote in unquoted CSV field");
+              }
             in_quotes = true;
           }
         else if(c == ',')
           {
+            closed = false;
             row.push_back(cell);
             cell.clear();
           }
-        else if(c == '\n')
+        else if(c == '\n' || c == '\r')
           {
+            if(c == '\r' && i + 1 < text.size() && text[i + 1] == '\n')
+              {
+                ++i;
+              }
+            closed = false;
             row.push_back(cell);
             cell.clear();
             rows.push_back(row);
             row.clear();
-          }
-        else if(c == '\r')
-          {
           }
         else
           {
@@ -305,7 +321,11 @@ namespace doclang::native
           }
       }
 
-    if(not cell.empty() or not row.empty())
+    if(in_quotes)
+      {
+        throw std::invalid_argument("unterminated quoted CSV field");
+      }
+    if(closed || not cell.empty() or not row.empty())
       {
         row.push_back(cell);
         rows.push_back(row);
@@ -347,11 +367,7 @@ namespace doclang::native
                                   std::string& error)
   {
     const auto rows = parse_csv(csv);
-    if(rows.empty())
-      {
-        return true;
-      }
-    if(!headers_match(rows.front(), base_property::HEADERS))
+    if(rows.empty() || !headers_match(rows.front(), base_property::HEADERS))
       {
         error = "unexpected header in " + PROPERTIES_CSV;
         return false;
@@ -373,11 +389,7 @@ namespace doclang::native
                                  std::string& error)
   {
     const auto rows = parse_csv(csv);
-    if(rows.empty())
-      {
-        return true;
-      }
-    if(!headers_match(rows.front(), base_instance::HEADERS))
+    if(rows.empty() || !headers_match(rows.front(), base_instance::HEADERS))
       {
         error = "unexpected header in " + INSTANCES_CSV;
         return false;
@@ -403,11 +415,7 @@ namespace doclang::native
                                 std::string& error)
   {
     const auto rows = parse_csv(csv);
-    if(rows.empty())
-      {
-        return true;
-      }
-    if(!headers_match(rows.front(), base_entity::HEADERS))
+    if(rows.empty() || !headers_match(rows.front(), base_entity::HEADERS))
       {
         error = "unexpected header in " + ENTITIES_CSV;
         return false;
@@ -431,11 +439,7 @@ namespace doclang::native
                                  std::string& error)
   {
     const auto rows = parse_csv(csv);
-    if(rows.empty())
-      {
-        return true;
-      }
-    if(!headers_match(rows.front(), base_relation::HEADERS))
+    if(rows.empty() || !headers_match(rows.front(), base_relation::HEADERS))
       {
         error = "unexpected header in " + RELATIONS_CSV;
         return false;
@@ -461,6 +465,15 @@ namespace doclang::native
     if(!doc.has_archive())
       {
         return true;
+      }
+    for(const auto& part : { PROPERTIES_CSV, INSTANCES_CSV, ENTITIES_CSV, RELATIONS_CSV,
+                             SUMMARY_DCLG, TOC_DCLG, REFERENCES_DCLG, CONCEPTS_DCLG })
+      {
+        if(doc.artifacts().has(part) && !doc.artifacts().bytes(part))
+          {
+            doc.set_last_error("could not read annotation or verify CRC: " + part);
+            return false;
+          }
       }
     std::string error;
     std::string current_path;
@@ -510,18 +523,6 @@ namespace doclang::native
       {
         return false;
       }
-    if(doc.artifacts().has("annotations/references.bib"))
-      {
-        doc.set_last_error(
-            "unsupported annotations/references.bib; use annotations/references.dclg");
-        return false;
-      }
-    if(doc.artifacts().has("annotations/document_reference.bib"))
-      {
-        doc.set_last_error(
-            "unsupported annotations/document_reference.bib; use annotations/references.dclg");
-        return false;
-      }
     const auto summary = doc.artifacts().text(SUMMARY_DCLG);
     if(summary && !set_summary_dclg(doc, *summary))
       {
@@ -537,9 +538,13 @@ namespace doclang::native
       {
         return false;
       }
-    if(!doc.has_entity_table() and not doc.get_instances().empty())
+    doc.edit_properties().loaded();
+    doc.edit_instances().loaded();
+    doc.edit_entities().loaded();
+    doc.edit_relations().loaded();
+    if(!doc.has_entity_table() && !doc.get_instances().empty())
       {
-        doc.compute_entities();
+        doc.enable_derived_entities();
       }
     return true;
   }

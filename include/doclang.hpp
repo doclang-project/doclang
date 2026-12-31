@@ -1229,6 +1229,12 @@ namespace doclang
     bool allow_stale_annotations = false;
     bool allow_stale_sidecars = false;
   };
+  struct UpdateOptions
+  {
+    bool verify = false;
+    bool allow_stale_annotations = false;
+    bool allow_stale_sidecars = false;
+  };
   enum class Role : std::uint32_t
   {
     summary = DCLG_SUMMARY,
@@ -1253,6 +1259,7 @@ namespace doclang
   {
     bool ok() const noexcept;
     std::vector<DclxIssue> errors;
+    std::vector<DclxIssue> warnings;
   };
   inline bool DclxReport::ok() const noexcept
   {
@@ -1360,6 +1367,8 @@ namespace doclang
     void read(std::string_view path, const ArchiveLimits& limits = {});
     void read_bytes(std::string_view data, const ArchiveLimits& limits = {});
     void write(std::string_view path, WriteOptions options = {});
+    void write_updated(std::string_view destination, UpdateOptions options = {});
+    std::string write_updated_bytes(UpdateOptions options = {});
     std::string write_bytes(WriteOptions options = {});
     bool annotations_stale() const;
     bool sidecars_stale() const;
@@ -1443,6 +1452,12 @@ namespace doclang
       return (opts.allow_stale_annotations ? DCLG_ALLOW_STALE_ANNOTATIONS : 0)
              | (opts.allow_stale_sidecars ? DCLG_ALLOW_STALE_SIDECARS : 0);
     }
+    inline dclx_update_options update_options(UpdateOptions opts)
+    {
+      return { sizeof(dclx_update_options),
+               write_flags({ opts.allow_stale_annotations, opts.allow_stale_sidecars }),
+               static_cast<uint8_t>(opts.verify) };
+    }
     inline std::vector<std::string> names(dclg_strings* raw)
     {
       Owner<dclg_strings, dclg_strings_release> owner(raw);
@@ -1492,6 +1507,18 @@ namespace doclang
   {
     dclg_buffer* raw = nullptr;
     detail::check(dclx_document_write_bytes(get(), detail::write_flags(options), &raw));
+    return detail::string_result(raw);
+  }
+  inline void DoclangXDocument::write_updated(std::string_view destination, UpdateOptions options)
+  {
+    auto opts = detail::update_options(options);
+    detail::check(dclx_document_write_updated(get(), detail::span(destination), &opts));
+  }
+  inline std::string DoclangXDocument::write_updated_bytes(UpdateOptions options)
+  {
+    auto opts = detail::update_options(options);
+    dclg_buffer* raw = nullptr;
+    detail::check(dclx_document_write_updated_bytes(get(), &opts, &raw));
     return detail::string_result(raw);
   }
   inline uint32_t DoclangXDocument::stale_flags() const
@@ -1715,6 +1742,13 @@ namespace doclang
         dclx_document_issue issue{};
         detail::check(dclx_document_report_get(raw, i, &issue));
         report.errors.push_back(
+            { detail::copy(issue.code), detail::copy(issue.path), detail::copy(issue.message) });
+      }
+    for(size_t i = 0; i < dclx_document_report_warning_count(raw); ++i)
+      {
+        dclx_document_issue issue{};
+        detail::check(dclx_document_report_warning(raw, i, &issue));
+        report.warnings.push_back(
             { detail::copy(issue.code), detail::copy(issue.path), detail::copy(issue.message) });
       }
     return report;

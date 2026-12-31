@@ -400,6 +400,20 @@ extern "C"
   DCLG_API dclg_status dclx_document_write(dclx_document* dclx, dclg_span path, uint32_t flags);
   DCLG_API dclg_status dclx_document_write_bytes(dclx_document* dclx, uint32_t flags,
                                                  dclg_buffer** out);
+  /* Copy untouched ZIP members to a fresh destination. NULL options use
+     normal review checks and raw copying. Set verify to 1 to also check the
+     CRC of copied entries. The caller owns a returned buffer. */
+  typedef struct dclx_update_options
+  {
+    size_t struct_size;
+    uint32_t flags;
+    uint8_t verify;
+  } dclx_update_options;
+  DCLG_API dclg_status dclx_document_write_updated(dclx_document* dclx, dclg_span destination,
+                                                   const dclx_update_options* options);
+  DCLG_API dclg_status dclx_document_write_updated_bytes(dclx_document* dclx,
+                                                         const dclx_update_options* options,
+                                                         dclg_buffer** out);
   DCLG_API dclg_status dclx_document_stale(const dclx_document* dclx, uint32_t* out);
   DCLG_API dclg_status dclx_document_source_path(const dclx_document* dclx, dclg_buffer** out);
   DCLG_API dclg_status dclx_document_has_archive(const dclx_document* dclx, uint8_t* out);
@@ -474,6 +488,10 @@ extern "C"
   DCLG_API size_t dclx_document_report_size(const dclx_document_report* report);
   DCLG_API dclg_status dclx_document_report_get(const dclx_document_report* report, size_t index,
                                                 dclx_document_issue* out);
+  /* Advisory findings do not contribute to the error count. */
+  DCLG_API size_t dclx_document_report_warning_count(const dclx_document_report* report);
+  DCLG_API dclg_status dclx_document_report_warning(const dclx_document_report* report,
+                                                    size_t index, dclx_document_issue* out);
   DCLG_API void dclx_document_report_release(dclx_document_report* report);
 
   /* The byte counts cover the supplied UTF-8, including embedded zeros. */

@@ -62,13 +62,14 @@ namespace doclang::native
   }
 
   inline bool dclx_document::write_file(const std::filesystem::path& path,
-                                        bool allow_stale_annotations, bool allow_stale_sidecars)
+                                        bool allow_stale_annotations, bool allow_stale_sidecars,
+                                        bool verify, bool replace)
   {
     if(not can_write(allow_stale_annotations, allow_stale_sidecars))
       {
         return false;
       }
-    const bool result = writer::write_dclx(path, *this);
+    const bool result = writer::write_dclx(path, *this, { .verify = verify, .replace = replace });
     if(result)
       {
         reset_generations();
@@ -77,14 +78,14 @@ namespace doclang::native
   }
 
   inline std::vector<std::byte> dclx_document::write_bytes(bool allow_stale_annotations,
-                                                           bool allow_stale_sidecars)
+                                                           bool allow_stale_sidecars, bool verify)
   {
     if(not can_write(allow_stale_annotations, allow_stale_sidecars))
       {
         throw std::invalid_argument(get_last_error());
       }
     std::vector<std::byte> buffer;
-    if(not writer::write_dclx_buffer(*this, buffer))
+    if(not writer::write_dclx_buffer(*this, buffer, { .verify = verify }))
       {
         throw std::invalid_argument(get_last_error());
       }
@@ -128,7 +129,8 @@ namespace doclang::native
                                             std::span<const std::byte> data,
                                             const std::string& content_type)
   {
-    if(not archive::valid_path(path) or protected_part(path))
+    if(not archive::valid_path(path) or protected_part(path)
+       || (path.starts_with("annotations/") && (!has_archive() || !artifacts().has(path))))
       {
         throw std::invalid_argument("reserved or invalid dclx part path");
       }
@@ -145,7 +147,9 @@ namespace doclang::native
 
   inline void dclx_document::remove_part(const std::string& path)
   {
-    if(not archive::valid_path(path) or protected_part(path))
+    const bool table = path == PROPERTIES_CSV || path == INSTANCES_CSV || path == ENTITIES_CSV
+                       || path == RELATIONS_CSV;
+    if(!archive::valid_path(path) || (protected_part(path) && !table))
       {
         throw std::invalid_argument("reserved or invalid dclx part path");
       }
@@ -154,10 +158,33 @@ namespace doclang::native
         auto updated = artifacts();
         opc_model model(updated);
         model.prepare_changes(updated);
+        if(model.target(SOURCE_REL_TYPE) == path || model.target(METADATA_REL_TYPE) == path)
+          {
+            throw std::invalid_argument("reserved source part");
+          }
         model.undeclare(path);
         updated.erase(path);
         model.save(updated);
         set_archive(std::move(updated));
+      }
+    if(path == PROPERTIES_CSV)
+      {
+        properties.reset();
+      }
+    else if(path == INSTANCES_CSV)
+      {
+        instances.reset();
+        invalidate_derived_entities();
+      }
+    else if(path == ENTITIES_CSV)
+      {
+        entities.reset();
+        explicit_entities = false;
+        enable_derived_entities();
+      }
+    else if(path == RELATIONS_CSV)
+      {
+        relations.reset();
       }
   }
 
@@ -324,8 +351,10 @@ namespace doclang::native
 
   inline bool dclx_document::protected_part(const std::string& path) const
   {
-    if(path == "document.xml" || path == TYPES_PATH || path == RELS_PATH
-       || path.starts_with("annotations/"))
+    if(path == "document.xml" || path == TYPES_PATH || path == RELS_PATH || path == PROPERTIES_CSV
+       || path == INSTANCES_CSV || path == ENTITIES_CSV || path == RELATIONS_CSV
+       || path == REFERENCES_DCLG || path == SUMMARY_DCLG || path == TOC_DCLG
+       || path == CONCEPTS_DCLG)
       {
         return true;
       }

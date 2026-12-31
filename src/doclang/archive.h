@@ -8,6 +8,8 @@
 #include <array>
 #include <limits>
 #include <functional>
+#include <doclang/io/zip.h>
+#include <libxml/xmlstring.h>
 #include <doclang/io/output.h>
 #include <cstddef>
 #include <cstdint>
@@ -49,6 +51,11 @@ namespace doclang::native
       std::uint16_t method = 0;
       mz_uint index = 0;
     };
+    struct write_stats
+    {
+      std::size_t copied = 0, encoded = 0, verified = 0;
+    };
+    std::size_t parts_read() const;
     archive();
 
     /* reading */
@@ -70,7 +77,8 @@ namespace doclang::native
     void set_text(std::string_view path, std::string_view text);
     void set_bytes(std::string_view path, std::span<const std::byte> data);
     void erase(std::string_view path);
-    bool write_to_memory(bytes_type& data) const;
+    bool write_to_memory(bytes_type& data, bool verify = false, write_stats* stats = nullptr) const;
+    void write(zip_detail::output& out, bool verify = false, write_stats* stats = nullptr) const;
     bool write_to_file(const std::filesystem::path& path) const;
 
     /* validation */
@@ -88,8 +96,12 @@ namespace doclang::native
       mz_zip_archive zip{};
       std::ifstream stream;
       bytes_type bytes;
+      std::vector<zip_detail::record> records;
+      std::string comment;
+      std::size_t reads = 0;
     };
     bool inspect(const limits& bounds);
+    bool index_records(const limits& bounds);
     bool stream_part(std::string_view path,
                      const std::function<bool(std::span<const std::byte>)>& consume) const;
     void set_error(std::string msg);
@@ -221,7 +233,42 @@ namespace doclang::native
     return inspect(bounds);
   }
 
+  inline std::size_t archive::parts_read() const
+  {
+    return original ? original->reads : 0;
+  }
   inline bool archive::inspect(const limits& bounds)
+  {
+    try
+      {
+        if(!index_records(bounds))
+          {
+            return false;
+          }
+        original->comment = zip_detail::comment(original->zip);
+        std::vector<std::pair<std::uint64_t, std::uint64_t>> spans;
+        for(const auto& entry : original->records)
+          {
+            spans.emplace_back(entry.offset, entry.offset + entry.length);
+          }
+        std::sort(spans.begin(), spans.end());
+        for(std::size_t i = 1; i < spans.size(); ++i)
+          {
+            if(spans[i - 1].second > spans[i].first)
+              {
+                throw std::invalid_argument("overlapping ZIP members");
+              }
+          }
+        return true;
+      }
+    catch(const std::exception& error)
+      {
+        clear();
+        set_error(error.what());
+        return false;
+      }
+  }
+  inline bool archive::index_records(const limits& bounds)
   {
     auto& zip = original->zip;
     std::set<std::string> seen;
@@ -289,10 +336,16 @@ namespace doclang::native
             success = false;
             break;
           }
+        if(!xmlCheckUTF8(reinterpret_cast<const xmlChar*>(stat.m_filename)))
+          {
+            throw std::invalid_argument("invalid UTF-8 in ZIP member name");
+          }
+        original->records.push_back(zip_detail::inspect(zip, stat));
         if(mz_zip_reader_is_file_a_directory(&zip, i))
           {
             const std::string directory(stat.m_filename);
-            if(directory.empty() or not valid_path(directory.substr(0, directory.size() - 1)))
+            if(!directory.ends_with('/') || stat.m_uncomp_size
+               || !valid_path(directory.substr(0, directory.size() - 1)))
               {
                 set_error("invalid dclx directory path: " + directory);
                 success = false;
@@ -400,6 +453,7 @@ namespace doclang::native
       d.crc = mz_crc32(d.crc, static_cast<const unsigned char*>(buffer), count);
       return count;
     };
+    ++original->reads;
     return mz_zip_reader_extract_to_callback(&original->zip, i->second.index, accept, &data, 0)
            && data.total == data.limit && data.crc == i->second.crc;
   }
@@ -430,80 +484,95 @@ namespace doclang::native
     return value;
   }
 
-  inline bool archive::write_to_memory(bytes_type& data) const
+  inline void archive::write(zip_detail::output& out, bool verify, write_stats* stats) const
   {
-    data.clear();
+    write_stats counts;
+    std::set<std::string> emitted;
+    auto encode = [&](const std::string& name, const zip_detail::record* old) {
+      const auto& data = *entries.at(name);
+      std::string_view text;
+      if(!data.empty())
+        {
+          text = { reinterpret_cast<const char*>(data.data()), data.size() };
+        }
+      out.encode(name, text, old ? &original->zip : nullptr, old);
+      ++counts.encoded;
+    };
+    if(original)
+      {
+        for(const auto& item : original->records)
+          {
+            if(item.directory || source_entries.contains(item.name))
+              {
+                if(verify && !item.directory)
+                  {
+                    // A previously cached entry already passed the CRC check.
+                    if(!stream_part(item.name, [](auto) { return true; }))
+                      {
+                        throw std::runtime_error("could not verify CRC: " + item.name);
+                      }
+                    ++counts.verified;
+                  }
+                out.copy(original->zip, item);
+                ++counts.copied;
+              }
+            else if(entries.contains(item.name))
+              {
+                encode(item.name, &item);
+              }
+            emitted.insert(item.name);
+          }
+      }
+    for(const auto& [name, data] : entries)
+      {
+        if(!emitted.contains(name))
+          {
+            encode(name, nullptr);
+          }
+      }
+    out.finish(original ? std::string_view(original->comment) : std::string_view{});
+    if(stats)
+      {
+        *stats = counts;
+      }
+  }
 
-    mz_zip_archive zip;
-    std::memset(&zip, 0, sizeof(zip));
-
-    if(!mz_zip_writer_init_heap(&zip, 0, 0))
+  inline bool archive::write_to_memory(bytes_type& data, bool verify, write_stats* stats) const
+  {
+    bytes_type result;
+    zip_detail::output out;
+    out.bytes = &result;
+    try
+      {
+        write(out, verify, stats);
+      }
+    catch(const std::exception&)
       {
         return false;
       }
-
-    bool success = true;
-    for(const auto& path : paths())
-      {
-        const auto part = bytes(path);
-        if(not part)
-          {
-            success = false;
-            break;
-          }
-        const void* ptr = static_cast<const void*>(part->data());
-
-        success = success and mz_zip_writer_add_mem(&zip, path.c_str(), ptr, part->size(), 0);
-        if(not success)
-          {
-            break;
-          }
-      }
-
-    void* raw = nullptr;
-    size_t size = 0;
-
-    if(success)
-      {
-        success = mz_zip_writer_finalize_heap_archive(&zip, &raw, &size);
-      }
-
-    mz_zip_writer_end(&zip);
-
-    if(not success or raw == nullptr)
-      {
-        if(raw != nullptr)
-          {
-            mz_free(raw);
-          }
-        return false;
-      }
-
-    data.resize(size);
-    std::memcpy(data.data(), raw, size);
-    mz_free(raw);
-
+    data.swap(result);
     return true;
   }
 
   inline bool archive::write_to_file(const std::filesystem::path& path) const
   {
-    bytes_type data;
-    if(not write_to_memory(data))
+    try
+      {
+        publish_file(
+            path,
+            [&](std::ostream& file) {
+              zip_detail::output out;
+              out.file = &file;
+              write(out);
+              return true;
+            },
+            true);
+        return true;
+      }
+    catch(const std::exception&)
       {
         return false;
       }
-
-    std::ofstream ofs(path, std::ios::binary);
-    if(not ofs)
-      {
-        return false;
-      }
-
-    ofs.write(reinterpret_cast<const char*>(data.data()),
-              static_cast<std::streamsize>(data.size()));
-
-    return static_cast<bool>(ofs);
   }
 
   inline bool archive::has(std::string_view path) const

@@ -679,32 +679,6 @@ namespace doclang::native
         zip.set_text(RELS_PATH, serialize_xml(relations));
       }
   }
-  inline bool prepare_opc(archive& zip, std::string& error)
-  {
-    try
-      {
-        opc_model model(zip);
-        model.prepare_changes(zip);
-        model.ensure_document();
-        for(const auto& path : zip.paths())
-          {
-            if(path == TYPES_PATH || path == RELS_PATH)
-              {
-                continue;
-              }
-            if(model.type(path).empty())
-              {
-                model.declare(path, default_part_type(path));
-              }
-          }
-        model.save(zip);
-        return true;
-      }
-    catch(const std::exception& exc)
-      {
-        error = exc.what();
-        return false;
-      }
-  }
+
 }
 #endif

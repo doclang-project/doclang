@@ -157,6 +157,8 @@
     dclx_document_report_get;
     dclx_document_report_release;
     dclx_document_report_size;
+    dclx_document_report_warning;
+    dclx_document_report_warning_count;
     dclx_document_resolve_src;
     dclx_document_set_entities;
     dclx_document_set_instances;
@@ -177,6 +179,8 @@
     dclx_document_validate;
     dclx_document_write;
     dclx_document_write_bytes;
+    dclx_document_write_updated;
+    dclx_document_write_updated_bytes;
     dclx_part_info_get;
     dclx_part_info_release;
   local: *;

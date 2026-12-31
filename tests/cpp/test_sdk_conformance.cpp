@@ -7,6 +7,9 @@ int main()
   {
     DoclangXDocument doc;
     doc.read(test_support::fixture("../conformance/original.dclx").string());
+    auto bytes = doc.write_updated_bytes({ .verify = true });
+    doc.read_bytes(bytes);
+    CHECK(doc.write_updated_bytes() == bytes);
     auto info = doc.source_info().value();
     CHECK(info.name == "\xc3\x89tude 1.pdf" && info.size == 15 && info.compression_method == 8);
     CHECK(info.part_path == "assets/paper 1.pdf" && info.mimetype == "application/pdf");
@@ -14,6 +17,8 @@ int main()
     CHECK(doc.part_info("other.abc")->mimetype == "application/vnd.my-extension");
     doc.clear_source();
     CHECK(!doc.source_info());
+    auto report = doc.validate_dclx();
+    CHECK(report.ok() && report.warnings.size() == 2);
     doc.bind_source(info.part_path);
     CHECK(!doc.source_info()->name);
     doc.read_bytes(doc.write_bytes());

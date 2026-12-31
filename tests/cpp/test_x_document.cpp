@@ -79,9 +79,9 @@ namespace
     archive output;
     CHECK(output.load_from_memory(bytes));
     CHECK(output.text("assets/keep.txt") == "opaque asset");
-    CHECK(!output.has("annotations/edges.csv"));
+    CHECK(output.text("annotations/edges.csv") == "legacy graph");
     CHECK(output.text("document.xml")->find("Added") != std::string_view::npos);
-    CHECK(output.text(ENTITIES_CSV)->find("FeSe") != std::string_view::npos);
+    CHECK(!output.has(ENTITIES_CSV));
 
     dclx_document restored;
     CHECK(reader::read_dclx_buffer(bytes, restored));

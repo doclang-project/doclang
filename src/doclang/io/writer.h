@@ -20,6 +20,9 @@ namespace doclang::native
   struct writer_options
   {
     bool include_annotations = true;
+    bool verify = false;
+    bool replace = true;
+    archive::write_stats* stats = nullptr;
   };
 
   class writer
@@ -32,117 +35,123 @@ namespace doclang::native
 
     static bool write_dclx_buffer(dclx_document& doc, std::vector<std::byte>& out,
                                   const writer_options& options = writer_options());
+
+  private:
+
+    /* preparation */
+    static archive prepare(dclx_document& doc, const writer_options& options);
   };
+
+  inline archive writer::prepare(dclx_document& doc, const writer_options& options)
+  {
+    // Copy the index and share immutable payloads. Nothing below mutates the
+    // working revision, even if building the archive or closing output fails.
+    archive zip = doc.has_archive() ? doc.artifacts() : archive{};
+    opc_model model(zip);
+    model.prepare_changes(zip);
+    model.ensure_document();
+    auto update = [&](const std::string& part, const std::string& value) {
+      if(zip.text(part) != value)
+        {
+          zip.set_text(part, value);
+        }
+      model.declare(part, default_part_type(part));
+    };
+    auto remove = [&](const std::string& part) {
+      if(zip.has(part))
+        {
+          zip.erase(part);
+          model.undeclare(part);
+        }
+    };
+    update("document.xml", doc.raw());
+    auto table = [&](const std::string& part, const auto& rows) {
+      if(!options.include_annotations)
+        {
+          remove(part);
+        }
+      else if(rows.changed())
+        {
+          update(part, records_csv(rows.rows()));
+        }
+    };
+    table(PROPERTIES_CSV, doc.edit_properties());
+    table(INSTANCES_CSV, doc.edit_instances());
+    if(doc.has_entity_table())
+      {
+        table(ENTITIES_CSV, doc.edit_entities());
+      }
+    table(RELATIONS_CSV, doc.edit_relations());
+    auto sidecar = [&](const std::string& part, const dclx_document::sidecar_type& value) {
+      if(!options.include_annotations || !value)
+        {
+          remove(part);
+        }
+      else
+        {
+          update(part, (*value)->raw());
+        }
+    };
+    sidecar(REFERENCES_DCLG, doc.get_references());
+    sidecar(SUMMARY_DCLG, doc.get_summary());
+    sidecar(TOC_DCLG, doc.get_toc());
+    sidecar(CONCEPTS_DCLG, doc.get_concepts());
+    // Supply declarations for legacy inputs only where none exists.
+    for(const auto& path : zip.paths())
+      {
+        if(path != TYPES_PATH && path != RELS_PATH && model.type(path).empty())
+          {
+            model.declare(path, default_part_type(path));
+          }
+      }
+    model.save(zip);
+    return zip;
+  }
 
   inline bool writer::write_dclx(const std::filesystem::path& path, dclx_document& doc,
                                  const writer_options& options)
   {
-    std::vector<std::byte> data;
-    if(not write_dclx_buffer(doc, data, options))
+    try
       {
+        auto archive = prepare(doc, options);
+        publish_file(
+            path,
+            [&](std::ostream& stream) {
+              zip_detail::output out;
+              out.file = &stream;
+              archive.write(out, options.verify, options.stats);
+              return true;
+            },
+            options.replace);
+        doc.set_last_error("");
+        return true;
+      }
+    catch(const std::exception& error)
+      {
+        doc.set_last_error(error.what());
         return false;
       }
-
-    std::ofstream ofs(path, std::ios::binary);
-    if(not ofs)
-      {
-        doc.set_last_error("could not open file for writing: " + path.string());
-        return false;
-      }
-
-    ofs.write(reinterpret_cast<const char*>(data.data()),
-              static_cast<std::streamsize>(data.size()));
-    if(not ofs)
-      {
-        doc.set_last_error("could not write file: " + path.string());
-        return false;
-      }
-
-    return true;
   }
 
-  inline bool writer::write_dclx_buffer(dclx_document& doc, std::vector<std::byte>& out,
+  inline bool writer::write_dclx_buffer(dclx_document& doc, std::vector<std::byte>& data,
                                         const writer_options& options)
   {
-    archive zip;
-    if(doc.has_archive())
+    try
       {
-        zip = doc.artifacts();
+        auto archive = prepare(doc, options);
+        archive::bytes_type result;
+        zip_detail::output out;
+        out.bytes = &result;
+        archive.write(out, options.verify, options.stats);
+        data.swap(result);
+        doc.set_last_error("");
+        return true;
       }
-
-    zip.set_text("document.xml", doc.raw());
-    zip.erase("annotations/edges.csv");
-
-    if(options.include_annotations)
+    catch(const std::exception& error)
       {
-        if(not doc.has_entity_table() and not doc.get_instances().empty())
-          {
-            doc.compute_entities();
-          }
-
-        zip.set_text(PROPERTIES_CSV, to_properties_csv(doc.get_properties()));
-        zip.set_text(INSTANCES_CSV, to_instances_csv(doc.get_instances()));
-        zip.set_text(ENTITIES_CSV, to_entities_csv(doc.get_entities()));
-        zip.set_text(RELATIONS_CSV, to_relations_csv(doc.get_relations()));
-
-        if(doc.has_references())
-          {
-            zip.set_text(REFERENCES_DCLG, doc.get_references().value()->raw());
-          }
-        else
-          {
-            zip.erase(REFERENCES_DCLG);
-          }
-        if(doc.has_summary())
-          {
-            zip.set_text(SUMMARY_DCLG, doc.get_summary().value()->raw());
-          }
-        else
-          {
-            zip.erase(SUMMARY_DCLG);
-          }
-        if(doc.has_toc())
-          {
-            zip.set_text(TOC_DCLG, doc.get_toc().value()->raw());
-          }
-        else
-          {
-            zip.erase(TOC_DCLG);
-          }
-        if(doc.has_concepts())
-          {
-            zip.set_text(CONCEPTS_DCLG, doc.get_concepts().value()->raw());
-          }
-        else
-          {
-            zip.erase(CONCEPTS_DCLG);
-          }
-      }
-    else
-      {
-        zip.erase(PROPERTIES_CSV);
-        zip.erase(INSTANCES_CSV);
-        zip.erase(ENTITIES_CSV);
-        zip.erase(RELATIONS_CSV);
-        zip.erase(REFERENCES_DCLG);
-        zip.erase(SUMMARY_DCLG);
-        zip.erase(TOC_DCLG);
-        zip.erase(CONCEPTS_DCLG);
-      }
-
-    std::string opc_error;
-    if(not prepare_opc(zip, opc_error))
-      {
-        doc.set_last_error(opc_error);
+        doc.set_last_error(error.what());
         return false;
       }
-    if(not zip.write_to_memory(out))
-      {
-        doc.set_last_error("could not write DocLang archive");
-        return false;
-      }
-
-    return true;
   }
 
 }

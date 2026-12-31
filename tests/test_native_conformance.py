@@ -107,7 +107,6 @@ def test_source_default():
     assert doc.get_source() == (PDF, "application/pdf")
 
 
-@pytest.mark.xfail(strict=True, reason="review step 4 — optional CSVs and declarations")
 def test_sparse_preservation():
     original = source_fixture()
     doc = DoclangXDocument()

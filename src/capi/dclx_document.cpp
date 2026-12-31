@@ -111,6 +111,18 @@ namespace
     return (doc.annotations_stale() ? DCLG_ALLOW_STALE_ANNOTATIONS : 0)
            | (doc.sidecars_stale() ? DCLG_ALLOW_STALE_SIDECARS : 0);
   }
+  dclx_update_options update_options(const dclx_update_options* opts)
+  {
+    if(!opts)
+      {
+        return { sizeof(dclx_update_options), 0, 0 };
+      }
+    if(opts->struct_size < sizeof(*opts) || opts->verify > 1)
+      {
+        throw std::invalid_argument("invalid DCLX update options");
+      }
+    return *opts;
+  }
   dclg_status prepare_write(native::dclx_document& doc, uint32_t flags)
   {
     if(flags & ~(DCLG_ALLOW_STALE_ANNOTATIONS | DCLG_ALLOW_STALE_SIDECARS))
@@ -229,19 +241,46 @@ extern "C"
   }
   dclg_status dclx_document_write_bytes(dclx_document* dclx, uint32_t flags, dclg_buffer** out)
   {
+    dclx_update_options opts{ sizeof(opts), flags, 0 };
+    return dclx_document_write_updated_bytes(dclx, &opts, out);
+  }
+  dclg_status dclx_document_write_updated(dclx_document* dclx, dclg_span destination,
+                                          const dclx_update_options* options)
+  {
     return guarded([&]() -> dclg_status {
-      auto& slot = output(out);
       auto& doc = dclx_of(dclx);
-      auto status = prepare_write(doc, flags);
+      auto opts = update_options(options);
+      auto status = prepare_write(doc, opts.flags);
       if(status != DCLG_OK)
         {
           return status;
         }
-      auto buffer = std::make_unique<dclg_buffer>();
-      const auto data = doc.write_bytes(flags & DCLG_ALLOW_STALE_ANNOTATIONS,
-                                        flags & DCLG_ALLOW_STALE_SIDECARS);
-      buffer->bytes = binary_copy(data);
-      slot = buffer.release();
+      if(!doc.write_file(file_path(destination), opts.flags & DCLG_ALLOW_STALE_ANNOTATIONS,
+                         opts.flags & DCLG_ALLOW_STALE_SIDECARS, opts.verify, false))
+        {
+          return fail(DCLG_IO_ERROR, doc.get_last_error());
+        }
+      return DCLG_OK;
+    });
+  }
+  dclg_status dclx_document_write_updated_bytes(dclx_document* dclx,
+                                                const dclx_update_options* options,
+                                                dclg_buffer** out)
+  {
+    return guarded([&]() -> dclg_status {
+      auto& slot = output(out);
+      auto& doc = dclx_of(dclx);
+      auto opts = update_options(options);
+      auto status = prepare_write(doc, opts.flags);
+      if(status != DCLG_OK)
+        {
+          return status;
+        }
+      auto owner = std::make_unique<dclg_buffer>();
+      const auto data = doc.write_bytes(opts.flags & DCLG_ALLOW_STALE_ANNOTATIONS,
+                                        opts.flags & DCLG_ALLOW_STALE_SIDECARS, opts.verify);
+      owner->bytes = binary_copy(data);
+      slot = owner.release();
       return DCLG_OK;
     });
   }
@@ -512,6 +551,19 @@ extern "C"
       auto& issue = output(out);
       const auto& error = required(report).result.errors.at(index);
       issue = { view(error.code), view(error.path), view(error.message) };
+    });
+  }
+  size_t dclx_document_report_warning_count(const dclx_document_report* report)
+  {
+    return report ? report->result.warnings.size() : 0;
+  }
+  dclg_status dclx_document_report_warning(const dclx_document_report* report, size_t index,
+                                           dclx_document_issue* out)
+  {
+    return call([&] {
+      auto& issue = output(out);
+      const auto& w = required(report).result.warnings.at(index);
+      issue = { view(w.code), view(w.path), view(w.message) };
     });
   }
   void dclx_document_report_release(dclx_document_report* report)

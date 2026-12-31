@@ -799,6 +799,27 @@ unsafe extern "C" {
         out: *mut *mut dclg_buffer,
     ) -> dclg_status;
 }
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclx_update_options {
+    pub struct_size: usize,
+    pub flags: u32,
+    pub verify: u8,
+}
+unsafe extern "C" {
+    pub fn dclx_document_write_updated(
+        dclx: *mut dclx_document,
+        destination: dclg_span,
+        options: *const dclx_update_options,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_write_updated_bytes(
+        dclx: *mut dclx_document,
+        options: *const dclx_update_options,
+        out: *mut *mut dclg_buffer,
+    ) -> dclg_status;
+}
 unsafe extern "C" {
     pub fn dclx_document_stale(dclx: *const dclx_document, out: *mut u32) -> dclg_status;
 }
@@ -1010,6 +1031,16 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     pub fn dclx_document_report_get(
+        report: *const dclx_document_report,
+        index: usize,
+        out: *mut dclx_document_issue,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_report_warning_count(report: *const dclx_document_report) -> usize;
+}
+unsafe extern "C" {
+    pub fn dclx_document_report_warning(
         report: *const dclx_document_report,
         index: usize,
         out: *mut dclx_document_issue,

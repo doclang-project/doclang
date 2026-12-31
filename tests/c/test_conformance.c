@@ -105,11 +105,27 @@ static int original(void)
   CHECK(dclx_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &doc)
         == DCLG_OK);
   CHECK(dclx_document_read(doc, span(FIXTURE "original.dclx"), NULL) == DCLG_OK);
+  dclx_update_options opts = { sizeof(opts), 0, 1 };
+  CHECK(dclx_document_write_updated_bytes(doc, &opts, &src) == DCLG_OK && src);
+  CHECK(dclx_document_read_bytes(doc, (dclg_span){ dclg_buffer_data(src), dclg_buffer_size(src) },
+                                 NULL)
+        == DCLG_OK);
+  dclg_buffer_release(src);
+  opts.struct_size = 0;
+  CHECK(dclx_document_write_updated_bytes(doc, &opts, &src) == DCLG_INVALID_ARGUMENT && !src);
+  CHECK(dclx_document_write_updated_bytes(NULL, NULL, &src) == DCLG_INVALID_ARGUMENT && !src);
   CHECK(dclx_document_source_info(doc, &info) == DCLG_OK && info);
   CHECK(dclx_document_resolve_src(doc, span("assets/paper%201.pdf#p1"), &src) == DCLG_OK && src);
   CHECK(dclg_buffer_size(src) == 18 && !memcmp(dclg_buffer_data(src), "assets/paper 1.pdf", 18));
   dclg_buffer_release(src);
   CHECK(dclx_document_clear_source(doc) == DCLG_OK);
+  dclx_document_report* findings = NULL;
+  dclx_document_issue warning;
+  CHECK(dclx_document_validate(doc, &findings) == DCLG_OK);
+  CHECK(dclx_document_report_size(findings) == 0
+        && dclx_document_report_warning_count(findings) == 2);
+  CHECK(dclx_document_report_warning(findings, 0, &warning) == DCLG_OK && warning.path.size);
+  dclx_document_report_release(findings);
   CHECK(dclx_document_bind_source(doc, span("assets/paper 1.pdf"), &name) == DCLG_OK);
   dclg_document_release(doc);
   CHECK(dclx_part_info_get(info, &v) == DCLG_OK && v.has_name && v.has_metadata && v.stored);

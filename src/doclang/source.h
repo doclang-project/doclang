@@ -142,60 +142,78 @@ namespace doclang::native
       }
     return "source";
   }
-  inline bool shared_payload(const archive& zip, pugi::xml_node root, const opc_model& model,
-                             const std::string& path)
+  struct part_references
   {
-    if(path.starts_with("audio/") || path.starts_with("video/") || path.starts_with("pages/"))
+    std::set<std::string> targets;
+    bool complete = true;
+  };
+  inline part_references referenced_parts(const archive& zip, pugi::xml_node root,
+                                          const opc_model& model, bool include_source)
+  {
+    part_references result;
+    auto track = [&](std::string_view uri, const std::string& base) {
+      if(external_iri(uri))
+        {
+          return;
+        }
+      uri = uri.substr(0, uri.find_first_of("?#"));
+      if(uri.empty())
+        {
+          return;
+        }
+      try
+        {
+          auto target = resolve_part(zip, (uri.starts_with('/') ? "" : base) + std::string(uri));
+          result.targets.insert(target);
+        }
+      catch(const std::invalid_argument&)
+        {
+          result.complete = false;
+        }
+    };
+    for(auto node : validation_detail::descendants(root))
       {
-        return true;
-      }
-    try
-      {
-        for(auto node : validation_detail::descendants(root))
+        if(std::string_view(node.name()) == "src" || std::string_view(node.name()) == "href")
           {
-            if(std::string_view(node.name()) != "src" && std::string_view(node.name()) != "href")
-              {
-                continue;
-              }
-            std::string_view uri = node.attribute("uri").value();
-            if(external_iri(uri))
-              {
-                continue;
-              }
-            uri = uri.substr(0, uri.find_first_of("?#"));
-            if(!uri.empty() && resolve_part(zip, uri) == path)
-              {
-                return true;
-              }
-          }
-        for(auto n : model.relations.document_element().children())
-          {
-            if(!opc_node(n, "Relationship", OPC_RELS_NS))
-              {
-                continue;
-              }
-            std::string_view role = n.attribute("Type").value(),
-                             uri = n.attribute("Target").value();
-            if(role != SOURCE_REL_TYPE && role != METADATA_REL_TYPE && !external_iri(uri)
-               && resolve_part(zip, uri) == path)
-              {
-                return true;
-              }
-          }
-        // Unknown part-level relationships may also refer to this member.
-        for(const auto& part : zip.paths())
-          {
-            if(part != RELS_PATH && part.ends_with(".rels"))
-              {
-                return true;
-              }
+            track(node.attribute("uri").value(), "");
           }
       }
-    catch(const std::invalid_argument&)
+    auto relations = [&](pugi::xml_node doc, const std::string& base, bool package_root) {
+      for(auto n : doc.children())
+        {
+          if(!opc_node(n, "Relationship", OPC_RELS_NS)
+             || std::string_view(n.attribute("TargetMode").value()) == "External")
+            {
+              continue;
+            }
+          std::string_view role = n.attribute("Type").value();
+          if(!include_source && package_root
+             && (role == SOURCE_REL_TYPE || role == METADATA_REL_TYPE))
+            {
+              continue;
+            }
+          track(n.attribute("Target").value(), base);
+        }
+    };
+    relations(model.relations.document_element(), {}, true);
+    for(auto& part : zip.paths())
       {
-        return true;
+        auto pos = part.rfind("_rels/");
+        if(part == RELS_PATH || !part.ends_with(".rels") || pos == part.npos
+           || (pos != 0 && part[pos - 1] != '/'))
+          {
+            continue;
+          }
+        pugi::xml_document related;
+        if(!opc_xml(zip, part, related)
+           || !opc_node(related.document_element(), "Relationships", OPC_RELS_NS))
+          {
+            result.complete = false;
+            continue;
+          }
+        relations(related.document_element(), part.substr(0, pos), false);
       }
-    return false;
+    return result;
   }
   inline void detach_original(archive& zip, opc_model& model, pugi::xml_node root,
                               const std::string& retained = {})
@@ -205,8 +223,9 @@ namespace doclang::native
       {
         return;
       }
+    const auto references = referenced_parts(zip, root, model, false);
     auto remove = [&](const std::string& part) {
-      if(part != retained && !shared_payload(zip, root, model, part))
+      if(part != retained && references.complete && !references.targets.contains(part))
         {
           zip.erase(part);
           model.undeclare(part);

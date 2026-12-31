@@ -326,10 +326,6 @@
   "paths": [
     "[Content_Types].xml",
     "_rels/.rels",
-    "annotations/entities.csv",
-    "annotations/instances.csv",
-    "annotations/properties.csv",
-    "annotations/relations.csv",
     "document.xml",
     "source.pdf"
   ],
@@ -380,7 +376,8 @@
         "path": "document.xml",
         "message": "part has no effective content type"
       }
-    ]
+    ],
+    "warnings": []
   },
   "properties": [
     {

@@ -256,37 +256,20 @@ namespace doclang::native
   inline std::vector<base_entity>
   compute_entities_from_instances(const std::vector<base_instance>& instances)
   {
-    using key_type = std::tuple<std::string, std::string, std::string>;
+    // The producer owns entity IDs and normalization. Equal display text
+    // can legitimately identify different entities.
+    using key_type = std::tuple<std::string, std::string, std::string, base_types::hash_type>;
     std::map<key_type, base_types::cnt_type> counts;
-    for(const auto& instance : instances)
+    for(const auto& row : instances)
       {
-        std::vector<std::string> words;
-        std::istringstream stream(instance.get_name());
-        for(std::string word; stream >> word;)
-          {
-            words.push_back(word);
-          }
-        for(std::size_t i = 0; i < words.size(); ++i)
-          {
-            std::string suffix;
-            for(std::size_t j = i; j < words.size(); ++j)
-              {
-                if(j != i)
-                  {
-                    suffix += ' ';
-                  }
-                suffix += words[j];
-              }
-            ++counts[{ instance.get_type(), instance.get_subtype(), suffix }];
-          }
+        ++counts[{ row.get_type(), row.get_subtype(), row.get_name(), row.get_ehash() }];
       }
-
     std::vector<base_entity> result;
     result.reserve(counts.size());
     for(const auto& [key, count] : counts)
       {
-        const auto& [type, subtype, name] = key;
-        result.emplace_back(type, subtype, name, reproducible_hash(name), count);
+        const auto& [type, subtype, name, hash] = key;
+        result.emplace_back(type, subtype, name, hash, count);
       }
     return result;
   }

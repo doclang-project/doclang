@@ -972,6 +972,19 @@ namespace
               return binary(p.write_bytes({ annotations, sidecars }));
             },
             "allow_stale_annotations"_a = false, "allow_stale_sidecars"_a = false)
+        .def(
+            "write_updated",
+            [](DoclangXDocument& p, std::string_view destination, bool verify, bool annotations,
+               bool sidecars) { p.write_updated(destination, { verify, annotations, sidecars }); },
+            "destination"_a, nb::kw_only(), "verify"_a = false, "allow_stale_annotations"_a = false,
+            "allow_stale_sidecars"_a = false)
+        .def(
+            "write_updated_bytes",
+            [](DoclangXDocument& p, bool verify, bool annotations, bool sidecars) {
+              return binary(p.write_updated_bytes({ verify, annotations, sidecars }));
+            },
+            nb::kw_only(), "verify"_a = false, "allow_stale_annotations"_a = false,
+            "allow_stale_sidecars"_a = false)
         .def("annotations_stale", &DoclangXDocument::annotations_stale)
         .def("sidecars_stale", &DoclangXDocument::sidecars_stale)
         .def("has_archive", &DoclangXDocument::has_archive)
@@ -1012,16 +1025,17 @@ namespace
         .def("validate_dclx",
              [](const DoclangXDocument& p) {
                const auto report = p.validate_dclx();
-               auto errors = rows(report.errors, [](const DclxIssue& e) {
+               auto issue_record = [](const DclxIssue& e) {
                  nb::dict row;
                  row["code"] = e.code;
                  row["path"] = e.path;
                  row["message"] = e.message;
                  return row;
-               });
+               };
                nb::dict row;
                row["ok"] = report.ok();
-               row["errors"] = errors;
+               row["errors"] = rows(report.errors, issue_record);
+               row["warnings"] = rows(report.warnings, issue_record);
                return row;
              })
         .def("create_toc", &DoclangXDocument::create_toc, "with_tables"_a = false,

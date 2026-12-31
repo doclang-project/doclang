@@ -355,6 +355,7 @@ extern "C"
     return call([&] {
       auto& doc = dclx_of(handle);
       doc.edit_instances().set(copy_rows(rows, count), doc.generation());
+      doc.invalidate_derived_entities();
     });
   }
 
@@ -363,6 +364,7 @@ extern "C"
     return call([&] {
       auto& doc = dclx_of(handle);
       doc.edit_instances().append(record(required(row)), doc.generation());
+      doc.invalidate_derived_entities();
     });
   }
 
@@ -372,6 +374,7 @@ extern "C"
     return call([&] {
       auto& doc = dclx_of(handle);
       doc.edit_instances().update(index, record(required(row)), doc.generation());
+      doc.invalidate_derived_entities();
     });
   }
 
@@ -380,6 +383,7 @@ extern "C"
     return call([&] {
       auto& doc = dclx_of(handle);
       doc.edit_instances().erase(index);
+      doc.invalidate_derived_entities();
     });
   }
 
