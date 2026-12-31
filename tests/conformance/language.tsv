@@ -1,0 +1,70 @@
+element	valid_body	invalid_body
+doclang	<text/>	<doclang/>
+head	<head/><text/>	<text/><head/>
+page_break	<text/><page_break/>	<text><page_break/></text>
+text	<text><label/>x</text>	<text>x<label/></text>
+heading	<heading level="2">X</heading>	<heading level="0"/>
+footnote	<footnote><label/>x</footnote>	<footnote>x<label/></footnote>
+page_header	<page_header><label/>x</page_header>	<page_header>x<label/></page_header>
+page_footer	<page_footer><label/>x</page_footer>	<page_footer>x<label/></page_footer>
+field_region	<field_region><text>x</text></field_region>	<field_region>x</field_region>
+list	<list class="ordered"><ldiv/>a</list>	<list class="other"/>
+table	<table><fcel/>a<nl/></table>	<table><text/></table>
+index	<index><fcel/>a<nl/></index>	<index><text/></index>
+formula	<formula><content>x &lt; y</content></formula>	<formula><picture/></formula>
+code	<code><content>x &lt; y</content></code>	<code><picture/></code>
+picture	<picture class="chart"><src uri="plot.svg"/><tabular/></picture>	<picture class="map"/>
+marker	<marker><label/>x</marker>	<marker>x<label/></marker>
+group	<group><text>x</text></group>	<group>x</group>
+surface	<surface><text>x</text></surface>	<surface>x</surface>
+field_heading	<field_region><group><field_heading/></group></field_region>	<field_heading/>
+field_item	<field_region><group><field_item/></group></field_region>	<field_item/>
+key	<field_region><field_item><key/><field_item><key/></field_item></field_item></field_region>	<field_region><field_item><key/><group><key/></group></field_item></field_region>
+value	<field_region><field_item><value/><value class="fillable"/></field_item></field_region>	<field_region><field_item><value class="unknown"/></field_item></field_region>
+hint	<field_region><group><hint/></group></field_region>	<hint/>
+caption	<picture><caption>A</caption><caption>B</caption></picture>	<picture><description/><caption/></picture>
+track	<track><bdiv/>hello</track>	<track>hello<bdiv/></track>
+cover	<track><cover/><bdiv/></track>	<track><bdiv/><cover/></track>
+frame	<track><bdiv/><frame><src uri="frame.png"/></frame></track>	<track><bdiv/><voice/><frame/></track>
+audio	<track><bdiv/><seconds value="0"/><seconds value="1"/><audio/></track>	<track><bdiv/><seconds value="0"/><audio/></track>
+voice	<track><bdiv/><voice>V</voice>x<voice>W</voice>y</track>	<voice/>
+chapter	<track><bdiv/><seconds value="0"/><chapter>x</chapter><frame/></track>	<track><bdiv/><frame/><chapter/></track>
+label	<text><label value="third_party"/></text>	<text><label/><label/></text>
+thread	<text><thread thread_id="1"/></text>	<text><thread thread_id="0"/></text>
+xref	<text><thread thread_id="7"/></text><text><xref thread_id="7"/></text>	<text><thread thread_id="7"/></text><text><xref thread_id="8"/></text>
+href	<text><href uri="assets/a%20b.svg"/></text>	<text><href/></text>
+description	<text><description>x</description><summary/></text>	<text><summary/><description/></text>
+summary	<text><summary>x</summary></text>	<text><summary/><summary/></text>
+custom	<text><custom><external xmlns="urn:extra"/></custom></text>	<text><custom/><label/></text>
+location	<text><location value="-1"/><location value="2"/><location value="512"/><location value="513"/></text>	<text><location value="5"/><location value="0"/><location value="1"/><location value="2"/></text>
+layer	<text><layer value="furniture"/></text>	<text><layer value="stuff"/></text>
+src	<picture><src uri="image.png"/></picture>	<picture><src/></picture>
+tabular	<picture class="chart"><tabular><fcel/><description/>A<nl/></tabular></picture>	<picture class="chart"><tabular><description/><fcel/></tabular></picture>
+checkbox	<text><checkbox class="selected"/></text>	<text><checkbox class="on"/></text>
+redaction	<text><redaction>x</redaction></text>	<redaction>x</redaction>
+content	<text><content>x</content></text>	<content>x</content>
+hours	<track><bdiv/><hours value="1"/><seconds value="0"/></track>	<track><bdiv/><hours value="-1"/><seconds value="0"/></track>
+minutes	<track><bdiv/><minutes value="1"/><seconds value="0"/></track>	<track><bdiv/><minutes value="60"/><seconds value="0"/></track>
+seconds	<track><bdiv/><seconds value="1"/></track>	<track><bdiv/><seconds value="60"/></track>
+msecs	<track><bdiv/><seconds value="0"/><msecs value="1"/></track>	<track><bdiv/><seconds value="0"/><msecs value="1000"/></track>
+bold	<text><bold>x</bold></text>	<bold>x</bold>
+italic	<text><italic>x</italic></text>	<italic>x</italic>
+underline	<text><underline>x</underline></text>	<underline>x</underline>
+strikethrough	<text><strikethrough>x</strikethrough></text>	<strikethrough>x</strikethrough>
+superscript	<text><superscript>x</superscript></text>	<superscript>x</superscript>
+subscript	<text><subscript>x</subscript></text>	<subscript>x</subscript>
+handwriting	<text><handwriting>x</handwriting></text>	<handwriting>x</handwriting>
+rtl	<text><rtl>x</rtl></text>	<rtl>x</rtl>
+fcel	<table><fcel/><nl/></table>	<fcel/>
+ecel	<table><ecel/><nl/></table>	<ecel/>
+ched	<table><ched/><nl/></table>	<ched/>
+rhed	<table><rhed/><nl/></table>	<rhed/>
+corn	<table><corn/><nl/></table>	<corn/>
+srow	<table><srow/><nl/></table>	<srow/>
+lcel	<table><fcel/>A<lcel/><nl/><ucel/><xcel/><nl/></table>	<lcel/>
+ucel	<table><fcel/>A<lcel/><nl/><ucel/><xcel/><nl/></table>	<ucel/>
+xcel	<table><fcel/>A<lcel/><nl/><ucel/><xcel/><nl/></table>	<xcel/>
+nl	<table><fcel/>A<lcel/><nl/><ucel/><xcel/><nl/></table>	<nl/>
+ldiv	<list><ldiv/>x<ldiv/><text/></list>	<ldiv/>
+bdiv	<track><bdiv/></track>	<bdiv/>
+default_resolution	<head><default_resolution width="300"/></head>	<head><default_resolution width="-1"/></head>

@@ -1,0 +1,6 @@
+host	body	first	second
+list	<ldiv><marker>i</marker></ldiv><description>First</description> A <ldiv/><description>Second</description> B 	A	B
+table	<fcel/><description>First</description> A <fcel/><description>Second</description> B <nl/>	A	B
+index	<ched/><description>First</description> A <fcel/><description>Second</description> B <nl/>	A	B
+track	<bdiv/><voice>X</voice><description>First</description> A <voice>Y</voice><description>Second</description> B 	A	B
+tabular	<fcel/><description>First</description> A <fcel/><description>Second</description> B <nl/>	A	B
