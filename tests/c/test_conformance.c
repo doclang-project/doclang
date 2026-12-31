@@ -32,6 +32,61 @@ static int compare(dclg_document* doc, const char* expected)
   dclg_buffer_release(buf);
   return 0;
 }
+static int editing(dclg_document* doc, const char* xml, const char* expected)
+{
+  dclg_span path = span("/d:doclang/d:heading[1]"), level = span("2"), label = span("test");
+  dclg_edit batch[]
+      = { { path, DCLG_EDIT_LEVEL, &level }, { span(HEADING), DCLG_EDIT_LABEL, &label } };
+  dclg_edit_options options = { sizeof(options), 0, 1, 1, 0 };
+  size_t revision;
+  dclg_head* head = NULL;
+  dclg_head_view view;
+  dclg_changes* report = NULL;
+  dclg_changes* other = NULL;
+  dclg_edit_summary summary;
+  dclg_change_view change;
+  dclg_buffer* bytes = NULL;
+  CHECK(dclg_canonical_path(path, &bytes) == DCLG_OK && dclg_buffer_size(bytes) == strlen(HEADING)
+        && !memcmp(dclg_buffer_data(bytes), HEADING, strlen(HEADING)));
+  dclg_buffer_release(bytes);
+  CHECK(dclg_document_revision(doc, &options.expected_revision) == DCLG_OK);
+  CHECK(dclg_document_element_head(doc, path, &head) == DCLG_OK);
+  CHECK(dclg_document_apply_edits(doc, batch, 2, &options, &report) == DCLG_OK);
+  CHECK(dclg_changes_info(report, &summary) == DCLG_OK && summary.has_inverse && summary.count == 2
+        && summary.revision_before == options.expected_revision
+        && summary.revision_after == summary.revision_before + 1);
+  CHECK(dclg_document_apply_edits(doc, batch, 2, &options, &other) == DCLG_INVALID_ARGUMENT
+        && !other);
+  CHECK(dclg_document_apply_edits(doc, batch, 2, NULL, &other) == DCLG_OK);
+  CHECK(dclg_changes_info(other, &summary) == DCLG_OK && !summary.count && !summary.has_inverse);
+  dclg_changes_release(other);
+  CHECK(dclg_head_get(head, &view) == DCLG_OK && !view.has_label && view.heading_level == 1
+        && !view.has_level);
+  dclg_head_release(head);
+  CHECK(dclg_document_element_head(doc, path, &head) == DCLG_OK);
+  CHECK(dclg_head_get(head, &view) == DCLG_OK && view.has_label && view.heading_level == 2
+        && view.has_level);
+  dclg_head_release(head);
+  CHECK(!compare(doc, expected));
+  CHECK(dclg_document_undo(doc, report) == DCLG_OK);
+  CHECK(dclg_document_undo(doc, report) == DCLG_INVALID_ARGUMENT);
+  CHECK(dclg_document_xml(doc, &bytes) == DCLG_OK && dclg_buffer_size(bytes) == strlen(xml)
+        && !memcmp(dclg_buffer_data(bytes), xml, strlen(xml)));
+  dclg_buffer_release(bytes);
+  CHECK(dclg_changes_get(report, 1, &change) == DCLG_OK && change.property == DCLG_EDIT_LABEL
+        && !change.had_value && change.has_value && change.after.size == 4);
+  CHECK(dclg_changes_get(report, 2, &change) == DCLG_OUT_OF_RANGE);
+  dclg_changes_release(report);
+  batch[1].property = DCLG_EDIT_LEVEL;
+  CHECK(dclg_document_apply_edits(doc, batch, 2, NULL, &report) == DCLG_INVALID_ARGUMENT
+        && !report);
+  CHECK(dclg_document_apply_edits(doc, NULL, 1, NULL, &report) == DCLG_INVALID_ARGUMENT && !report);
+  CHECK(dclg_document_revision(doc, &revision) == DCLG_OK
+        && revision == options.expected_revision + 2);
+  CHECK(dclg_document_set_label(doc, path, &label) == DCLG_OK && !compare(doc, expected));
+  CHECK(dclg_document_set_label(doc, path, NULL) == DCLG_OK && !compare(doc, expected));
+  return 0;
+}
 static int reading(const char* xml, const char* expected)
 {
   dclx_document* doc = NULL;
@@ -41,6 +96,7 @@ static int reading(const char* xml, const char* expected)
         == DCLG_OK);
   CHECK(dclg_document_read_xml(doc, xml, strlen(xml)) == DCLG_OK);
   CHECK(!compare(doc, expected));
+  CHECK(!editing(doc, xml, expected));
   CHECK(dclg_document_set_heading_level(doc, span(HEADING), 3) == DCLG_OK);
   CHECK(dclx_document_create_toc(doc, 0, &made) == DCLG_OK && made);
   for(int i = 0; i < 2; ++i)

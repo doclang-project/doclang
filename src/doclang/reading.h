@@ -1,6 +1,7 @@
 //-*-C++-*-
 #ifndef DOCLANG_NATIVE_READING_H_
 #define DOCLANG_NATIVE_READING_H_
+#include <doclang/version.h>
 #include <doclang/content.h>
 #include <charconv>
 #include <stdexcept>
@@ -47,34 +48,181 @@ namespace doclang::native
            || name == "summary" || name == "marker";
   }
 
-  // A head is a prefix. In particular, a delimiter terminates the enclosing head.
-  inline pugi::xml_node after_head(pugi::xml_node first, pugi::xml_node end = {})
+  inline bool has_element_head(std::string_view name,
+                               doclang_version version = default_doclang_version)
   {
-    while(first && first != end
-          && (trivia(first) || (first.type() == pugi::node_element && head_property(first.name()))))
+    if(name == "surface" || name == "hint")
       {
-        first = first.next_sibling();
+        return version.minor >= 12;
       }
-    return first;
-  }
-  inline pugi::xml_node property(pugi::xml_node host, std::string_view name)
-  {
-    for(auto child : host.children())
+    if(name == "frame" || name == "audio" || name == "cover" || name == "voice" || name == "chapter"
+       || name == "track")
       {
-        if(trivia(child))
+        return version.minor >= 8;
+      }
+    for(auto host : { "marker", "picture", "text", "heading", "code", "formula", "caption",
+                      "page_header", "page_footer", "footnote", "group", "list", "table", "index",
+                      "field_region", "field_heading", "field_item", "key", "value" })
+      {
+        if(host == name)
+          {
+            return true;
+          }
+      }
+    return false;
+  }
+
+  // A head is a prefix. In particular, a delimiter terminates the enclosing head.
+  // first and end also delimit the content of a virtual list item, cell or turn.
+  template <typename Visit>
+  inline pugi::xml_node visit_head(pugi::xml_node first, pugi::xml_node end, Visit visit)
+  {
+    for(auto n = first; n && n != end; n = n.next_sibling())
+      {
+        if(trivia(n))
           {
             continue;
           }
-        if(child.type() != pugi::node_element || !head_property(child.name()))
+        if(n.type() != pugi::node_element || !head_property(n.name()))
           {
-            break;
+            return n;
           }
-        if(name == child.name())
+        visit(n);
+      }
+    return end;
+  }
+  inline pugi::xml_node after_head(pugi::xml_node first, pugi::xml_node end = {})
+  {
+    return visit_head(first, end, [](auto) {});
+  }
+  inline pugi::xml_node property(pugi::xml_node host, std::string_view name)
+  {
+    pugi::xml_node result;
+    visit_head(host.first_child(), {}, [&](auto n) {
+      if(!result && name == n.name())
+        {
+          result = n;
+        }
+    });
+    return result;
+  }
+  struct head_nodes
+  {
+    pugi::xml_node label, thread, xref, href, layer, description, summary, custom, body,
+        before_description;
+    bool ambiguous = false;
+  };
+  inline head_nodes parse_head(pugi::xml_node first, pugi::xml_node end = {})
+  {
+    head_nodes nodes;
+    int last = 0;
+    nodes.body = visit_head(first, end, [&](auto n) {
+      auto mark = [&](int rank, pugi::xml_node* slot = nullptr) {
+        if(rank < last || (slot && *slot))
           {
-            return child;
+            nodes.ambiguous = true;
+          }
+        if(slot)
+          {
+            *slot = n;
+          }
+        if(rank < 7)
+          {
+            nodes.before_description = n;
+          }
+        last = rank;
+      };
+      std::string_view name = n.name();
+      if(name == "label")
+        {
+          mark(1, &nodes.label);
+        }
+      else if(name == "thread")
+        {
+          mark(2, &nodes.thread);
+        }
+      else if(name == "xref")
+        {
+          mark(3, &nodes.xref);
+        }
+      else if(name == "href")
+        {
+          mark(3, &nodes.href);
+        }
+      else if(name == "layer")
+        {
+          mark(4, &nodes.layer);
+        }
+      else if(name == "location")
+        {
+          mark(5);
+        }
+      else if(name == "caption")
+        {
+          mark(6);
+        }
+      else if(name == "description")
+        {
+          mark(7, &nodes.description);
+        }
+      else if(name == "summary")
+        {
+          mark(8, &nodes.summary);
+        }
+      else if(name == "custom")
+        {
+          mark(9, &nodes.custom);
+        }
+    });
+    if(nodes.href && nodes.xref)
+      {
+        nodes.ambiguous = true;
+      }
+    return nodes;
+  }
+  inline std::size_t positive_number(std::string_view text, const char* what)
+  {
+    while(!text.empty() && xml_space(text.front()))
+      {
+        text.remove_prefix(1);
+      }
+    while(!text.empty() && xml_space(text.back()))
+      {
+        text.remove_suffix(1);
+      }
+    if(text.starts_with('+'))
+      {
+        text.remove_prefix(1);
+      }
+    std::size_t value = 0;
+    if(!text.empty())
+      {
+        auto parsed = std::from_chars(text.data(), text.data() + text.size(), value);
+        if(value && parsed.ec == std::errc{} && parsed.ptr == text.data() + text.size())
+          {
+            return value;
           }
       }
-    return {};
+    throw std::invalid_argument(std::string(what) + " must be a positive integer");
+  }
+  inline bool is_heading(pugi::xml_node host)
+  {
+    std::string_view name = host.name();
+    if(name == "heading")
+      {
+        return true;
+      }
+    if(name == "field_heading")
+      {
+        for(auto p = host.parent(); p; p = p.parent())
+          {
+            if(std::string_view(p.name()) == "field_region")
+              {
+                return true;
+              }
+          }
+      }
+    return false;
   }
 
   struct origin_run

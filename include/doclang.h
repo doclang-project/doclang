@@ -270,6 +270,63 @@ extern "C"
   /* Copy content into the selected non-root element's position. Return its new XPath. */
   DCLG_API dclg_status dclg_document_replace(dclg_document* self, dclg_span xpath,
                                              const dclg_node* content, dclg_buffer** out);
+  /* Head properties are copied from the host's leading head. A level of
+     zero denotes a non-heading. A missing thread has ID zero. A present
+     empty description is distinct from an absent one. */
+  typedef struct dclg_head dclg_head;
+  typedef struct dclg_head_view
+  {
+    dclg_span label, description, content_layer, source_uri;
+    size_t heading_level, thread_id;
+    uint8_t has_level, has_label, has_description, has_layer, has_source_uri;
+  } dclg_head_view;
+  DCLG_API dclg_status dclg_document_element_head(const dclg_document* doc, dclg_span xpath,
+                                                  dclg_head** out);
+  DCLG_API dclg_status dclg_head_get(const dclg_head* head, dclg_head_view* out);
+  DCLG_API void dclg_head_release(dclg_head* head);
+  DCLG_API dclg_status dclg_document_set_label(dclg_document* doc, dclg_span xpath,
+                                               const dclg_span* value);
+  DCLG_API dclg_status dclg_canonical_path(dclg_span xpath, dclg_buffer** out);
+  DCLG_API dclg_status dclg_document_revision(const dclg_document* doc, size_t* out);
+
+  /* One atomic, source-relative property batch. A null value removes a
+     description or label. A heading value is a positive decimal integer. */
+#define DCLG_EDIT_LEVEL 1
+#define DCLG_EDIT_DESCRIPTION 2
+#define DCLG_EDIT_LABEL 3
+  typedef struct dclg_edit
+  {
+    dclg_span xpath;
+    uint32_t property;
+    const dclg_span* value;
+  } dclg_edit;
+  typedef struct dclg_edit_options
+  {
+    size_t struct_size, expected_revision;
+    uint8_t check_revision, keep_inverse, reserialize;
+  } dclg_edit_options;
+  typedef struct dclg_change_view
+  {
+    dclg_span xpath, before, after;
+    uint32_t property;
+    uint8_t had_value, has_value;
+  } dclg_change_view;
+  typedef struct dclg_edit_summary
+  {
+    size_t revision_before, revision_after, count;
+    uint8_t has_inverse, annotations_stale, sidecars_stale;
+  } dclg_edit_summary;
+  typedef struct dclg_changes dclg_changes;
+  DCLG_API dclg_status dclg_document_apply_edits(dclg_document* doc, const dclg_edit* edits,
+                                                 size_t count, const dclg_edit_options* options,
+                                                 dclg_changes** out);
+  /* Spans from a view are owned by the corresponding head or change set. */
+  DCLG_API dclg_status dclg_changes_info(const dclg_changes* changes, dclg_edit_summary* out);
+  DCLG_API dclg_status dclg_changes_get(const dclg_changes* changes, size_t index,
+                                        dclg_change_view* out);
+  DCLG_API dclg_status dclg_document_undo(dclg_document* doc, const dclg_changes* changes);
+  DCLG_API void dclg_changes_release(dclg_changes* changes);
+
   /* XPath setters target existing elements. A heading level must be positive. */
   DCLG_API dclg_status dclg_document_set_heading_level(dclg_document* self, dclg_span xpath,
                                                        size_t level);

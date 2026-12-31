@@ -272,10 +272,12 @@ impl Vocabulary {
 mod dclx_document;
 mod document;
 mod editing;
+mod properties;
 mod queries;
 mod validation;
 pub use dclx_document::*;
 pub use document::*;
 pub use editing::*;
+pub use properties::*;
 pub use queries::*;
 pub use validation::*;

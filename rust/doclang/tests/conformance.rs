@@ -451,6 +451,46 @@ fn annex_and_readings() -> Result<()> {
             fields[1]
         ))?;
         assert_eq!(archive.document().at(path, "text")?, fields[2]);
+        let doc = archive.document();
+        let original = doc.xml()?;
+        let revision = doc.revision()?;
+        assert_eq!(canonical_path("/d:doclang/d:heading[1]")?, path);
+        assert_eq!(doc.heading_level(path)?, 1);
+        assert!(!doc.element_head(path)?.has_level);
+        let edits = [
+            Edit::HeadingLevel(path, 3),
+            Edit::Label(path, Some("custom")),
+        ];
+        let report = doc.apply_edits(
+            &edits,
+            EditOptions {
+                expected_revision: Some(revision),
+                keep_inverse: true,
+                ..Default::default()
+            },
+        )?;
+        assert!(report.has_inverse);
+        assert_eq!(report.changes.len(), 2);
+        assert_eq!(report.changes[0].property, EditProperty::HeadingLevel);
+        assert_eq!(report.changes[0].before, None);
+        assert_eq!(doc.label(path)?, "custom");
+        assert!(doc.has_label(path)?);
+        assert_eq!(doc.at(path, "text")?, fields[2]);
+        assert!(doc
+            .apply_edits(&edits, EditOptions::default())?
+            .changes
+            .is_empty());
+        doc.undo(&report)?;
+        assert!(doc.undo(&report).is_err());
+        assert!(doc
+            .apply_edits(&[edits[1], edits[1]], EditOptions::default())
+            .is_err());
+        assert_eq!(doc.xml()?, original);
+        assert_eq!(doc.revision()?, revision + 2);
+        doc.set_label(path, Some(""))?;
+        assert_eq!(doc.at(path, "text")?, fields[2]);
+        doc.set_label(path, None)?;
+        assert_eq!(doc.at(path, "text")?, fields[2]);
         archive.document().set_heading_level(path, 3)?;
         assert!(archive.create_toc(TocOptions::default())?);
         for _ in 0..2 {

@@ -3,6 +3,8 @@
 #ifndef DOCLANG_NATIVE_DCLG_DOCUMENT_H_
 #define DOCLANG_NATIVE_DCLG_DOCUMENT_H_
 
+#include <atomic>
+#include <doclang/properties.h>
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -80,6 +82,11 @@ namespace doclang::native
     void erase(std::string_view element_path);
 
     /* element properties */
+    std::uint64_t identity() const;
+    head_values element_head(std::string_view xpath) const;
+    change_set apply_edits(std::span<const property_edit> edits, edit_options options = {});
+    void undo(const change_set& edits);
+    void set_label(std::string_view xpath, std::optional<std::string_view> value);
     void set_heading_level(std::string_view xpath, std::size_t level);
     void set_description(std::string_view xpath, std::optional<std::string_view> text);
     void set_picture_tabular(std::string_view xpath, const dclg_node* table);
@@ -97,6 +104,7 @@ namespace doclang::native
   private:
 
     /* edit tracking */
+    void commit_xml(std::string candidate);
     void mark_edited() noexcept;
 
     /* path helpers */
@@ -107,6 +115,8 @@ namespace doclang::native
   private:
 
     /* state */
+    inline static std::atomic<std::uint64_t> next_id{ 0 };
+    std::uint64_t document_id = ++next_id;
     std::string raw_dclg;
     pugi::xml_document xml_doc;
     std::string last_error;
@@ -387,25 +397,116 @@ namespace doclang::native
     return dclg_node::copy_of(target);
   }
 
+  inline std::uint64_t dclg_document::identity() const
+  {
+    return document_id;
+  }
+  inline head_values dclg_document::element_head(std::string_view xpath) const
+  {
+    auto host = require_element(canonical_path(xpath));
+    auto selected = version().value_or(default_doclang_version);
+    if(!supported_version(selected) || !has_element_head(host.name(), selected))
+      {
+        throw std::invalid_argument("this element has no element head in DocLang "
+                                    + selected.to_string());
+      }
+    auto head = parse_head(host.first_child());
+    if(head.ambiguous)
+      {
+        throw std::invalid_argument("ambiguous element head");
+      }
+    return head_properties(host, head);
+  }
+  inline void dclg_document::commit_xml(std::string candidate)
+  {
+    // Never mutate the loaded tree before the final candidate is parsed.
+    // A document under construction can have unfinished regions elsewhere.
+    pugi::xml_document parsed;
+    std::string error;
+    if(!parse_document(parsed, candidate, error) || !normalize_namespace(parsed, error))
+      {
+        throw std::invalid_argument(error);
+      }
+    xml_doc = std::move(parsed);
+    raw_dclg = std::move(candidate);
+    dirty = false;
+    last_error.clear();
+    ++edit_generation;
+  }
+  inline change_set dclg_document::apply_edits(std::span<const property_edit> edits,
+                                               edit_options options)
+  {
+    if(options.expected_revision && *options.expected_revision != generation())
+      {
+        throw std::invalid_argument("stale property edit revision");
+      }
+    change_set result;
+    result.identity = document_id;
+    result.revision_before = result.revision_after = generation();
+    if(edits.empty())
+      {
+        return result;
+      }
+    std::string serialized;
+    if(dirty || options.reserialize)
+      {
+        serialized = serialize_xml(xml_doc);
+      }
+    std::string_view bytes = (dirty || options.reserialize) ? serialized : raw_dclg;
+    editing_detail::edit_plan plan(bytes, root(), version().value_or(default_doclang_version),
+                                   edits);
+    result.changes = plan.changes();
+    if(result.changes.empty())
+      {
+        return result;
+      }
+    auto candidate = plan.assemble();
+    if(options.keep_inverse)
+      {
+        result.original = dirty ? serialized : raw_dclg;
+      }
+    try
+      {
+        commit_xml(std::move(candidate));
+      }
+    catch(const std::invalid_argument& e)
+      {
+        throw std::invalid_argument("failed edit at " + result.changes.front().xpath + ": "
+                                    + e.what());
+      }
+    result.revision_after = generation();
+    return result;
+  }
+  inline void dclg_document::undo(const change_set& report)
+  {
+    if(!report.original)
+      {
+        throw std::invalid_argument("no inverse was captured");
+      }
+    if(report.identity != document_id || report.revision_after != generation())
+      {
+        throw std::invalid_argument("inverse belongs to a different document or stale revision");
+      }
+    commit_xml(*report.original);
+  }
   inline void dclg_document::set_heading_level(std::string_view xpath, std::size_t level)
   {
-    if(level == 0)
-      {
-        throw std::invalid_argument("heading level must be positive");
-      }
-    auto heading = copy_element(xpath, element_tag::heading);
-    heading.set_attribute(attribute_name::level, std::to_string(level));
-    replace(xpath, heading);
+    property_edit edit{ std::string(xpath), edit_property::level, std::to_string(level) };
+    apply_edits({ &edit, 1 });
   }
-
   inline void dclg_document::set_description(std::string_view xpath,
                                              std::optional<std::string_view> text)
   {
-    auto element = node_at(xpath);
-    if(editing_detail::set_description(element.root(), text))
-      {
-        replace(xpath, element);
-      }
+    property_edit edit{ std::string(xpath), edit_property::description,
+                        text ? std::optional<std::string>(*text) : std::nullopt };
+    apply_edits({ &edit, 1 });
+  }
+  inline void dclg_document::set_label(std::string_view xpath,
+                                       std::optional<std::string_view> value)
+  {
+    property_edit edit{ std::string(xpath), edit_property::label,
+                        value ? std::optional<std::string>(*value) : std::nullopt };
+    apply_edits({ &edit, 1 });
   }
 
   inline void dclg_document::set_picture_tabular(std::string_view xpath, const dclg_node* table)

@@ -108,6 +108,9 @@ pub const DCLG_OTSL_LC: u32 = 7;
 pub const DCLG_OTSL_UC: u32 = 8;
 pub const DCLG_OTSL_XC: u32 = 9;
 pub const DCLG_OTSL_NL: u32 = 10;
+pub const DCLG_EDIT_LEVEL: u32 = 1;
+pub const DCLG_EDIT_DESCRIPTION: u32 = 2;
+pub const DCLG_EDIT_LABEL: u32 = 3;
 pub const DCLG_ALLOW_EMPTY_NAMESPACE: u32 = 1;
 pub const DCLG_XSD_ONLY: u32 = 2;
 pub const DCLG_SCHEMATRON_ONLY: u32 = 4;
@@ -497,6 +500,122 @@ unsafe extern "C" {
         content: *const dclg_node,
         out: *mut *mut dclg_buffer,
     ) -> dclg_status;
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_head {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_head_view {
+    pub label: dclg_span,
+    pub description: dclg_span,
+    pub content_layer: dclg_span,
+    pub source_uri: dclg_span,
+    pub heading_level: usize,
+    pub thread_id: usize,
+    pub has_level: u8,
+    pub has_label: u8,
+    pub has_description: u8,
+    pub has_layer: u8,
+    pub has_source_uri: u8,
+}
+unsafe extern "C" {
+    pub fn dclg_document_element_head(
+        doc: *const dclg_document,
+        xpath: dclg_span,
+        out: *mut *mut dclg_head,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_head_get(head: *const dclg_head, out: *mut dclg_head_view) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_head_release(head: *mut dclg_head);
+}
+unsafe extern "C" {
+    pub fn dclg_document_set_label(
+        doc: *mut dclg_document,
+        xpath: dclg_span,
+        value: *const dclg_span,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_canonical_path(xpath: dclg_span, out: *mut *mut dclg_buffer) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_revision(doc: *const dclg_document, out: *mut usize) -> dclg_status;
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_edit {
+    pub xpath: dclg_span,
+    pub property: u32,
+    pub value: *const dclg_span,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_edit_options {
+    pub struct_size: usize,
+    pub expected_revision: usize,
+    pub check_revision: u8,
+    pub keep_inverse: u8,
+    pub reserialize: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_change_view {
+    pub xpath: dclg_span,
+    pub before: dclg_span,
+    pub after: dclg_span,
+    pub property: u32,
+    pub had_value: u8,
+    pub has_value: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_edit_summary {
+    pub revision_before: usize,
+    pub revision_after: usize,
+    pub count: usize,
+    pub has_inverse: u8,
+    pub annotations_stale: u8,
+    pub sidecars_stale: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_changes {
+    _unused: [u8; 0],
+}
+unsafe extern "C" {
+    pub fn dclg_document_apply_edits(
+        doc: *mut dclg_document,
+        edits: *const dclg_edit,
+        count: usize,
+        options: *const dclg_edit_options,
+        out: *mut *mut dclg_changes,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_changes_info(
+        changes: *const dclg_changes,
+        out: *mut dclg_edit_summary,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_changes_get(
+        changes: *const dclg_changes,
+        index: usize,
+        out: *mut dclg_change_view,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_undo(doc: *mut dclg_document, changes: *const dclg_changes)
+        -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_changes_release(changes: *mut dclg_changes);
 }
 unsafe extern "C" {
     pub fn dclg_document_set_heading_level(

@@ -12,6 +12,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <system_error>
+#include <type_traits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -556,7 +557,16 @@ namespace doclang::native
     output << csv_row(record_type::HEADERS);
     for(const auto& record : records)
       {
-        output << csv_row(record.to_row());
+        auto row = record.to_row();
+        if constexpr(std::is_same_v<record_type, base_property>)
+          {
+            row[1] = canonical_path(record.get_xpath());
+          }
+        if constexpr(std::is_same_v<record_type, base_instance>)
+          {
+            row[2] = canonical_path(record.get_xpath());
+          }
+        output << csv_row(row);
       }
     return output.str();
   }

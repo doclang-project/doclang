@@ -361,8 +361,66 @@ namespace
     return issues(report.schematron_errors);
   }
 
+  nb::dict head_row(const ElementHead& head)
+  {
+    nb::dict row;
+    row["heading_level"] = head.heading_level;
+    row["has_level"] = head.has_level;
+    row["thread_id"] = head.thread_id;
+    row["label"] = head.label;
+    row["has_label"] = head.has_label;
+    row["content_layer"] = head.content_layer;
+    row["has_layer"] = head.has_layer;
+    row["source_uri"] = head.source_uri;
+    row["description"] = head.description;
+    return row;
+  }
+
+  const char* property_name(EditProperty key)
+  {
+    switch(key)
+      {
+      case EditProperty::level:
+        return "heading_level";
+      case EditProperty::description:
+        return "description";
+      case EditProperty::label:
+        return "label";
+      }
+    throw nb::value_error("unknown edit property");
+  }
+
+  void bind_edits(nb::module_& m)
+  {
+    m.def("canonical_path", &canonical_path, "xpath"_a);
+    nb::class_<Edit>(m, "Edit")
+        .def_ro("xpath", &Edit::xpath)
+        .def_ro("value", &Edit::value)
+        .def_prop_ro("property", [](const Edit& edit) { return property_name(edit.property); });
+    m.def("HeadingLevel", &Edit::heading_level, "xpath"_a, "level"_a);
+    m.def("Description", &Edit::description, "xpath"_a, "text"_a.none());
+    m.def("Label", &Edit::label, "xpath"_a, "value"_a.none());
+    nb::class_<EditReport>(m, "EditReport")
+        .def_ro("revision_before", &EditReport::revision_before)
+        .def_ro("revision_after", &EditReport::revision_after)
+        .def_ro("annotations_stale", &EditReport::annotations_stale)
+        .def_ro("sidecars_stale", &EditReport::sidecars_stale)
+        .def_ro("has_inverse", &EditReport::has_inverse)
+        .def_prop_ro("changes", [](const EditReport& report) {
+          return rows(report.changes, [](const Change& change) {
+            nb::dict row;
+            row["xpath"] = change.xpath;
+            row["property"] = property_name(change.property);
+            row["before"] = change.before;
+            row["after"] = change.after;
+            return row;
+          });
+        });
+  }
+
   void bind_document(nb::module_& m)
   {
+    bind_edits(m);
     nb::class_<Cursor>(m, "_DoclangIterator")
         .def(
             "__iter__", [](Cursor& c) -> Cursor& { return c; }, nb::rv_policy::reference)
@@ -404,6 +462,30 @@ namespace
         .def("insert_after", &DoclangDocument::insert_after, "sibling_xpath"_a, "node"_a)
         .def("node_at", &DoclangDocument::node_at, "xpath"_a)
         .def("replace", &DoclangDocument::replace, "xpath"_a, "node"_a)
+        .def("revision", &DoclangDocument::revision)
+        .def(
+            "element_head",
+            [](const DoclangDocument& doc, std::string_view xpath) {
+              return head_row(doc.element_head(xpath));
+            },
+            "xpath"_a)
+        .def("heading_level", &DoclangDocument::heading_level, "xpath"_a)
+        .def("description", &DoclangDocument::description, "xpath"_a)
+        .def("label", &DoclangDocument::label, "xpath"_a)
+        .def("has_label", &DoclangDocument::has_label, "xpath"_a)
+        .def("content_layer", &DoclangDocument::content_layer, "xpath"_a)
+        .def("source_uri", &DoclangDocument::source_uri, "xpath"_a)
+        .def("thread_id", &DoclangDocument::thread_id, "xpath"_a)
+        .def("set_label", &DoclangDocument::set_label, "xpath"_a, "value"_a.none())
+        .def(
+            "apply_edits",
+            [](DoclangDocument& doc, const std::vector<Edit>& edits,
+               std::optional<std::size_t> expected_revision, bool keep_inverse, bool exact) {
+              return doc.apply_edits(edits, { expected_revision, keep_inverse, exact });
+            },
+            "edits"_a, nb::kw_only(), "expected_revision"_a = nb::none(), "keep_inverse"_a = false,
+            "exact"_a = true)
+        .def("undo", &DoclangDocument::undo, "report"_a)
         .def("set_heading_level", &DoclangDocument::set_heading_level, "xpath"_a, "level"_a)
         .def("set_description", &DoclangDocument::set_description, "xpath"_a, "text"_a.none())
         .def("set_picture_tabular", &DoclangDocument::set_picture_tabular, "xpath"_a,

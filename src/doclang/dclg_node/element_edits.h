@@ -12,23 +12,9 @@ namespace doclang::native::editing_detail
 {
   // Only the leading element head belongs to the host. Later metadata may belong
   // to a table cell, list item or transcript turn.
-  inline pugi::xml_node head_boundary(pugi::xml_node element, bool for_description = false)
+  inline pugi::xml_node head_boundary(pugi::xml_node element)
   {
-    for(auto child : element.children())
-      {
-        if(trivia(child))
-          {
-            continue;
-          }
-        const std::string_view name = child.name();
-        if(not validation_detail::is_head(child, true)
-           or (for_description
-               and (name == "description" or name == "summary" or name == "custom")))
-          {
-            return child;
-          }
-      }
-    return {};
+    return after_head(element.first_child());
   }
 
   inline pugi::xml_node insert_element(pugi::xml_node parent, element_tag tag,
@@ -41,42 +27,6 @@ namespace doclang::native::editing_detail
         throw std::runtime_error("could not insert DocLang element");
       }
     return result;
-  }
-
-  inline bool supports_description(pugi::xml_node host)
-  {
-    // Elements whose schema includes the element_head group.
-    for(const auto name :
-        { "marker",  "picture",     "text",        "heading",      "code",          "formula",
-          "caption", "page_header", "page_footer", "footnote",     "group",         "surface",
-          "list",    "table",       "index",       "field_region", "field_heading", "field_item",
-          "key",     "value",       "frame",       "audio",        "cover",         "voice",
-          "chapter", "track",       "hint" })
-      {
-        if(validation_detail::named(host, name, true))
-          {
-            return true;
-          }
-      }
-    return false;
-  }
-
-  inline bool set_description(pugi::xml_node host, std::optional<std::string_view> text)
-  {
-    if(not supports_description(host))
-      {
-        throw std::invalid_argument("this element does not support a description");
-      }
-    const auto anchor = head_boundary(host, true);
-    const bool present = validation_detail::named(anchor, "description", true);
-    if(not text)
-      {
-        return present and host.remove_child(anchor);
-      }
-    auto description = present ? anchor : insert_element(host, element_tag::description, anchor);
-    description.remove_children();
-    append_reading(description, *text);
-    return true;
   }
 
   inline void set_picture_classification(dclg_node& picture, std::string_view picture_class,
@@ -96,7 +46,7 @@ namespace doclang::native::editing_detail
       {
         return;
       }
-    auto current = root.child("label");
+    auto current = property(root, "label");
     if(label->empty())
       {
         if(current)

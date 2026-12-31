@@ -598,6 +598,77 @@ namespace doclang
   };
 
   // Copies retain the same mutable document. Serialize calls across all aliases.
+  struct ElementHead
+  {
+    std::optional<std::size_t> heading_level, thread_id;
+    std::string label, content_layer;
+    std::optional<std::string> description, source_uri;
+    bool has_level = false, has_label = false, has_layer = false;
+  };
+
+  enum class EditProperty : std::uint32_t
+  {
+    level = DCLG_EDIT_LEVEL,
+    description = DCLG_EDIT_DESCRIPTION,
+    label = DCLG_EDIT_LABEL
+  };
+  struct Edit
+  {
+    /* constructors */
+    static Edit heading_level(std::string_view xpath, std::size_t level);
+    static Edit description(std::string_view xpath, std::optional<std::string> value);
+    static Edit label(std::string_view xpath, std::optional<std::string> value);
+    /* edit inputs */
+    std::string xpath;
+    EditProperty property;
+    std::optional<std::string> value;
+  };
+  inline Edit Edit::heading_level(std::string_view xpath, std::size_t level)
+  {
+    return { std::string(xpath), EditProperty::level, std::to_string(level) };
+  }
+  inline Edit Edit::description(std::string_view xpath, std::optional<std::string> value)
+  {
+    return { std::string(xpath), EditProperty::description, std::move(value) };
+  }
+  inline Edit Edit::label(std::string_view xpath, std::optional<std::string> value)
+  {
+    return { std::string(xpath), EditProperty::label, std::move(value) };
+  }
+  struct EditOptions
+  {
+    std::optional<std::size_t> expected_revision;
+    bool keep_inverse = false;
+    bool exact = true;
+  };
+  struct Change
+  {
+    std::string xpath;
+    EditProperty property;
+    std::optional<std::string> before, after;
+  };
+  class EditReport
+  {
+  public:
+
+    /* snapshots */
+    std::size_t revision_before = 0, revision_after = 0;
+    bool annotations_stale = false, sidecars_stale = false, has_inverse = false;
+    std::vector<Change> changes;
+
+  private:
+
+    friend class DoclangDocument;
+    /* original bytes and identity stay owned by the core */
+    detail::Owner<dclg_changes, dclg_changes_release> data;
+  };
+  inline std::string canonical_path(std::string_view xpath)
+  {
+    dclg_buffer* raw = nullptr;
+    detail::check(dclg_canonical_path(detail::span(xpath), &raw));
+    return detail::string_result(raw);
+  }
+
   class DoclangDocument
   {
   public:
@@ -627,6 +698,18 @@ namespace doclang
     std::string insert_before(std::string_view xpath, const Node& content);
     std::string insert_after(std::string_view xpath, const Node& content);
     std::string replace(std::string_view xpath, const Node& content);
+    std::size_t revision() const;
+    ElementHead element_head(std::string_view xpath) const;
+    std::size_t heading_level(std::string_view xpath) const;
+    std::optional<std::string> description(std::string_view xpath) const;
+    std::string label(std::string_view xpath) const;
+    bool has_label(std::string_view xpath) const;
+    std::optional<std::string> source_uri(std::string_view xpath) const;
+    std::string content_layer(std::string_view xpath) const;
+    std::optional<std::size_t> thread_id(std::string_view xpath) const;
+    void set_label(std::string_view xpath, std::optional<std::string_view> value);
+    EditReport apply_edits(const std::vector<Edit>& edits, EditOptions options = {});
+    void undo(const EditReport& report);
     void set_heading_level(std::string_view xpath, std::size_t level);
     void set_description(std::string_view xpath, std::optional<std::string_view> text);
     void set_picture_tabular(std::string_view xpath, const std::optional<Node>& table);
@@ -953,6 +1036,136 @@ namespace doclang
     dclg_buffer* out = nullptr;
     detail::check(dclg_document_replace(get(), detail::span(xpath), content.get(), &out));
     return detail::string_result(out);
+  }
+  inline std::size_t DoclangDocument::revision() const
+  {
+    std::size_t value = 0;
+    detail::check(dclg_document_revision(get(), &value));
+    return value;
+  }
+  inline ElementHead DoclangDocument::element_head(std::string_view xpath) const
+  {
+    dclg_head* raw = nullptr;
+    detail::check(dclg_document_element_head(get(), detail::span(xpath), &raw));
+    detail::Owner<dclg_head, dclg_head_release> owner(raw);
+    dclg_head_view view{};
+    detail::check(dclg_head_get(raw, &view));
+    ElementHead result;
+    if(view.heading_level)
+      {
+        result.heading_level = view.heading_level;
+      }
+    result.has_level = view.has_level;
+    if(view.thread_id)
+      {
+        result.thread_id = view.thread_id;
+      }
+    result.has_label = view.has_label;
+    result.label = detail::copy(view.label);
+    result.has_layer = view.has_layer;
+    result.content_layer = detail::copy(view.content_layer);
+    if(view.has_source_uri)
+      {
+        result.source_uri = detail::copy(view.source_uri);
+      }
+    if(view.has_description)
+      {
+        result.description = detail::copy(view.description);
+      }
+    return result;
+  }
+  inline std::size_t DoclangDocument::heading_level(std::string_view xpath) const
+  {
+    auto head = element_head(xpath);
+    if(!head.heading_level)
+      {
+        throw InvalidArgument(DCLG_INVALID_ARGUMENT, "expected a heading or scoped field_heading");
+      }
+    return *head.heading_level;
+  }
+  inline std::optional<std::string> DoclangDocument::description(std::string_view xpath) const
+  {
+    return element_head(xpath).description;
+  }
+  inline std::string DoclangDocument::label(std::string_view xpath) const
+  {
+    return element_head(xpath).label;
+  }
+  inline bool DoclangDocument::has_label(std::string_view xpath) const
+  {
+    return element_head(xpath).has_label;
+  }
+  inline std::optional<std::string> DoclangDocument::source_uri(std::string_view xpath) const
+  {
+    return element_head(xpath).source_uri;
+  }
+  inline std::string DoclangDocument::content_layer(std::string_view xpath) const
+  {
+    return element_head(xpath).content_layer;
+  }
+  inline std::optional<std::size_t> DoclangDocument::thread_id(std::string_view xpath) const
+  {
+    return element_head(xpath).thread_id;
+  }
+  inline void DoclangDocument::set_label(std::string_view xpath,
+                                         std::optional<std::string_view> value)
+  {
+    auto span = detail::span(value.value_or(""));
+    detail::check(dclg_document_set_label(get(), detail::span(xpath), value ? &span : nullptr));
+  }
+  inline EditReport DoclangDocument::apply_edits(const std::vector<Edit>& edits,
+                                                 EditOptions options)
+  {
+    std::vector<dclg_span> values(edits.size());
+    std::vector<dclg_edit> batch;
+    batch.reserve(edits.size());
+    for(std::size_t i = 0; i < edits.size(); ++i)
+      {
+        auto& e = edits[i];
+        if(e.value)
+          {
+            values[i] = detail::span(*e.value);
+          }
+        batch.push_back({ detail::span(e.xpath), static_cast<std::uint32_t>(e.property),
+                          e.value ? &values[i] : nullptr });
+      }
+    dclg_edit_options opts{ sizeof(opts), options.expected_revision.value_or(0),
+                            options.expected_revision.has_value(), options.keep_inverse,
+                            !options.exact };
+    dclg_changes* raw = nullptr;
+    detail::check(dclg_document_apply_edits(get(), batch.data(), batch.size(), &opts, &raw));
+    EditReport result;
+    result.data.reset(raw);
+    dclg_edit_summary summary{};
+    detail::check(dclg_changes_info(raw, &summary));
+    result.revision_before = summary.revision_before;
+    result.revision_after = summary.revision_after;
+    result.has_inverse = summary.has_inverse;
+    result.annotations_stale = summary.annotations_stale;
+    result.sidecars_stale = summary.sidecars_stale;
+    result.changes.reserve(summary.count);
+    for(std::size_t i = 0; i < summary.count; ++i)
+      {
+        dclg_change_view v{};
+        detail::check(dclg_changes_get(raw, i, &v));
+        Change item{};
+        item.xpath = detail::copy(v.xpath);
+        item.property = static_cast<EditProperty>(v.property);
+        if(v.had_value)
+          {
+            item.before = detail::copy(v.before);
+          }
+        if(v.has_value)
+          {
+            item.after = detail::copy(v.after);
+          }
+        result.changes.push_back(std::move(item));
+      }
+    return result;
+  }
+  inline void DoclangDocument::undo(const EditReport& report)
+  {
+    detail::check(dclg_document_undo(get(), report.data.get()));
   }
   inline void DoclangDocument::set_heading_level(std::string_view xpath, std::size_t level)
   {

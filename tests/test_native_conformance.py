@@ -14,6 +14,8 @@ from doclang import (
     DoclangVersion,
     DoclangXDocument,
     DocLangXDocumentRole,
+    HeadingLevel,
+    Label,
     element_tag_from_string,
     validate_xml,
     xml_name,
@@ -146,6 +148,10 @@ def test_reading_routes(case, body, reading, owners):
     doc = DoclangXDocument(xml)
     assert doc.xml() == xml
     heading = ROOT + "/heading[2]"
+    inverse = doc.apply_edits([HeadingLevel(heading, 2), Label(heading, "custom")], keep_inverse=True)
+    assert doc.at(xpath=heading, mode="text") == expected
+    doc.undo(inverse)
+    assert doc.xml() == xml
     for edit in ("clean", "level", "set", "clear"):
         if edit == "level":
             doc.set_heading_level(ROOT + "/heading[1]", 3)

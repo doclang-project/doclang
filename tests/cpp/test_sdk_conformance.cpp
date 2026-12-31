@@ -43,6 +43,33 @@ int main()
       auto copy = DoclangDocument::empty(Version{ 0, 12 });
       copy.append_child("/doclang[1]", doc.node_at(h));
       CHECK(copy.at(h, "text") == row[2]);
+      const auto input = doc.xml();
+      auto revision = doc.revision();
+      CHECK(doc.heading_level(h) == 1 && !doc.element_head(h).has_level && !doc.has_label(h));
+      CHECK(canonical_path("/d:doclang/d:heading[1]") == h);
+      auto edits = std::vector{ Edit::heading_level(h, 3), Edit::label(h, "custom") };
+      auto changed = doc.apply_edits(edits, { revision, true });
+      CHECK(changed.has_inverse && changed.revision_after == revision + 1
+            && changed.changes.size() == 2);
+      CHECK(!changed.changes[0].before && changed.changes[0].after == "3");
+      CHECK(doc.at(h, "text") == row[2] && doc.label(h) == "custom" && doc.heading_level(h) == 3);
+      CHECK(doc.apply_edits(edits).changes.empty());
+      doc.undo(changed);
+      CHECK(doc.xml() == input && doc.revision() == revision + 2);
+      try
+        {
+          doc.apply_edits({ Edit::label(h, "a"), Edit::label(h, "b") });
+          CHECK(false);
+        }
+      catch(const InvalidArgument& e)
+        {
+          CHECK(std::string(e.what()).find("edit 1") != std::string::npos);
+        }
+      CHECK(doc.xml() == input);
+      doc.set_label(h, "test");
+      CHECK(doc.at(h, "text") == row[2]);
+      doc.set_label(h, std::nullopt);
+      CHECK(doc.at(h, "text") == row[2]);
       doc.set_heading_level(h, 2);
       CHECK(doc.create_toc());
       for(int i = 0; i < 2; ++i)

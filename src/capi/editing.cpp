@@ -1,3 +1,4 @@
+#include <doclang/dclx_document.h>
 #include "node.h"
 #include <doclang/dclg_node/dclg_text.h>
 #include <doclang/dclg_node/dclg_formula.h>
@@ -11,6 +12,16 @@
 
 using namespace doclang::capi;
 namespace native = doclang::native;
+struct dclg_head
+{
+  native::head_values data;
+};
+struct dclg_changes
+{
+  native::change_set data;
+  bool annotations = false, sidecars = false;
+};
+
 namespace
 {
   template <typename T, typename Handle> T& as(Handle* handle)
@@ -185,6 +196,139 @@ extern "C"
   {
     return buffer_result(out,
                          [&] { return required(self).value->replace(text(xpath), node(content)); });
+  }
+  dclg_status dclg_document_element_head(const dclg_document* doc, dclg_span xpath, dclg_head** out)
+  {
+    return result(out,
+                  [&] { return new dclg_head{ required(doc).value->element_head(text(xpath)) }; });
+  }
+  dclg_status dclg_head_get(const dclg_head* head, dclg_head_view* out)
+  {
+    return call([&] {
+      auto& v = output(out);
+      auto& data = required(head).data;
+      v.label = view(data.label);
+      v.has_label = data.has_label;
+      v.heading_level = data.heading ? data.level : 0;
+      v.has_level = data.has_level;
+      v.content_layer = view(data.layer);
+      v.has_layer = data.has_layer;
+      v.thread_id = data.thread.value_or(0);
+      if(data.description)
+        {
+          v.has_description = 1;
+          v.description = view(*data.description);
+        }
+      if(data.src)
+        {
+          v.has_source_uri = 1;
+          v.source_uri = view(*data.src);
+        }
+    });
+  }
+  void dclg_head_release(dclg_head* head)
+  {
+    delete head;
+  }
+  dclg_status dclg_document_set_label(dclg_document* doc, dclg_span xpath, const dclg_span* value)
+  {
+    return call([&] {
+      required(doc).value->set_label(text(xpath),
+                                     value ? std::optional(text(*value)) : std::nullopt);
+    });
+  }
+  dclg_status dclg_canonical_path(dclg_span xpath, dclg_buffer** out)
+  {
+    return buffer_result(out, [&] { return native::canonical_path(text(xpath)); });
+  }
+  dclg_status dclg_document_revision(const dclg_document* doc, size_t* out)
+  {
+    return result(out, [&] { return required(doc).value->generation(); });
+  }
+  dclg_status dclg_document_apply_edits(dclg_document* doc, const dclg_edit* edits, size_t count,
+                                        const dclg_edit_options* options, dclg_changes** out)
+  {
+    return result(out, [&] {
+      auto& handle = required(doc);
+      if((count && !edits) || count > 3000000)
+        {
+          throw std::invalid_argument("invalid edit array");
+        }
+      native::edit_options opts;
+      if(options)
+        {
+          if(options->struct_size < sizeof(*options) || options->keep_inverse > 1
+             || options->reserialize > 1 || options->check_revision > 1)
+            {
+              throw std::invalid_argument("invalid edit options");
+            }
+          if(options->check_revision)
+            {
+              opts.expected_revision = options->expected_revision;
+            }
+          opts.keep_inverse = options->keep_inverse;
+          opts.reserialize = options->reserialize;
+        }
+      std::vector<native::property_edit> batch;
+      batch.reserve(count);
+      for(size_t i = 0; i < count; ++i)
+        {
+          auto& edit = edits[i];
+          auto path = std::string(bytes(edit.xpath));
+          batch.push_back(
+              { std::move(path), static_cast<native::edit_property>(edit.property),
+                edit.value ? std::optional<std::string>(bytes(*edit.value)) : std::nullopt });
+        }
+      auto owner = std::make_unique<dclg_changes>();
+      owner->data = handle.value->apply_edits(batch, opts);
+      if(handle.dclx)
+        {
+          owner->annotations = handle.dclx->annotations_stale();
+          owner->sidecars = handle.dclx->sidecars_stale();
+        }
+      return owner.release();
+    });
+  }
+  dclg_status dclg_changes_info(const dclg_changes* changes, dclg_edit_summary* out)
+  {
+    return call([&] {
+      auto& summary = output(out);
+      auto& owner = required(changes);
+      auto& data = owner.data;
+      summary.revision_before = data.revision_before;
+      summary.revision_after = data.revision_after;
+      summary.count = data.changes.size();
+      summary.has_inverse = data.original.has_value();
+      summary.annotations_stale = owner.annotations;
+      summary.sidecars_stale = owner.sidecars;
+    });
+  }
+  dclg_status dclg_changes_get(const dclg_changes* changes, size_t index, dclg_change_view* out)
+  {
+    return call([&] {
+      auto& change = output(out);
+      auto& data = required(changes).data.changes.at(index);
+      change.xpath = view(data.xpath);
+      change.property = static_cast<uint32_t>(data.key);
+      if(data.before)
+        {
+          change.had_value = 1;
+          change.before = view(*data.before);
+        }
+      if(data.after)
+        {
+          change.has_value = 1;
+          change.after = view(*data.after);
+        }
+    });
+  }
+  dclg_status dclg_document_undo(dclg_document* doc, const dclg_changes* changes)
+  {
+    return call([&] { required(doc).value->undo(required(changes).data); });
+  }
+  void dclg_changes_release(dclg_changes* changes)
+  {
+    delete changes;
   }
   dclg_status dclg_document_set_heading_level(dclg_document* self, dclg_span xpath, size_t level)
   {

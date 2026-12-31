@@ -4,7 +4,7 @@
 
 Use a [`DoclangDocument`](../../rust/doclang/src/document.rs#L4) for a **DCLG** file, a single UTF-8 XML document. Use a [`DoclangXDocument`](../../rust/doclang/src/dclx_document.rs#L130) for a **DCLX** archive when you need the main `document.xml` together with annotations, companion documents, the original source or attachments. Exporting just the XML drops the archive parts from the output.
 
-[Create and edit XML](#create-and-edit-xml) · [Replace an element](#replace-an-element) · [Update element properties](#update-element-properties) · [Round-trip an archive](#round-trip-an-archive) · [Edit companion documents](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Edit annotation tables](#edit-annotation-tables) · [Query annotation tables](#query-annotation-tables) · [Select a version and inspect issues](#select-a-version-and-inspect-issues) · [Inspect and extract the original](#inspect-and-extract-the-original) · [Save a preserving copy](#save-a-preserving-copy) · [Save after edits](#save-after-edits)
+[Create and edit XML](#create-and-edit-xml) · [Replace an element](#replace-an-element) · [Update element properties](#update-element-properties) · [Round-trip an archive](#round-trip-an-archive) · [Edit companion documents](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Edit annotation tables](#edit-annotation-tables) · [Query annotation tables](#query-annotation-tables) · [Select a version and inspect issues](#select-a-version-and-inspect-issues) · [Inspect and extract the original](#inspect-and-extract-the-original) · [Save a preserving copy](#save-a-preserving-copy) · [Apply and undo a batch](#apply-and-undo-a-batch) · [Save after edits](#save-after-edits)
 
 ## Run the examples
 
@@ -94,7 +94,7 @@ The heading now has `level="2"` and the text serializes as `Costs &amp; savings`
 
 Select a non-root element such as `/doclang[1]/text[1]`. The document root and `text()[1]` character runs are invalid targets. Use the returned XPath if the tag changes. For example, replacing the heading above with a text element gives it `/doclang[1]/text[1]` and moves the original paragraph to `text[2]`. A successful edit invalidates open cursors. A failed replacement leaves the document and its review flags intact.
 
-**DCLX review** · Edit the main XML through [`DoclangXDocument::document`](../../rust/doclang/src/dclx_document.rs#L155). Check [`DoclangXDocument::annotations_stale`](../../rust/doclang/src/dclx_document.rs#L213) and [`DoclangXDocument::sidecars_stale`](../../rust/doclang/src/dclx_document.rs#L216). To rebuild the TOC, call [`DoclangXDocument::create_toc`](../../rust/doclang/src/dclx_document.rs#L354) with `force: true` in [`TocOptions`](../../rust/doclang/src/dclx_document.rs#L45). Even when the path stays the same, check instance offsets and the TOC’s text and levels. Saving is blocked by default until you review populated annotation tables and companion documents. Rebuilding the TOC only refreshes that sidecar. See [Select a version and inspect issues](#select-a-version-and-inspect-issues) · [Inspect and extract the original](#inspect-and-extract-the-original) · [Save a preserving copy](#save-a-preserving-copy) · [Save after edits](#save-after-edits).
+**DCLX review** · Edit the main XML through [`DoclangXDocument::document`](../../rust/doclang/src/dclx_document.rs#L155). Check [`DoclangXDocument::annotations_stale`](../../rust/doclang/src/dclx_document.rs#L213) and [`DoclangXDocument::sidecars_stale`](../../rust/doclang/src/dclx_document.rs#L216). To rebuild the TOC, call [`DoclangXDocument::create_toc`](../../rust/doclang/src/dclx_document.rs#L354) with `force: true` in [`TocOptions`](../../rust/doclang/src/dclx_document.rs#L45). Even when the path stays the same, check instance offsets and the TOC’s text and levels. Saving is blocked by default until you review populated annotation tables and companion documents. Rebuilding the TOC only refreshes that sidecar. See [Save after edits](#save-after-edits).
 
 ## Update element properties
 
@@ -194,18 +194,18 @@ The [file reader](../../src/doclang/io/reader.h#L56) selects the format by exten
 
 ## Edit companion documents
 
-All four roles use the [DCLG validation rules](../../src/doclang/annotations.h#L37) with empty namespaces allowed. A failed replacement leaves the previous role in place. A missing role yields `Ok(None)`. Invalid content returns an error.
+All four roles use the [DCLG validation rules](../../src/doclang/annotations.h#L38) with empty namespaces allowed. A failed replacement leaves the previous role in place. A missing role yields `Ok(None)`. Invalid content returns an error.
 
-Each role holds one DCLG document. Read a detached copy, edit it, then set the role again to replace the stored value. Clearing a role removes that companion. The following paths are relative to `annotations/`. See the [role validators](../../src/doclang/annotations.h#L65).
+Each role holds one DCLG document. Read a detached copy, edit it, then set the role again to replace the stored value. Clearing a role removes that companion. The following paths are relative to `annotations/`. See the [role validators](../../src/doclang/annotations.h#L66).
 
 | Role | File | Content |
 | --- | --- | --- |
-| [`Role::Summary`](../../rust/doclang/src/dclx_document.rs#L6) | [`summary.dclg`](../../src/doclang/annotations.h#L30) | A summary of the main document, for example a `text` paragraph. |
-| [`Role::TableOfContents`](../../rust/doclang/src/dclx_document.rs#L7) | [`toc.dclg`](../../src/doclang/annotations.h#L31) | Each entry is a `heading` with an `href` pointing into the main document. An optional `head` is allowed. |
-| [`Role::Concepts`](../../rust/doclang/src/dclx_document.rs#L8) | [`concepts.dclg`](../../src/doclang/annotations.h#L32) | A concept outline, for example a heading for each term. |
-| [`Role::References`](../../rust/doclang/src/dclx_document.rs#L9) | [`references.dclg`](../../src/doclang/annotations.h#L29) | Bibliographic entries as DCLG. The legacy BibTeX sidecars are rejected. |
+| [`Role::Summary`](../../rust/doclang/src/dclx_document.rs#L6) | [`summary.dclg`](../../src/doclang/annotations.h#L31) | A summary of the main document, for example a `text` paragraph. |
+| [`Role::TableOfContents`](../../rust/doclang/src/dclx_document.rs#L7) | [`toc.dclg`](../../src/doclang/annotations.h#L32) | Each entry is a `heading` with an `href` pointing into the main document. An optional `head` is allowed. |
+| [`Role::Concepts`](../../rust/doclang/src/dclx_document.rs#L8) | [`concepts.dclg`](../../src/doclang/annotations.h#L33) | A concept outline, for example a heading for each term. |
+| [`Role::References`](../../rust/doclang/src/dclx_document.rs#L9) | [`references.dclg`](../../src/doclang/annotations.h#L30) | Bibliographic entries as DCLG. The legacy BibTeX sidecars are rejected. |
 
-The TOC fragment below encodes `/doclang[1]/text[1]`. Prefix the percent-encoded XPath with `#`. The [target check](../../src/doclang/annotations.h#L95) resolves it against the main XML when you attach the TOC and when you write the archive.
+The TOC fragment below encodes `/doclang[1]/text[1]`. Prefix the percent-encoded XPath with `#`. The [target check](../../src/doclang/annotations.h#L96) resolves it against the main XML when you attach the TOC and when you write the archive.
 
 ```rust
 use doclang::{DoclangDocument, DoclangXDocument, Node, Role};
@@ -353,18 +353,18 @@ Read [annotations.dclx](../../tests/conformance/annotations.dclx) to reproduce t
 
 The [DCLX writer](../../src/doclang/io/writer.h) serializes only explicitly edited tables, including headers for empty tables. It also writes attached DCLG companions and omits cleared roles. To check whether a table has rows, inspect the counts in the overview or use the reader for that table.
 
-The [CSV reader](../../src/doclang/annotations.h#L367) expects the headers in their declared order, finite scores and unsigned decimal hashes. [Loading the archive](../../src/doclang/annotations.h#L462) reports malformed rows. The generic attachment setter rejects reserved annotation paths.
+The [CSV reader](../../src/doclang/annotations.h#L368) expects the headers in their declared order, finite scores and unsigned decimal hashes. [Loading the archive](../../src/doclang/annotations.h#L463) reports malformed rows. The generic attachment setter rejects reserved annotation paths.
 
 ### Fields and filters
 
-Each file lives under `annotations/`. Reads return independent snapshots. See the [CSV readers](../../src/doclang/annotations.h#L367) and [serialization code](../../src/doclang/annotations.h#L553).
+Each file lives under `annotations/`. Reads return independent snapshots. See the [CSV readers](../../src/doclang/annotations.h#L368) and [serialization code](../../src/doclang/annotations.h#L554).
 
 | Table and readers | Returned fields | Accepted filters |
 | --- | --- | --- |
-| [`properties.csv`](../../src/doclang/annotations.h#L25)<br>[`DoclangXDocument.properties`](../../rust/doclang/src/queries.rs#L104) / [`DoclangXDocument.query_properties`](../../rust/doclang/src/queries.rs#L107) | [`PropertyRecord`](../../rust/doclang/src/queries.rs#L97)<br>`type_`, `xpath`, `label`, `confidence` | [`PropertyFilter`](../../rust/doclang/src/queries.rs#L90)<br>`type_`, `label`, `xpath`, `min_conf` |
-| [`instances.csv`](../../src/doclang/annotations.h#L26)<br>[`DoclangXDocument.instances`](../../rust/doclang/src/queries.rs#L166) / [`DoclangXDocument.query_instances`](../../rust/doclang/src/queries.rs#L169) | [`InstanceRecord`](../../rust/doclang/src/queries.rs#L153)<br>`type_`, `subtype`, `xpath`, `conf`, `ehash`, `ihash`, `char_i`, `char_j`, `name`, `original` | [`InstanceFilter`](../../rust/doclang/src/queries.rs#L143)<br>`type_`, `subtype`, `name`, `name_contains`, `xpath`, `min_conf`, `entity_hash` |
-| [`entities.csv`](../../src/doclang/annotations.h#L27)<br>[`DoclangXDocument.entities`](../../rust/doclang/src/queries.rs#L230) / [`DoclangXDocument.query_entities`](../../rust/doclang/src/queries.rs#L233) | [`EntityRecord`](../../rust/doclang/src/queries.rs#L222)<br>`type_`, `subtype`, `name`, `ehash`, `count` | [`EntityFilter`](../../rust/doclang/src/queries.rs#L214)<br>`type_`, `subtype`, `name`, `name_contains`, `min_count` |
-| [`relations.csv`](../../src/doclang/annotations.h#L28)<br>[`DoclangXDocument.relations`](../../rust/doclang/src/queries.rs#L286) / [`DoclangXDocument.query_relations`](../../rust/doclang/src/queries.rs#L289) | [`RelationRecord`](../../rust/doclang/src/queries.rs#L279)<br>`name`, `conf`, `hash_i`, `hash_j` | [`RelationFilter`](../../rust/doclang/src/queries.rs#L271)<br>`name`, `name_contains`, `min_conf`, `hash_i`, `hash_j` |
+| [`properties.csv`](../../src/doclang/annotations.h#L26)<br>[`DoclangXDocument.properties`](../../rust/doclang/src/queries.rs#L104) / [`DoclangXDocument.query_properties`](../../rust/doclang/src/queries.rs#L107) | [`PropertyRecord`](../../rust/doclang/src/queries.rs#L97)<br>`type_`, `xpath`, `label`, `confidence` | [`PropertyFilter`](../../rust/doclang/src/queries.rs#L90)<br>`type_`, `label`, `xpath`, `min_conf` |
+| [`instances.csv`](../../src/doclang/annotations.h#L27)<br>[`DoclangXDocument.instances`](../../rust/doclang/src/queries.rs#L166) / [`DoclangXDocument.query_instances`](../../rust/doclang/src/queries.rs#L169) | [`InstanceRecord`](../../rust/doclang/src/queries.rs#L153)<br>`type_`, `subtype`, `xpath`, `conf`, `ehash`, `ihash`, `char_i`, `char_j`, `name`, `original` | [`InstanceFilter`](../../rust/doclang/src/queries.rs#L143)<br>`type_`, `subtype`, `name`, `name_contains`, `xpath`, `min_conf`, `entity_hash` |
+| [`entities.csv`](../../src/doclang/annotations.h#L28)<br>[`DoclangXDocument.entities`](../../rust/doclang/src/queries.rs#L230) / [`DoclangXDocument.query_entities`](../../rust/doclang/src/queries.rs#L233) | [`EntityRecord`](../../rust/doclang/src/queries.rs#L222)<br>`type_`, `subtype`, `name`, `ehash`, `count` | [`EntityFilter`](../../rust/doclang/src/queries.rs#L214)<br>`type_`, `subtype`, `name`, `name_contains`, `min_count` |
+| [`relations.csv`](../../src/doclang/annotations.h#L29)<br>[`DoclangXDocument.relations`](../../rust/doclang/src/queries.rs#L286) / [`DoclangXDocument.query_relations`](../../rust/doclang/src/queries.rs#L289) | [`RelationRecord`](../../rust/doclang/src/queries.rs#L279)<br>`name`, `conf`, `hash_i`, `hash_j` | [`RelationFilter`](../../rust/doclang/src/queries.rs#L271)<br>`name`, `name_contains`, `min_conf`, `hash_i`, `hash_j` |
 
 [Filters](../../src/doclang/dclx_queries.h#L248) combine with AND. Strings match exactly, except `name_contains` performs a case-sensitive substring search. Empty strings and zero hash filters disable those tests. Minimum confidence and count are inclusive. A property's `confidence` uses the filter `min_conf`. Other scores use `conf`.
 
@@ -473,6 +473,49 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 The [writer](../../src/doclang/io/writer.h) copies untouched compressed records in source order. It preserves metadata, unknown parts and the archive comment. The default skips CRC verification of untouched data. Enable `verify` as shown to read and check all copied members. Keep the file-backed input unchanged while the document is open. Use the mutable document on one thread at a time.
 
 Use [`DoclangXDocument::remove_part`](../../rust/doclang/src/dclx_document.rs#L338) with a managed CSV path to remove the table entirely. Setting an empty collection keeps a header-only table. An absent table stays absent. Querying derived entities does not add an entities file. The [archive validator](../../src/doclang/dclx_queries.h) reports unreferenced extensions through [`DoclangXDocument::dclx_warnings`](../../rust/doclang/src/queries.rs#L47). These warnings do not make the archive invalid.
+
+## Apply and undo a batch
+
+Set the heading level, the picture description and its label in one revision. Paths refer to the input document. Use absolute indexed paths such as `/doclang[1]/picture[1]`. The canonical path converter also accepts `/d:doclang/d:picture[1]` and checks every step.
+
+```rust
+use doclang::{canonical_path, DoclangDocument, Edit, EditOptions};
+
+fn main() -> doclang::Result<()> {
+    let xml = "<doclang><heading>Hi</heading><picture/></doclang>";
+    let doc = DoclangDocument::from_xml(xml)?;
+    let h = "/doclang[1]/heading[1]";
+    let p = canonical_path("/d:doclang/d:picture[1]")?;
+    assert_eq!(doc.heading_level(h)?, 1);
+    assert!(!doc.element_head(h)?.has_level);
+    let batch = [
+        Edit::HeadingLevel(h, 2),
+        Edit::Description(&p, Some("A & B")),
+        Edit::Label(&p, Some("photo")),
+    ];
+    let report = doc.apply_edits(&batch, EditOptions {
+        expected_revision: Some(doc.revision()?),
+        keep_inverse: true,
+        ..Default::default()
+    })?;
+    assert_eq!(doc.description(&p)?.as_deref(), Some("A & B"));
+    assert_eq!(doc.label(&p)?, "photo");
+    assert_eq!(report.changes[0].before, None);
+    doc.undo(&report)?;
+    assert_eq!(doc.xml()?, xml);
+    Ok(())
+}
+```
+
+The [head parser](../../src/doclang/reading.h) stops at the body or first cell, list or turn marker. A cell's description stays with the cell. An absent heading level reads as 1 on a heading or a field heading in a field region. Check `has_level` for explicit presence. An omitted label defaults to `undefined` and an omitted layer to `body`. The source URI retains its original IRI. Resolving an archive part is a separate operation.
+
+Pass `None` to clear a description or label. An empty string sets an explicit value. A label can use an application-specific vocabulary and leaves picture classification, chart data and source untouched. A description follows the captions. Literal content protects whitespace when needed.
+
+The [edit planner](../../src/doclang/properties.h) preserves the UTF-8 bytes outside the affected ranges, including whitespace, comments, prefixes and quoting. Use `reserialize: true` to opt into full UTF-8 reserialization. The operation rejects duplicate writes, invalid hosts, values, overlaps and stale revisions before committing. A failed or unchanged batch keeps existing cursors live. A change invalidates them once.
+
+The report lists changed properties in request order, canonical paths, prior and new strings (decimal for levels), both revisions and the two DCLX review flags. Capturing an inverse costs an extra copy of the original XML. Undo requires the same document at the exact resulting revision and creates a new revision. Review attached tables and sidecars again before saving.
+
+**API links** · [`DoclangDocument::element_head`](../../rust/doclang/src/properties.rs#L63), [`DoclangDocument::heading_level`](../../rust/doclang/src/properties.rs#L88), [`DoclangDocument::description`](../../rust/doclang/src/properties.rs#L102), [`DoclangDocument::label`](../../rust/doclang/src/properties.rs#L96), [`DoclangDocument::has_label`](../../rust/doclang/src/properties.rs#L99), [`DoclangDocument::source_uri`](../../rust/doclang/src/properties.rs#L111), [`DoclangDocument::thread_id`](../../rust/doclang/src/properties.rs#L108), [`DoclangDocument::content_layer`](../../rust/doclang/src/properties.rs#L105), [`DoclangDocument::set_label`](../../rust/doclang/src/properties.rs#L114), [`DoclangDocument::revision`](../../rust/doclang/src/properties.rs#L60), [`DoclangDocument::apply_edits`](../../rust/doclang/src/properties.rs#L125), [`DoclangDocument::undo`](../../rust/doclang/src/properties.rs#L193), [`canonical_path`](../../rust/doclang/src/properties.rs#L5), [`DoclangDocument::from_xml`](../../rust/doclang/src/document.rs#L113), [`DoclangDocument::xml`](../../rust/doclang/src/document.rs#L134), [`EditReport`](../../rust/doclang/src/properties.rs#L50), [`EditOptions`](../../rust/doclang/src/properties.rs#L29), [`ElementHead`](../../rust/doclang/src/properties.rs#L10), [`Edit`](../../rust/doclang/src/properties.rs#L23)
 
 ## Save after edits
 

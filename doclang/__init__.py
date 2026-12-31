@@ -3,6 +3,7 @@
 from doclang._native import (
     ArchiveLimits,
     AttributeName,
+    Description,
     DoclangDocument,
     DoclangFieldItemNode,
     DoclangFieldRegionNode,
@@ -17,11 +18,16 @@ from doclang._native import (
     DoclangVersion,
     DocLangXDocument,
     DocLangXDocumentRole,
+    Edit,
+    EditReport,
     ElementTag,
+    HeadingLevel,
     InsertionSite,
+    Label,
     OtslToken,
     ValidationReport,
     attribute_name_from_string,
+    canonical_path,
     element_tag_from_string,
     otsl_token_from_string,
     validate_xml,
@@ -31,7 +37,15 @@ from doclang.migration import MigrationError, MigrationResult, migrate
 from doclang.packaging import PackagingError, pack
 from doclang.schematron import SchematronBackendNotFound, SchematronValidator, SchematronViolation
 from doclang.tokenization import get_special_tokens
-from doclang.types import DclxIssue, DclxReport, DoclangNodeRecord, PartInfo, ValidationIssue
+from doclang.types import (
+    DclxIssue,
+    DclxReport,
+    DoclangNodeRecord,
+    ElementHead,
+    PartInfo,
+    PropertyChange,
+    ValidationIssue,
+)
 from doclang.validation import UnsupportedVersionError, ValidationError, validate, validate_document
 
 DoclangXDocument = DocLangXDocument
@@ -41,6 +55,7 @@ __all__ = [
     "AttributeName",
     "DclxIssue",
     "DclxReport",
+    "Description",
     "DocLangXDocument",
     "DocLangXDocumentRole",
     "DoclangDocument",
@@ -57,13 +72,19 @@ __all__ = [
     "DoclangTextNode",
     "DoclangVersion",
     "DoclangXDocument",
+    "Edit",
+    "EditReport",
+    "ElementHead",
     "ElementTag",
+    "HeadingLevel",
     "InsertionSite",
+    "Label",
     "MigrationError",
     "MigrationResult",
     "OtslToken",
     "PackagingError",
     "PartInfo",
+    "PropertyChange",
     "SchematronBackendNotFound",
     "SchematronValidator",
     "SchematronViolation",
@@ -72,6 +93,7 @@ __all__ = [
     "ValidationIssue",
     "ValidationReport",
     "attribute_name_from_string",
+    "canonical_path",
     "element_tag_from_string",
     "get_special_tokens",
     "migrate",

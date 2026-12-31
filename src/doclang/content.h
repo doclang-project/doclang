@@ -269,6 +269,61 @@ namespace doclang::native
     return index > 0;
   }
 
+  inline void append_path_step(std::string& path, std::string_view name, std::size_t index)
+  {
+    path += '/';
+    path += name;
+    path += '[';
+    path += std::to_string(index);
+    path += ']';
+  }
+
+  // Accept Annex B paths or the explicitly prefixed Docling spelling.
+  // Only the latter can omit the initial root index.
+  inline std::string canonical_path(std::string_view path)
+  {
+    const bool docling = path.starts_with("/d:");
+    std::string result;
+    while(!path.empty())
+      {
+        if(!path.starts_with('/'))
+          {
+            throw std::invalid_argument("expected an absolute DocLang element path");
+          }
+        path.remove_prefix(1);
+        auto next = path.find('/');
+        auto step = path.substr(0, next);
+        if(docling)
+          {
+            if(!step.starts_with("d:"))
+              {
+                throw std::invalid_argument("expected the Docling d: prefix on every step");
+              }
+            step.remove_prefix(2);
+            if(result.empty() && step == "doclang")
+              {
+                step = "doclang[1]";
+              }
+          }
+        std::string name;
+        std::size_t index = 0;
+        bool text = false;
+        if(!parse_indexed_step(step, name, index, text) || text || !element_tag_from_string(name)
+           || (result.empty() && (name != "doclang" || index != 1))
+           || (!result.empty() && name == "doclang"))
+          {
+            throw std::invalid_argument("invalid DocLang element step: " + std::string(step));
+          }
+        append_path_step(result, name, index);
+        if(next == path.npos)
+          {
+            return result;
+          }
+        path.remove_prefix(next);
+      }
+    throw std::invalid_argument("empty DocLang element path");
+  }
+
   inline path_lookup_result resolve_doclang_path(pugi::xml_node root, std::string_view path)
   {
     path_lookup_result result;

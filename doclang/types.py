@@ -5,6 +5,25 @@ from __future__ import annotations
 from typing import TypedDict
 
 
+class ElementHead(TypedDict):
+    heading_level: int | None
+    has_level: bool
+    thread_id: int | None
+    label: str
+    has_label: bool
+    content_layer: str
+    has_layer: bool
+    source_uri: str | None
+    description: str | None
+
+
+class PropertyChange(TypedDict):
+    xpath: str
+    property: str
+    before: str | None
+    after: str | None
+
+
 class PartInfo(TypedDict):
     part_path: str
     mimetype: str
