@@ -195,8 +195,7 @@ namespace doclang::native
              REFERENCES_DCLG, SUMMARY_DCLG,  TOC_DCLG,     CONCEPTS_DCLG };
   }
 
-  inline bool dclx_document::create_toc(bool with_tables, bool with_pictures, bool force,
-                                        bool& created)
+  inline bool dclx_document::create_toc(heading_options options, bool force, bool& created)
   {
     created = false;
     if(has_toc() and not force)
@@ -209,8 +208,7 @@ namespace doclang::native
         return false;
       }
     // Validate the candidate and its targets before replacing the existing TOC.
-    created
-        = set(dclx_role::TABLE_OF_CONTENTS, toc_detail::build(*this, with_tables, with_pictures));
+    created = set(dclx_role::TABLE_OF_CONTENTS, toc_detail::build(*this, options));
     return created;
   }
 

@@ -283,7 +283,9 @@ namespace doclang::native
     navigation::outline outline;
     for(const auto& row : records)
       {
-        if(!row.navigable || (!options.with_furniture && row.furniture))
+        if(row.outline_scope == navigation::placement::hidden
+           || (row.outline_scope == navigation::placement::nested && !options.with_nested)
+           || (!options.with_furniture && row.furniture))
           {
             continue;
           }
@@ -295,7 +297,7 @@ namespace doclang::native
               {
                 level = row.head.level;
               }
-            outline.add(row.tag, row.xpath, row.text, level, row.page);
+            outline.add(row.tag, row.xpath, row.text, level, row.page, row.outline_scope);
           }
         else if((options.with_tables && row.tag == "table")
                 || (options.with_pictures && is_picture_like_name(row.tag)))

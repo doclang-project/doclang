@@ -440,6 +440,13 @@ extern "C"
     size_t struct_size;
     uint8_t with_fields, with_furniture, with_tables, with_pictures;
   } dclg_heading_options;
+  /* Set base.struct_size to sizeof(dclg_heading_options_v2) and pass &base.
+     Keep the original structure intact, including its trailing padding. */
+  typedef struct dclg_heading_options_v2
+  {
+    dclg_heading_options base;
+    uint8_t with_nested;
+  } dclg_heading_options_v2;
   typedef struct dclg_heading_view
   {
     dclg_span xpath, parent_xpath, label, target, tag;
@@ -696,7 +703,8 @@ extern "C"
 #define DCLG_TOC_WITH_TABLES 1
 #define DCLG_TOC_WITH_PICTURES 2
 #define DCLG_TOC_FORCE 4
-  /* Pass zero for titles and headings only. On success, *created is 1 if the
+#define DCLG_TOC_WITH_NESTED 8
+  /* Pass zero for titles and body headings only. On success, *created is 1 if the
      TOC was written, 0 if an existing TOC was kept. */
   DCLG_API dclg_status dclx_document_create_toc(dclx_document* dclx, uint32_t flags,
                                                 uint8_t* created);

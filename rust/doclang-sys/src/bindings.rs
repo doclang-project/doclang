@@ -128,6 +128,7 @@ pub const DCLG_REFERENCES: u32 = 4;
 pub const DCLG_TOC_WITH_TABLES: u32 = 1;
 pub const DCLG_TOC_WITH_PICTURES: u32 = 2;
 pub const DCLG_TOC_FORCE: u32 = 4;
+pub const DCLG_TOC_WITH_NESTED: u32 = 8;
 pub type dclg_status = i32;
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
@@ -905,6 +906,12 @@ pub struct dclg_heading_options {
     pub with_furniture: u8,
     pub with_tables: u8,
     pub with_pictures: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_heading_options_v2 {
+    pub base: dclg_heading_options,
+    pub with_nested: u8,
 }
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]

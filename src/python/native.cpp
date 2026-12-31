@@ -434,9 +434,9 @@ namespace
   }
   template <class T>
   std::vector<HeadingEntry> query_headings(const T& doc, bool with_fields, bool with_furniture,
-                                           bool with_tables, bool with_pictures)
+                                           bool with_tables, bool with_pictures, bool with_nested)
   {
-    return doc.headings({ with_fields, with_furniture, with_tables, with_pictures });
+    return doc.headings({ with_fields, with_furniture, with_tables, with_pictures, with_nested });
   }
   void bind_index(nb::module_& m)
   {
@@ -586,7 +586,8 @@ namespace
              "container"_a = "", "start"_a = 0, "limit"_a = nb::none(),
              "max_text_chars"_a = nb::none())
         .def("headings", &query_headings<DocumentIndex>, nb::kw_only(), "with_fields"_a = false,
-             "with_furniture"_a = false, "with_tables"_a = false, "with_pictures"_a = false);
+             "with_furniture"_a = false, "with_tables"_a = false, "with_pictures"_a = false,
+             "with_nested"_a = false);
   }
 
   void bind_document(nb::module_& m)
@@ -645,7 +646,8 @@ namespace
              "container"_a = "", "start"_a = 0, "limit"_a = nb::none(),
              "max_text_chars"_a = nb::none())
         .def("headings", &query_headings<DoclangDocument>, nb::kw_only(), "with_fields"_a = false,
-             "with_furniture"_a = false, "with_tables"_a = false, "with_pictures"_a = false)
+             "with_furniture"_a = false, "with_tables"_a = false, "with_pictures"_a = false,
+             "with_nested"_a = false)
         .def(
             "document_index",
             [](const DoclangDocument& d, std::optional<std::size_t> max_elements,
@@ -1337,7 +1339,7 @@ namespace
                return row;
              })
         .def("create_toc", &DoclangXDocument::create_toc, "with_tables"_a = false,
-             "with_pictures"_a = false, "force"_a = false)
+             "with_pictures"_a = false, "force"_a = false, "with_nested"_a = false)
         .def("annotation_paths",
              [](const DoclangXDocument&) { return DoclangXDocument::annotation_paths(); })
         .def(

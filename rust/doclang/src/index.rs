@@ -100,15 +100,20 @@ pub struct HeadingOptions {
     pub with_furniture: bool,
     pub with_tables: bool,
     pub with_pictures: bool,
+    /// Include headings inside semantic blocks as leaves of the body outline.
+    pub with_nested: bool,
 }
-impl From<HeadingOptions> for sys::dclg_heading_options {
+impl From<HeadingOptions> for sys::dclg_heading_options_v2 {
     fn from(options: HeadingOptions) -> Self {
         Self {
-            struct_size: size_of::<Self>(),
-            with_fields: options.with_fields.into(),
-            with_furniture: options.with_furniture.into(),
-            with_tables: options.with_tables.into(),
-            with_pictures: options.with_pictures.into(),
+            base: sys::dclg_heading_options {
+                struct_size: size_of::<Self>(),
+                with_fields: options.with_fields.into(),
+                with_furniture: options.with_furniture.into(),
+                with_tables: options.with_tables.into(),
+                with_pictures: options.with_pictures.into(),
+            },
+            with_nested: options.with_nested.into(),
         }
     }
 }
@@ -292,9 +297,10 @@ impl DoclangDocument {
         ))
     }
     pub fn headings(&self, options: HeadingOptions) -> Result<Vec<HeadingEntry>> {
+        let options = sys::dclg_heading_options_v2::from(options);
         read_headings(owned!(
             dclg_headings_release,
-            dclg_document_headings(self.ptr(), &options.into())
+            dclg_document_headings(self.ptr(), &options.base)
         ))
     }
 }
@@ -368,9 +374,10 @@ impl DocumentIndex {
         ))
     }
     pub fn headings(&self, options: HeadingOptions) -> Result<Vec<HeadingEntry>> {
+        let options = sys::dclg_heading_options_v2::from(options);
         read_headings(owned!(
             dclg_headings_release,
-            dclg_index_headings(self.0.ptr(), &options.into())
+            dclg_index_headings(self.0.ptr(), &options.base)
         ))
     }
     fn thread(&self, i: usize) -> Result<LogicalThread> {

@@ -467,15 +467,18 @@ extern "C"
   {
     return guarded([&]() -> dclg_status {
       auto& out = output(created);
-      constexpr uint32_t supported = DCLG_TOC_WITH_TABLES | DCLG_TOC_WITH_PICTURES | DCLG_TOC_FORCE;
+      constexpr uint32_t supported
+          = DCLG_TOC_WITH_TABLES | DCLG_TOC_WITH_PICTURES | DCLG_TOC_FORCE | DCLG_TOC_WITH_NESTED;
       if(flags & ~supported)
         {
           return fail(DCLG_INVALID_ARGUMENT, "unknown table of contents flags");
         }
       auto& doc = dclx_of(dclx);
       bool changed = false;
-      if(not doc.create_toc(flags & DCLG_TOC_WITH_TABLES, flags & DCLG_TOC_WITH_PICTURES,
-                            flags & DCLG_TOC_FORCE, changed))
+      const native::heading_options options{ .with_tables = (flags & DCLG_TOC_WITH_TABLES) != 0,
+                                             .with_pictures = (flags & DCLG_TOC_WITH_PICTURES) != 0,
+                                             .with_nested = (flags & DCLG_TOC_WITH_NESTED) != 0 };
+      if(not doc.create_toc(options, flags & DCLG_TOC_FORCE, changed))
         {
           return fail(DCLG_INVALID_XML, doc.get_last_error());
         }

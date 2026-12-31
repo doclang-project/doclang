@@ -446,6 +446,80 @@ def test_outline_and_toc(version):
     assert doc.headings()[1].target == headings[1].target and doc.headings()[1].level == 4
 
 
+def test_nested_outline():
+    doc = DoclangXDocument((HERE / "outline.dclg").read_text(encoding="utf-8"))
+    assert doc.validate().ok()
+    index = doc.document_index()
+    body = doc.headings()
+    assert index.headings() == body
+    assert [(h.label, h.level, h.depth, h.parent_xpath) for h in body] == [
+        ("A", 2, 1, ""),
+        ("B", 3, 2, H),
+        ("C", 4, 3, ROOT + "/heading[2]"),
+        ("D", 3, 2, H),
+    ]
+    assert body[-1].page == 2
+    all_entries = doc.headings(with_nested=True)
+    assert all_entries == index.headings(with_nested=True)
+    assert [h.label for h in all_entries[1:5]] == ["Inside picture", "Inside cell", "Inside list", "Inside text"]
+    assert all((h.level, h.depth, h.parent_xpath) == (1, 2, H) for h in all_entries[1:5])
+    assert all_entries[:1] + all_entries[5:] == body
+    assert [h.label for h in doc.headings(with_tables=True, with_pictures=True)] == [
+        "A",
+        "Sketch",
+        "Table",
+        "B",
+        "C",
+        "D",
+    ]
+    assert doc.create_toc()
+    default = doc.get(TOC)
+    assert [(h.label, h.level) for h in default.headings()] == [(h.label, h.level) for h in body]
+    assert not doc.create_toc(with_nested=True)
+    assert doc.get(TOC).xml() == default.xml()
+    assert doc.create_toc(True, True, True, with_nested=True)
+    selected = doc.headings(with_tables=True, with_pictures=True, with_nested=True)
+    assert selected == index.headings(with_tables=True, with_pictures=True, with_nested=True)
+    copy = DoclangXDocument()
+    assert copy.read_bytes(doc.write_bytes())
+    toc = copy.get(TOC)
+    assert [n[0].attrib["uri"] for n in ET.fromstring(toc.xml())] == [h.target for h in selected]
+    assert [(h.label, h.level, h.depth) for h in toc.headings()] == [(h.label, h.depth, h.depth) for h in selected]
+    assert copy.headings() == body
+    doc.delete(ROOT + "/picture[1]")
+    assert doc.sidecars_stale()
+    assert index.headings(with_nested=True) == all_entries
+    assert doc.create_toc(force=True)
+    assert not doc.sidecars_stale()
+
+
+@pytest.mark.parametrize("version", ["0.11", "0.12"])
+def test_nested_heading_scope(version):
+    doc = DoclangXDocument(
+        f'<doclang version="{version}"><picture><heading>First</heading></picture>'
+        '<heading level="2">A</heading><picture><heading level="1">Inside</heading></picture>'
+        '<heading level="3">B</heading><field_region><field_heading>Form</field_heading></field_region>'
+        '<picture><heading><layer value="furniture"/>Mark</heading></picture></doclang>'
+    )
+    for source in (doc, doc.document_index()):
+        body = source.headings()
+        assert [h.label for h in body] == ["A", "B"]
+        assert body[1].parent_xpath == H
+        entries = source.headings(with_nested=True)
+        assert [h.label for h in entries] == ["First", "A", "Inside", "B"]
+        assert not entries[0].parent_xpath and entries[0].depth == 1
+        assert entries[1] == body[0] and entries[3] == body[1]
+        assert [h.label for h in source.headings(with_fields=True, with_furniture=True)] == ["A", "B", "Form"]
+        assert [h.label for h in source.headings(with_nested=True, with_fields=True, with_furniture=True)] == [
+            "First",
+            "A",
+            "Inside",
+            "B",
+            "Form",
+            "Mark",
+        ]
+
+
 def test_curated_links():
     doc = DoclangXDocument("<doclang><heading>A</heading><heading>B</heading></doclang>")
     first, second = doc.headings()

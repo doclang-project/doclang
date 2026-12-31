@@ -1,5 +1,6 @@
 ## Unreleased
 
+* [Headings and TOCs](docs/api/native-py-api.md#include-nested-headings) now omit headings inside pictures, cells and other semantic blocks by default. Select `with_nested` to include them as leaves without changing the parents of subsequent body headings. C callers can use `dclg_heading_options_v2` and `DCLG_TOC_WITH_NESTED`.
 * [Complete item readings](docs/api/native-py-api.md#read-a-complete-virtual-item) now ignore indentation between independent paragraphs in cells, list items and transcript turns. Inline spaces, literal content, component offsets and the table view's newline separators are preserved.
 * [Located documents](docs/api/native-performance.md#located-text-without-a-document-head) now resolve the default coordinate scale once per index build, validation or traversal. This removes repeated scans of every sibling when a PDF conversion omits the document head.
 * [Rotated text](docs/api/native-py-api.md#read-and-edit-rotated-text) now has `quad` and `set_quad` in C++, Python and Rust, with `dclg_document_quad` and `dclg_document_set_quad` in C. The four corners retain their reading order and individual resolutions. The existing bounding box remains available.

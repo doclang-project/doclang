@@ -8,7 +8,8 @@ namespace doclang::native
 {
   struct heading_options
   {
-    bool with_fields = false, with_furniture = false, with_tables = false, with_pictures = false;
+    bool with_fields = false, with_furniture = false, with_tables = false, with_pictures = false,
+         with_nested = false;
   };
   struct heading_entry
   {
@@ -93,6 +94,37 @@ namespace doclang::native
         }
       return false;
     }
+    enum class placement : std::uint8_t
+    {
+      hidden,
+      body,
+      nested
+    };
+
+    // The live document and the snapshot must use the same outline scope.
+    // Groups and surfaces organize the body. Other semantic blocks own
+    // their headings. Field headings already have a separate opt-in.
+    inline placement classify(pugi::xml_node node)
+    {
+      auto result = placement::body;
+      const auto tag = std::string_view(node.name());
+      const bool field = tag == "field_heading";
+      for(auto n = node.parent(); n && n.type() == pugi::node_element; n = n.parent())
+        {
+          const auto name = std::string_view(n.name());
+          if(name == "head" || head_property(name))
+            {
+              return placement::hidden;
+            }
+          if((tag == "heading" || field) && name != "doclang" && name != "group"
+             && name != "surface" && !(field && name == "field_region"))
+            {
+              result = placement::nested;
+            }
+        }
+      return result;
+    }
+
     inline std::string caption_text(pugi::xml_node node)
     {
       std::vector<std::string> labels;
@@ -110,7 +142,8 @@ namespace doclang::native
 
       /* accumulate document-order entries */
       void add(std::string_view tag, const std::string& path, std::string text,
-               std::optional<std::size_t> level, std::size_t page);
+               std::optional<std::size_t> level, std::size_t page,
+               placement scope = placement::body);
       std::vector<heading_entry> finish();
 
     private:
@@ -120,15 +153,18 @@ namespace doclang::native
       std::vector<heading_entry> entries;
     };
     inline void outline::add(std::string_view tag, const std::string& path, std::string text,
-                             std::optional<std::size_t> level, std::size_t page)
+                             std::optional<std::size_t> level, std::size_t page, placement scope)
     {
       bool caption = is_grid(tag) || is_picture_like_name(tag);
       if(caption && text.empty())
         {
           return;
         }
+      // Captions and embedded headings are leaves under the current body
+      // heading. Their source levels never pop or extend the body stack.
+      const bool leaf = caption || scope == placement::nested;
       auto value = level.value_or(1);
-      if(!caption)
+      if(!leaf)
         {
           while(!parents.empty() && entries[parents.back()].level >= value)
             {
@@ -138,7 +174,7 @@ namespace doclang::native
       auto parent = parents.empty() ? std::string{} : entries[parents.back()].xpath;
       entries.push_back({ path, std::move(parent), std::move(text), target_uri(path),
                           std::string(tag), value, parents.size() + 1, page, level.has_value() });
-      if(!caption)
+      if(!leaf)
         {
           parents.push_back(entries.size() - 1);
         }
@@ -186,13 +222,19 @@ namespace doclang::native
                      || (options.with_pictures && is_picture_like_name(tag));
       if((is_entry || caption) && (options.with_furniture || !navigation::furniture(node)))
         {
+          const auto scope = navigation::classify(node);
+          if(scope == navigation::placement::hidden
+             || (scope == navigation::placement::nested && !options.with_nested))
+            {
+              return true;
+            }
           std::optional<std::size_t> level;
           if(auto attr = node.attribute("level"); is_entry && attr)
             {
               level = positive_number(attr.value(), "heading level");
             }
           auto text = caption ? navigation::caption_text(node) : read_block(node, false).text;
-          outline.add(tag, path, std::move(text), level, page);
+          outline.add(tag, path, std::move(text), level, page, scope);
         }
       return true;
     });

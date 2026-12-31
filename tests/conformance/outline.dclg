@@ -1,0 +1,11 @@
+<doclang xmlns="https://www.doclang.ai/ns/v0" version="0.12">
+  <heading level="2">A</heading>
+  <picture><caption>Sketch</caption><group><heading level="1">Inside picture</heading></group></picture>
+  <table><caption>Table</caption><fcel/><heading level="1">Inside cell</heading><nl/></table>
+  <list><ldiv/><heading level="1">Inside list</heading></list>
+  <text><heading level="1">Inside text</heading></text>
+  <heading level="3">B</heading>
+  <group><heading level="4">C</heading></group>
+  <page_break/>
+  <surface><heading level="3">D</heading></surface>
+</doclang>

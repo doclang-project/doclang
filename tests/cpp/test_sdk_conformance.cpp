@@ -112,6 +112,25 @@ int main()
     }
   {
     DoclangXDocument doc;
+    doc.read(test_support::fixture("../conformance/outline.dclg").string());
+    auto index = doc.document_index();
+    const auto body = doc.headings();
+    CHECK(body.size() == 4 && body == index.headings());
+    CHECK(body[1].label == "B" && body[1].parent_xpath == body[0].xpath);
+    CHECK(body[2].parent_xpath == body[1].xpath && body[3].parent_xpath == body[0].xpath);
+    const HeadingOptions options{ .with_nested = true };
+    auto all = index.headings(options);
+    CHECK(all.size() == 8 && all == doc.headings(options));
+    CHECK(all[1].level == 1 && all[1].depth == 2 && all[1].parent_xpath == body[0].xpath);
+    CHECK(all[5] == body[1]);
+    CHECK(doc.create_toc());
+    CHECK(doc.get(Role::table_of_contents)->headings().size() == body.size());
+    CHECK(doc.create_toc(false, false, true, true));
+    auto toc = doc.get(Role::table_of_contents)->headings();
+    CHECK(toc.size() == all.size() && toc[5].parent_xpath == toc[0].xpath);
+  }
+  {
+    DoclangXDocument doc;
     doc.read(test_support::fixture("../conformance/structured.dclg").string());
     auto index = doc.document_index();
     CHECK(index.item_text("/doclang[1]/table[1]/fcel[1]") == "[Map]");

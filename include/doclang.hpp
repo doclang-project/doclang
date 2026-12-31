@@ -728,7 +728,8 @@ namespace doclang
   };
   struct HeadingOptions
   {
-    bool with_fields = false, with_furniture = false, with_tables = false, with_pictures = false;
+    bool with_fields = false, with_furniture = false, with_tables = false, with_pictures = false,
+         with_nested = false;
   };
   struct HeadingEntry
   {
@@ -955,10 +956,11 @@ namespace doclang
     template <class Handle, class Get>
     inline std::vector<HeadingEntry> read_headings(Handle* handle, Get get, HeadingOptions opts)
     {
-      dclg_heading_options options{ sizeof(options), opts.with_fields, opts.with_furniture,
-                                    opts.with_tables, opts.with_pictures };
+      dclg_heading_options_v2 options{ { sizeof(options), opts.with_fields, opts.with_furniture,
+                                         opts.with_tables, opts.with_pictures },
+                                       opts.with_nested };
       dclg_headings* raw = nullptr;
-      check(get(handle, &options, &raw));
+      check(get(handle, &options.base, &raw));
       Owner<dclg_headings, dclg_headings_release> owner(raw);
       std::size_t count = 0;
       check(dclg_headings_count(raw, &count));
@@ -2208,7 +2210,8 @@ namespace doclang
 
     /* sidecars and DCLX diagnostics */
     // Returns false when a TOC already exists and force is false.
-    bool create_toc(bool with_tables = false, bool with_pictures = false, bool force = false);
+    bool create_toc(bool with_tables = false, bool with_pictures = false, bool force = false,
+                    bool with_nested = false);
     void set(Role role, const DoclangDocument& value);
     std::optional<DoclangDocument> get(Role role) const;
     void clear(Role role);
@@ -2513,11 +2516,12 @@ namespace doclang
   {
     detail::check(dclx_document_remove_part(get(), detail::span(path)));
   }
-  inline bool DoclangXDocument::create_toc(bool with_tables, bool with_pictures, bool force)
+  inline bool DoclangXDocument::create_toc(bool with_tables, bool with_pictures, bool force,
+                                           bool with_nested)
   {
-    const uint32_t flags = (with_tables ? DCLG_TOC_WITH_TABLES : 0)
-                           | (with_pictures ? DCLG_TOC_WITH_PICTURES : 0)
-                           | (force ? DCLG_TOC_FORCE : 0);
+    const uint32_t flags
+        = (with_tables ? DCLG_TOC_WITH_TABLES : 0) | (with_pictures ? DCLG_TOC_WITH_PICTURES : 0)
+          | (force ? DCLG_TOC_FORCE : 0) | (with_nested ? DCLG_TOC_WITH_NESTED : 0);
     uint8_t created = 0;
     detail::check(dclx_document_create_toc(get(), flags, &created));
     return created != 0;

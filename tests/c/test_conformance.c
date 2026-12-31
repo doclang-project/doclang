@@ -431,6 +431,51 @@ static int quad_geometry(void)
   dclg_document_release(doc);
   return 0;
 }
+static int nested_headings(void)
+{
+  dclx_document* doc = NULL;
+  dclg_document* toc = NULL;
+  dclg_index* index = NULL;
+  dclg_headings* entries = NULL;
+  dclg_heading_view entry;
+  size_t count = 0;
+  uint8_t created = 0;
+  dclg_heading_options legacy;
+  dclg_heading_options_v2 options = { { sizeof(options), 0, 0, 0, 0 }, 1 };
+  /* An old caller can leave arbitrary bytes in trailing structure padding. */
+  memset(&legacy, 0xff, sizeof(legacy));
+  legacy.struct_size = sizeof(legacy);
+  legacy.with_fields = legacy.with_furniture = legacy.with_tables = legacy.with_pictures = 0;
+  CHECK(dclx_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &doc)
+        == DCLG_OK);
+  CHECK(dclx_document_read(doc, span(FIXTURE "outline.dclg"), NULL) == DCLG_OK);
+  CHECK(dclg_document_index(doc, NULL, &index) == DCLG_OK);
+  CHECK(dclg_document_headings(doc, &legacy, &entries) == DCLG_OK);
+  CHECK(dclg_headings_count(entries, &count) == DCLG_OK && count == 4);
+  CHECK(dclg_headings_get(entries, 1, &entry) == DCLG_OK && same(entry.label, "B")
+        && same(entry.parent_xpath, "/doclang[1]/heading[1]"));
+  dclg_headings_release(entries);
+  CHECK(dclg_index_headings(index, &options.base, &entries) == DCLG_OK);
+  CHECK(dclg_headings_count(entries, &count) == DCLG_OK && count == 8);
+  CHECK(dclg_headings_get(entries, 1, &entry) == DCLG_OK && entry.depth == 2 && entry.level == 1);
+  CHECK(dclg_headings_get(entries, 5, &entry) == DCLG_OK && same(entry.label, "B")
+        && same(entry.parent_xpath, "/doclang[1]/heading[1]"));
+  dclg_headings_release(entries);
+  options.with_nested = 2;
+  CHECK(dclg_document_headings(doc, &options.base, &entries) == DCLG_INVALID_ARGUMENT && !entries);
+  CHECK(dclx_document_create_toc(doc, DCLG_TOC_WITH_NESTED, &created) == DCLG_OK && created);
+  CHECK(dclx_document_get_role(doc, DCLG_TABLE_OF_CONTENTS, &toc) == DCLG_OK && toc);
+  CHECK(dclg_document_headings(toc, NULL, &entries) == DCLG_OK);
+  CHECK(dclg_headings_count(entries, &count) == DCLG_OK && count == 8);
+  CHECK(dclg_headings_get(entries, 5, &entry) == DCLG_OK
+        && same(entry.parent_xpath, "/doclang[1]/heading[1]"));
+  dclg_headings_release(entries);
+  dclg_index_release(index);
+  dclg_document_release(toc);
+  dclg_document_release(doc);
+  return 0;
+}
+
 static int complete_item(void)
 {
   dclx_document* doc = NULL;
@@ -605,6 +650,7 @@ int main(void)
   CHECK(!shared_index());
   CHECK(!quad_geometry());
   CHECK(!complete_item());
+  CHECK(!nested_headings());
   CHECK(!archive_diagnostics());
   CHECK(!producer_spellings());
   CHECK(!original());

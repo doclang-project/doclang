@@ -45,6 +45,8 @@ impl UpdateOptions {
 pub struct TocOptions {
     pub with_tables: bool,
     pub with_pictures: bool,
+    /// Include nested headings and record the resulting outline depths in the TOC.
+    pub with_nested: bool,
     pub force: bool,
 }
 #[derive(Debug, Clone, Copy)]
@@ -360,6 +362,7 @@ impl DoclangXDocument {
     pub fn create_toc(&mut self, options: TocOptions) -> Result<bool> {
         let flags = (u32::from(options.with_tables) * sys::DCLG_TOC_WITH_TABLES)
             | (u32::from(options.with_pictures) * sys::DCLG_TOC_WITH_PICTURES)
+            | (u32::from(options.with_nested) * sys::DCLG_TOC_WITH_NESTED)
             | (u32::from(options.force) * sys::DCLG_TOC_FORCE);
         Ok(output!(dclx_document_create_toc(self.ptr(), flags)) != 0)
     }

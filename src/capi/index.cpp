@@ -45,13 +45,16 @@ namespace
       {
         return {};
       }
+    const auto nested = f->struct_size >= sizeof(dclg_heading_options_v2)
+                            ? reinterpret_cast<const dclg_heading_options_v2*>(f)->with_nested
+                            : 0;
     if(f->struct_size < sizeof(*f) || f->with_fields > 1 || f->with_furniture > 1
-       || f->with_tables > 1 || f->with_pictures > 1)
+       || f->with_tables > 1 || f->with_pictures > 1 || nested > 1)
       {
         throw std::invalid_argument("invalid heading options");
       }
     return { f->with_fields != 0, f->with_furniture != 0, f->with_tables != 0,
-             f->with_pictures != 0 };
+             f->with_pictures != 0, nested != 0 };
   }
 }
 extern "C"

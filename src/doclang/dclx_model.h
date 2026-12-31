@@ -20,6 +20,7 @@
 #include <doclang/archive.h>
 #include <doclang/content.h>
 #include <doclang/dclg_document.h>
+#include <doclang/navigation.h>
 #include <doclang/opc.h>
 #include <doclang/source.h>
 
@@ -163,7 +164,7 @@ namespace doclang::native
     void remove_part(const std::string& path);
     static std::vector<std::string> annotation_paths();
     /* companion documents */
-    bool create_toc(bool with_tables, bool with_pictures, bool force, bool& created);
+    bool create_toc(heading_options options, bool force, bool& created);
     bool set(dclx_role role, const dclg_document& value);
     const sidecar_type& get(dclx_role role) const;
     std::shared_ptr<dclg_document> snapshot(dclx_role role) const;

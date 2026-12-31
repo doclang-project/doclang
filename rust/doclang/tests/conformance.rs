@@ -552,6 +552,38 @@ fn quad_geometry() -> Result<()> {
 }
 
 #[test]
+fn nested_headings() -> Result<()> {
+    let mut doc =
+        DoclangXDocument::from_xml(include_str!("../../../tests/conformance/outline.dclg"))?;
+    let index = doc.document().document_index()?;
+    let body = doc.document().headings(Default::default())?;
+    assert_eq!(body, index.headings(Default::default())?);
+    assert_eq!(body.len(), 4);
+    assert_eq!(body[1].label, "B");
+    assert_eq!(body[1].parent_xpath, body[0].xpath);
+    let options = HeadingOptions {
+        with_nested: true,
+        ..Default::default()
+    };
+    let all = index.headings(options)?;
+    assert_eq!(all, doc.document().headings(options)?);
+    assert_eq!(all.len(), 8);
+    assert_eq!((all[1].level, all[1].depth), (1, 2));
+    assert_eq!(all[5], body[1]);
+    assert!(doc.create_toc(TocOptions {
+        with_nested: true,
+        ..Default::default()
+    })?);
+    let toc = doc
+        .get_role(Role::TableOfContents)?
+        .unwrap()
+        .headings(Default::default())?;
+    assert_eq!(toc.len(), 8);
+    assert_eq!(toc[5].parent_xpath, toc[0].xpath);
+    Ok(())
+}
+
+#[test]
 fn structured_item_readings() -> Result<()> {
     let index =
         DoclangDocument::from_xml(include_str!("../../../tests/conformance/structured.dclg"))?

@@ -150,8 +150,8 @@ namespace doclang::native
     std::optional<byte_range> bytes;
     head_values head;
     std::size_t order = 0, page = 1, last_page = 1, ordinal = 0, length = 0;
-    bool virtual_item = false, container_virtual = false, truncated = false, furniture = false,
-         navigable = false;
+    bool virtual_item = false, container_virtual = false, truncated = false, furniture = false;
+    navigation::placement outline_scope = navigation::placement::hidden;
     std::string diagnostic;
   };
 
@@ -401,20 +401,12 @@ namespace doclang::native
          && (name == "heading" || name == "field_heading" || name == "table"
              || is_picture_like_name(name)))
         {
-          row.navigable = true;
-          for(auto ancestor = node.parent(); ancestor; ancestor = ancestor.parent())
-            {
-              if(std::string_view(ancestor.name()) == "head" || head_property(ancestor.name()))
-                {
-                  row.navigable = false;
-                  break;
-                }
-            }
+          row.outline_scope = navigation::classify(node);
         }
       else if(name == "title" && std::string_view(node.parent().name()) == "head"
               && node.parent().parent() == doc.root())
         {
-          row.navigable = true;
+          row.outline_scope = navigation::placement::body;
         }
       row.furniture = row.head.has_layer ? row.head.layer == "furniture"
                                          : navigation::furniture(item ? item->node : node);
