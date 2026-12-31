@@ -27,6 +27,20 @@ int main()
                          "B\r\n",
                          15));
   }
+  {
+    std::ifstream input(test_support::fixture("../conformance/index.dclg"), std::ios::binary);
+    std::string xml((std::istreambuf_iterator<char>(input)), {});
+    auto index = DoclangDocument(xml).document_index();
+    auto thread = index.thread_at("text", 8);
+    CHECK(thread.text == "alpha\nbeta" && thread.fragments.at(1).page == 2);
+    CHECK(index.headings({ .with_tables = true }).at(1).label == "Results");
+    auto cell = index.at("/doclang[1]/surface[1]/table[1]/fcel[1]", true);
+    CHECK(cell.text == "42" && cell.head.description == "Sample" && cell.resolutions.at(0) == 512
+          && cell.locations.at(0) == -2);
+    auto turns = index.iter_elements({ .kind = "turn", .page = 2 });
+    auto turn = turns.next().value();
+    CHECK(turn.text == "Hello" && turn.marker == "Narrator" && !turns.next());
+  }
   for(auto& row : test_support::cases("language"))
     {
       for(std::size_t i = 1; i <= 2; ++i)
@@ -40,6 +54,27 @@ int main()
     {
       DoclangXDocument doc("<doclang><heading>" + row[1] + "</heading></doclang>");
       CHECK(doc.at(h, "text") == row[2]);
+      auto verify = [&]() {
+        auto index = doc.document_index();
+        auto current = index.at(h);
+        CHECK(index.info().complete && index.diagnostics().empty());
+        CHECK(current.text == row[2] && index.span_matches(h, 0, current.length, row[2]));
+        CHECK(doc.headings() == index.headings());
+        std::string runs;
+        for(const auto& run : current.runs)
+          {
+            if(!runs.empty())
+              {
+                runs += ",";
+              }
+            runs += (run.xpath == h ? "self" : index.at(run.xpath).tag) + ":"
+                    + std::to_string(run.start) + "-" + std::to_string(run.end);
+          }
+        CHECK(runs == row[3]);
+      };
+      verify();
+      auto old = doc.document_index();
+      auto live = doc.iter_elements();
       auto copy = DoclangDocument::empty(Version{ 0, 12 });
       copy.append_child("/doclang[1]", doc.node_at(h));
       CHECK(copy.at(h, "text") == row[2]);
@@ -54,7 +89,16 @@ int main()
       CHECK(!changed.changes[0].before && changed.changes[0].after == "3");
       CHECK(doc.at(h, "text") == row[2] && doc.label(h) == "custom" && doc.heading_level(h) == 3);
       CHECK(doc.apply_edits(edits).changes.empty());
+      verify();
       doc.undo(changed);
+      verify();
+      CHECK_THROWS_AS(live.next(), StaleCursor);
+      CHECK(old.at(h).head.heading_level == 1);
+      auto stream = old.iter_elements({ .limit = 1 });
+      CHECK(stream.next()->tag == "doclang" && !stream.next()
+            && stream.status().traversal_truncated);
+      stream.resume(1);
+      CHECK(stream.next()->text == row[2]);
       CHECK(doc.xml() == input && doc.revision() == revision + 2);
       try
         {
@@ -68,13 +112,16 @@ int main()
       CHECK(doc.xml() == input);
       doc.set_label(h, "test");
       CHECK(doc.at(h, "text") == row[2]);
+      verify();
       doc.set_label(h, std::nullopt);
       CHECK(doc.at(h, "text") == row[2]);
+      verify();
       doc.set_heading_level(h, 2);
       CHECK(doc.create_toc());
       for(int i = 0; i < 2; ++i)
         {
           doc.read_bytes(doc.write_bytes());
+          verify();
           CHECK(doc.at(h, "text") == row[2]);
           CHECK(doc.get(Role::table_of_contents)->at(h, "text") == row[2]);
         }

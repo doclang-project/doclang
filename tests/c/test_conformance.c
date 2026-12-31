@@ -23,16 +23,66 @@ static char* decode(char* p)
   *out = 0;
   return start;
 }
-static int compare(dclg_document* doc, const char* expected)
+static int same(dclg_span data, const char* text)
+{
+  return data.size == strlen(text) && (!data.size || !memcmp(data.data, text, data.size));
+}
+static int semantic(dclg_document* doc, const char* expected, const char* owners)
+{
+  dclg_index* index = NULL;
+  dclg_index_summary summary;
+  dclg_element* element = NULL;
+  dclg_element_view row;
+  dclg_headings* headings = NULL;
+  dclg_heading_view heading;
+  uint8_t match = 0;
+  CHECK(dclg_document_index(doc, NULL, &index) == DCLG_OK);
+  CHECK(dclg_index_info(index, &summary) == DCLG_OK && summary.complete && summary.count >= 2);
+  CHECK(dclg_index_at(index, span(HEADING), 0, &element) == DCLG_OK);
+  CHECK(dclg_element_get(element, &row) == DCLG_OK && same(row.text, expected) && row.has_bytes);
+  CHECK(dclg_index_span_matches(index, row.xpath, 0, 0, row.length, span(expected), &match)
+            == DCLG_OK
+        && match);
+  CHECK(dclg_index_headings(index, NULL, &headings) == DCLG_OK);
+  CHECK(dclg_headings_get(headings, 0, &heading) == DCLG_OK && same(heading.label, expected));
+  dclg_headings_release(headings);
+  char actual[1024] = { 0 };
+  size_t offset = 0;
+  for(size_t i = 0; i < row.run_count; ++i)
+    {
+      dclg_text_run run;
+      dclg_element* owner = NULL;
+      dclg_element_view source;
+      CHECK(dclg_element_run(element, i, &run) == DCLG_OK);
+      CHECK(dclg_index_at(index, run.xpath, 0, &owner) == DCLG_OK);
+      CHECK(dclg_element_get(owner, &source) == DCLG_OK);
+      dclg_span name = same(run.xpath, HEADING) ? span("self") : source.tag;
+      int n = snprintf(actual + offset, sizeof(actual) - offset, "%s%.*s:%zu-%zu", i ? "," : "",
+                       (int)name.size, (const char*)name.data, run.start, run.end);
+      CHECK(n > 0 && (size_t)n < sizeof(actual) - offset);
+      offset += (size_t)n;
+      dclg_element_release(owner);
+    }
+  CHECK(!strcmp(actual, owners));
+  dclg_index_release(index);
+  CHECK(same(row.text, expected));
+  dclg_element_release(element);
+  return 0;
+}
+static int compare(dclg_document* doc, const char* expected, const char* owners)
 {
   dclg_buffer* buf = NULL;
   CHECK(dclg_document_at(doc, span(HEADING), span("text"), &buf) == DCLG_OK);
+  if(owners)
+    {
+      CHECK(!semantic(doc, expected, owners));
+    }
   CHECK(strlen(expected) == dclg_buffer_size(buf)
         && !memcmp(expected, dclg_buffer_data(buf), strlen(expected)));
   dclg_buffer_release(buf);
   return 0;
 }
-static int editing(dclg_document* doc, const char* xml, const char* expected)
+static int editing(dclg_document* doc, const char* xml, const char* expected, const char* owners)
 {
   dclg_span path = span("/d:doclang/d:heading[1]"), level = span("2"), label = span("test");
   dclg_edit batch[]
@@ -67,8 +117,9 @@ static int editing(dclg_document* doc, const char* xml, const char* expected)
   CHECK(dclg_head_get(head, &view) == DCLG_OK && view.has_label && view.heading_level == 2
         && view.has_level);
   dclg_head_release(head);
-  CHECK(!compare(doc, expected));
+  CHECK(!compare(doc, expected, owners));
   CHECK(dclg_document_undo(doc, report) == DCLG_OK);
+  CHECK(!compare(doc, expected, owners));
   CHECK(dclg_document_undo(doc, report) == DCLG_INVALID_ARGUMENT);
   CHECK(dclg_document_xml(doc, &bytes) == DCLG_OK && dclg_buffer_size(bytes) == strlen(xml)
         && !memcmp(dclg_buffer_data(bytes), xml, strlen(xml)));
@@ -83,11 +134,11 @@ static int editing(dclg_document* doc, const char* xml, const char* expected)
   CHECK(dclg_document_apply_edits(doc, NULL, 1, NULL, &report) == DCLG_INVALID_ARGUMENT && !report);
   CHECK(dclg_document_revision(doc, &revision) == DCLG_OK
         && revision == options.expected_revision + 2);
-  CHECK(dclg_document_set_label(doc, path, &label) == DCLG_OK && !compare(doc, expected));
-  CHECK(dclg_document_set_label(doc, path, NULL) == DCLG_OK && !compare(doc, expected));
+  CHECK(dclg_document_set_label(doc, path, &label) == DCLG_OK && !compare(doc, expected, owners));
+  CHECK(dclg_document_set_label(doc, path, NULL) == DCLG_OK && !compare(doc, expected, owners));
   return 0;
 }
-static int reading(const char* xml, const char* expected)
+static int reading(const char* xml, const char* expected, const char* owners)
 {
   dclx_document* doc = NULL;
   dclg_document* toc = NULL;
@@ -95,8 +146,22 @@ static int reading(const char* xml, const char* expected)
   CHECK(dclx_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &doc)
         == DCLG_OK);
   CHECK(dclg_document_read_xml(doc, xml, strlen(xml)) == DCLG_OK);
-  CHECK(!compare(doc, expected));
-  CHECK(!editing(doc, xml, expected));
+  CHECK(!compare(doc, expected, owners));
+  dclg_elements *live = NULL, *snapshot = NULL;
+  dclg_element* value = NULL;
+  dclg_index* index = NULL;
+  dclg_element_status state;
+  dclg_element_filter filter = { 0 };
+  filter.struct_size = sizeof(filter);
+  filter.limit = 1;
+  filter.has_limit = 1;
+  CHECK(dclg_document_index(doc, NULL, &index) == DCLG_OK);
+  CHECK(dclg_index_elements(index, &filter, &snapshot) == DCLG_OK);
+  dclg_index_release(index);
+  CHECK(dclg_document_elements(doc, NULL, &live) == DCLG_OK);
+  CHECK(!editing(doc, xml, expected, owners));
+  CHECK(dclg_elements_next(live, &value) == DCLG_STALE_CURSOR && !value);
+  dclg_elements_release(live);
   CHECK(dclg_document_set_heading_level(doc, span(HEADING), 3) == DCLG_OK);
   CHECK(dclx_document_create_toc(doc, 0, &made) == DCLG_OK && made);
   for(int i = 0; i < 2; ++i)
@@ -106,11 +171,22 @@ static int reading(const char* xml, const char* expected)
       dclg_span data = { dclg_buffer_data(zip), dclg_buffer_size(zip) };
       CHECK(dclx_document_read_bytes(doc, data, NULL) == DCLG_OK);
       dclg_buffer_release(zip);
-      CHECK(!compare(doc, expected));
+      CHECK(!compare(doc, expected, owners));
     }
   CHECK(dclx_document_get_role(doc, DCLG_TABLE_OF_CONTENTS, &toc) == DCLG_OK && toc);
   dclg_document_release(doc);
-  CHECK(!compare(toc, expected));
+  CHECK(dclg_elements_next(snapshot, &value) == DCLG_OK && value);
+  dclg_element_release(value);
+  CHECK(dclg_elements_next(snapshot, &value) == DCLG_OK && !value);
+  CHECK(dclg_elements_info(snapshot, &state) == DCLG_OK && state.traversal_truncated
+        && state.next_start == 1);
+  CHECK(dclg_elements_resume(snapshot, 1) == DCLG_OK);
+  CHECK(dclg_elements_next(snapshot, &value) == DCLG_OK && value);
+  dclg_elements_release(snapshot);
+  dclg_element_view heading;
+  CHECK(dclg_element_get(value, &heading) == DCLG_OK && same(heading.text, expected));
+  dclg_element_release(value);
+  CHECK(!compare(toc, expected, NULL));
   dclg_document_release(toc);
   return 0;
 }
@@ -144,11 +220,59 @@ static int matrix(int language)
       else
         {
           snprintf(xml, sizeof(xml), "<doclang><heading>%s</heading></doclang>", decode(a));
-          CHECK(!reading(xml, decode(b)));
+          char* owners = strtok(NULL, "\r\n");
+          CHECK(owners && !reading(xml, decode(b), owners));
         }
       ++count;
     }
   CHECK(!ferror(f) && !fclose(f) && count == (language ? 69 : 14));
+  return 0;
+}
+static int shared_index(void)
+{
+  char xml[4096];
+  FILE* f = fopen(FIXTURE "index.dclg", "rb");
+  CHECK(f);
+  size_t n = fread(xml, 1, sizeof(xml), f);
+  CHECK(n > 0 && n < sizeof(xml) && !ferror(f) && !fclose(f));
+  dclg_document* doc = NULL;
+  dclg_index* index = NULL;
+  dclg_index_limits limits;
+  dclg_element* element = NULL;
+  dclg_thread_view thread;
+  dclg_fragment_view fragment;
+  dclg_element_view row;
+  dclg_headings* headings = NULL;
+  dclg_heading_view heading;
+  dclg_heading_options opts = { sizeof(opts), 0, 0, 1, 0 };
+  size_t i = 0;
+  CHECK(dclg_document_empty(&doc) == DCLG_OK && dclg_document_read_xml(doc, xml, n) == DCLG_OK);
+  CHECK(dclg_index_limits_init(sizeof(limits), &limits) == DCLG_OK);
+  limits.max_elements = 1;
+  CHECK(dclg_document_index(doc, &limits, &index) == DCLG_INVALID_ARGUMENT && !index);
+  CHECK(dclg_document_index(doc, NULL, &index) == DCLG_OK);
+  CHECK(dclg_document_headings(doc, &opts, &headings) == DCLG_OK);
+  dclg_document_release(doc);
+  CHECK(dclg_headings_get(headings, 1, &heading) == DCLG_OK && same(heading.label, "Results")
+        && heading.page == 2);
+  dclg_headings_release(headings);
+  CHECK(dclg_index_thread_at(index, span("text"), 8, &i) == DCLG_OK);
+  CHECK(dclg_index_thread(index, i, &thread) == DCLG_OK && thread.consistent && thread.count == 2
+        && same(thread.text, "alpha\nbeta"));
+  CHECK(dclg_index_fragment(index, i, 1, &fragment) == DCLG_OK && fragment.page == 2
+        && same(fragment.xpath, "/doclang[1]/text[2]"));
+  CHECK(dclg_index_at(index, span("/doclang[1]/surface[1]/table[1]/fcel[1]"), 1, &element)
+        == DCLG_OK);
+  CHECK(dclg_element_get(element, &row) == DCLG_OK && row.location_count == 4
+        && row.locations[0] == -2 && row.resolutions[0] == 512);
+  CHECK(same(row.text, "42") && same(row.head.description, "Sample"));
+  dclg_element_release(element);
+  CHECK(dclg_index_at(index, span("/doclang[1]/surface[1]/track[1]/voice[1]"), 1, &element)
+        == DCLG_OK);
+  CHECK(dclg_element_get(element, &row) == DCLG_OK && same(row.marker, "Narrator")
+        && same(row.text, "Hello"));
+  dclg_element_release(element);
+  dclg_index_release(index);
   return 0;
 }
 static int original(void)
@@ -213,6 +337,7 @@ int main(void)
   options.struct_size = 0;
   CHECK(dclg_validate_xml_with(span("<doclang/>"), &options, &report) == DCLG_INVALID_ARGUMENT
         && !report);
+  CHECK(!shared_index());
   CHECK(!original());
   CHECK(!matrix(0));
   CHECK(!matrix(1));

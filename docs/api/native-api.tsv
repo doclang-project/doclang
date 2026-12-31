@@ -107,13 +107,16 @@ DoclangDocument.bounding_box	bounding_box(self: DoclangDocument, xpath: str) -> 
 DoclangDocument.content_layer	content_layer(self, xpath: str) -> str	content_layer(self, xpath: str) -> str	yes	test_native_properties::test_head_defaults_and_scope
 DoclangDocument.delete	delete(self: DoclangDocument, xpath: str) -> None	delete(self, xpath: str) -> None	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
 DoclangDocument.description	description(self, xpath: str) -> str | None	description(self, xpath: str) -> str | None	yes	test_native_properties::test_exact_batch
+DoclangDocument.document_index	document_index(self, *, max_elements: int | None=None, max_bytes: int | None=None) -> DocumentIndex	document_index(self, *, max_elements: int | None=None, max_bytes: int | None=None) -> DocumentIndex	yes	test_native_index::test_limits_and_resume
 DoclangDocument.element_head	element_head(self, xpath: str) -> dict	element_head(self, xpath: str) -> ElementHead	yes	test_native_properties::test_exact_batch
 DoclangDocument.empty	empty(version: object | None=None) -> DoclangDocument	empty(version: str | DoclangVersion | None=None) -> DoclangDocument	yes	test_native_conformance::test_version_reports
 DoclangDocument.has_label	has_label(self, xpath: str) -> bool	has_label(self, xpath: str) -> bool	yes	test_native_properties::test_exact_batch
 DoclangDocument.heading_level	heading_level(self, xpath: str) -> int	heading_level(self, xpath: str) -> int	yes	test_native_properties::test_exact_batch
+DoclangDocument.headings	headings(self, *, with_fields: bool=False, with_furniture: bool=False, with_tables: bool=False, with_pictures: bool=False) -> list[HeadingEntry]	headings(self, *, with_fields: bool=False, with_furniture: bool=False, with_tables: bool=False, with_pictures: bool=False) -> list[HeadingEntry]	yes	test_native_index::test_outline_and_toc
 DoclangDocument.insert_after	insert_after(self: DoclangDocument, sibling_xpath: str, node: DoclangNode) -> str	insert_after(self, sibling_xpath: str, node: DoclangNode) -> str	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
 DoclangDocument.insert_before	insert_before(self: DoclangDocument, sibling_xpath: str, node: DoclangNode) -> str	insert_before(self, sibling_xpath: str, node: DoclangNode) -> str	yes	test_native_editing::test_empty_parent_and_failed_edits
 DoclangDocument.is_valid	is_valid(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False, spec_version: str | None=None, strict: bool=True) -> tuple[bool, str]	is_valid(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False, spec_version: str | None=None, strict: bool=True) -> tuple[bool, str]	yes	test_native_conformance::test_version_reports
+DoclangDocument.iter_elements	iter_elements(self, *, page: int | None=None, tag: str='', kind: str='', within: str='', container: str='', start: int=0, limit: int | None=None, max_text_chars: int | None=None) -> ElementCursor	iter_elements(self, *, page: int | None=None, tag: str='', kind: str='', within: str='', container: str='', start: int=0, limit: int | None=None, max_text_chars: int | None=None) -> ElementCursor	yes	test_native_index::test_limits_and_resume
 DoclangDocument.iter_nodes	iter_nodes(self: DoclangDocument, xpath: str | None = None, limit: typing.SupportsInt | typing.SupportsIndex = 1000, max_text_chars: typing.SupportsInt | typing.SupportsIndex = 65536) -> list	iter_nodes(self, xpath: str | None=None, limit: int=1000, max_text_chars: int=65536) -> list[DoclangNodeRecord]	yes	test_native_x_document::test_sidecar_staleness_and_structured_nodes
 DoclangDocument.iterate_items	iterate_items(self: DoclangDocument, xpath: str | None = None) -> _DoclangIterator	iterate_items(self, xpath: str | None=None) -> Iterator[Any]	yes	test_native_document::test_bounding_boxes_pages_and_iteration
 DoclangDocument.iterate_items_on_page	iterate_items_on_page(self: DoclangDocument, page_no: typing.SupportsInt | typing.SupportsIndex) -> _DoclangIterator	iterate_items_on_page(self, page_no: int) -> Iterator[Any]	yes	test_native_document::test_bounding_boxes_pages_and_iteration
@@ -229,6 +232,18 @@ DoclangVersion.__str__	__str__(self: DoclangVersion) -> str	__str__(self) -> str
 DoclangVersion.major	property	int	yes	gap: DoclangVersion.major
 DoclangVersion.minor	property	int	yes	gap: DoclangVersion.minor
 DoclangVersion.parse	parse(value: str) -> DoclangVersion	parse(value: str) -> DoclangVersion	yes	test_native_validation::test_native_matrix_covers_every_schema_assertion
+DocumentIndex.at	at(self, xpath: str, *, is_virtual: bool=False) -> Element	at(self, xpath: str, *, is_virtual: bool=False) -> Element	yes	test_native_index::test_position_and_scope
+DocumentIndex.bytes	property	bytes(self) -> int	yes	test_native_index::test_limits_and_resume
+DocumentIndex.complete	property	complete(self) -> bool	yes	test_native_index::test_limits_and_resume
+DocumentIndex.count	property	count(self) -> int	yes	test_native_index::test_limits_and_resume
+DocumentIndex.diagnostics	property	diagnostics(self) -> list[str]	yes	test_native_index::test_threads
+DocumentIndex.document_id	property	document_id(self) -> int	yes	test_native_index::test_limits_and_resume
+DocumentIndex.headings	headings(self, *, with_fields: bool=False, with_furniture: bool=False, with_tables: bool=False, with_pictures: bool=False) -> list[HeadingEntry]	headings(self, *, with_fields: bool=False, with_furniture: bool=False, with_tables: bool=False, with_pictures: bool=False) -> list[HeadingEntry]	yes	test_native_index::test_outline_and_toc
+DocumentIndex.iter_elements	iter_elements(self, *, page: int | None=None, tag: str='', kind: str='', within: str='', container: str='', start: int=0, limit: int | None=None, max_text_chars: int | None=None) -> ElementCursor	iter_elements(self, *, page: int | None=None, tag: str='', kind: str='', within: str='', container: str='', start: int=0, limit: int | None=None, max_text_chars: int | None=None) -> ElementCursor	yes	test_native_index::test_limits_and_resume
+DocumentIndex.revision	property	revision(self) -> int	yes	test_native_index::test_limits_and_resume
+DocumentIndex.span_matches	span_matches(self, xpath: str, begin: int, end: int, value: str, *, is_virtual: bool=False) -> bool	span_matches(self, xpath: str, begin: int, end: int, value: str, *, is_virtual: bool=False) -> bool	yes	test_native_index::test_position_and_scope
+DocumentIndex.thread_at	thread_at(self, host: str, thread_id: int) -> LogicalThread	thread_at(self, host: str, thread_id: int) -> LogicalThread	yes	test_native_index::test_threads
+DocumentIndex.threads	threads(self) -> list[LogicalThread]	threads(self) -> list[LogicalThread]	yes	test_native_index::test_threads
 Edit.property	property	property(self) -> str	yes	test_native_properties::test_exact_batch
 Edit.value	property	value(self) -> str | None	yes	test_native_properties::test_exact_batch
 Edit.xpath	property	xpath(self) -> str	yes	test_native_properties::test_exact_batch
@@ -238,6 +253,52 @@ EditReport.has_inverse	property	has_inverse(self) -> bool	yes	test_native_proper
 EditReport.revision_after	property	revision_after(self) -> int	yes	test_native_properties::test_exact_batch
 EditReport.revision_before	property	revision_before(self) -> int	yes	test_native_properties::test_exact_batch
 EditReport.sidecars_stale	property	sidecars_stale(self) -> bool	yes	test_native_properties::test_exact_batch
+Element.bbox	property	bbox(self) -> tuple[tuple[float, float], tuple[float, float]] | None	yes	test_native_index::test_position_and_scope
+Element.byte_range	property	byte_range(self) -> tuple[int, int] | None	yes	test_native_index::test_position_and_scope
+Element.captions	property	captions(self) -> list[str]	yes	test_native_index::test_position_and_scope
+Element.container_virtual	property	container_virtual(self) -> bool	yes	test_native_index::test_virtual_blocks
+Element.container_xpath	property	container_xpath(self) -> str	yes	test_native_index::test_position_and_scope
+Element.content_layer	property	content_layer(self) -> str	yes	test_native_index::test_position_and_scope
+Element.description	property	description(self) -> str | None	yes	test_native_index::test_position_and_scope
+Element.diagnostic	property	diagnostic(self) -> str	yes	test_native_index::test_snapshot_and_reload
+Element.furniture	property	furniture(self) -> bool	yes	test_native_index::test_position_and_scope
+Element.has_label	property	has_label(self) -> bool	yes	test_native_index::test_position_and_scope
+Element.has_layer	property	has_layer(self) -> bool	yes	test_native_index::test_position_and_scope
+Element.has_level	property	has_level(self) -> bool	yes	test_native_index::test_snapshot_and_reload
+Element.head	property	head(self) -> ElementHead	yes	test_native_index::test_position_and_scope
+Element.heading_level	property	heading_level(self) -> int | None	yes	test_native_index::test_snapshot_and_reload
+Element.is_virtual	property	is_virtual(self) -> bool	yes	test_native_index::test_virtual_blocks
+Element.kind	property	kind(self) -> str	yes	test_native_index::test_position_and_scope
+Element.label	property	label(self) -> str	yes	test_native_index::test_position_and_scope
+Element.last_page	property	last_page(self) -> int	yes	test_native_index::test_position_and_scope
+Element.length	property	length(self) -> int	yes	test_native_index::test_position_and_scope
+Element.locations	property	locations(self) -> list[float]	yes	test_native_index::test_position_and_scope
+Element.marker	property	marker(self) -> str	yes	test_native_index::test_virtual_blocks
+Element.order	property	order(self) -> int	yes	test_native_index::test_threads
+Element.ordinal	property	ordinal(self) -> int	yes	test_native_index::test_virtual_blocks
+Element.page	property	page(self) -> int	yes	test_native_index::test_position_and_scope
+Element.parent_xpath	property	parent_xpath(self) -> str	yes	test_native_index::test_position_and_scope
+Element.resolutions	property	resolutions(self) -> list[float]	yes	test_native_index::test_position_and_scope
+Element.runs	property	runs(self) -> list[TextRun]	yes	test_native_index::test_owner_round_trip
+Element.source_uri	property	source_uri(self) -> str | None	yes	test_native_index::test_position_and_scope
+Element.surface_xpath	property	surface_xpath(self) -> str	yes	test_native_index::test_position_and_scope
+Element.tag	property	tag(self) -> str	yes	test_native_index::test_position_and_scope
+Element.text	property	text(self) -> str	yes	test_native_index::test_position_and_scope
+Element.thread_id	property	thread_id(self) -> int | None	yes	test_native_index::test_position_and_scope
+Element.truncated	property	truncated(self) -> bool	yes	test_native_index::test_position_and_scope
+Element.xpath	property	xpath(self) -> str	yes	test_native_index::test_position_and_scope
+ElementCursor.__iter__	__iter__(self) -> ElementCursor	__iter__(self) -> ElementCursor	yes	test_native_index::test_limits_and_resume
+ElementCursor.__next__	__next__(self) -> Element	__next__(self) -> Element	yes	test_native_index::test_limits_and_resume
+ElementCursor.resume	resume(self, limit: int) -> None	resume(self, limit: int) -> None	yes	test_native_index::test_limits_and_resume
+ElementCursor.status	status(self) -> ElementStatus	status(self) -> ElementStatus	yes	test_native_index::test_limits_and_resume
+ElementStatus.complete	property	complete(self) -> bool	yes	test_native_index::test_limits_and_resume
+ElementStatus.diagnostic	property	diagnostic(self) -> str	yes	test_native_index::test_limits_and_resume
+ElementStatus.document_id	property	document_id(self) -> int	yes	test_native_index::test_limits_and_resume
+ElementStatus.emitted	property	emitted(self) -> int	yes	test_native_index::test_limits_and_resume
+ElementStatus.next_start	property	next_start(self) -> int	yes	test_native_index::test_limits_and_resume
+ElementStatus.revision	property	revision(self) -> int	yes	test_native_index::test_limits_and_resume
+ElementStatus.text_truncated	property	text_truncated(self) -> bool	yes	test_native_index::test_limits_and_resume
+ElementStatus.traversal_truncated	property	traversal_truncated(self) -> bool	yes	test_native_index::test_limits_and_resume
 ElementTag.__eq__	__eq__(self: ElementTag, other: ElementTag, /) -> bool | __eq__(self: ElementTag, other: object, /) -> bool	runtime only	yes	gap: ElementTag.__eq__
 ElementTag.__hash__	__hash__(self: object, /) -> int	runtime only	yes	gap: ElementTag.__hash__
 ElementTag.__init__	__init__(self: ElementTag, value: typing.SupportsInt | typing.SupportsIndex) -> None	runtime only	yes	gap: ElementTag.__init__
@@ -315,6 +376,19 @@ ElementTag.value	enum=64	declared enum member	yes	gap: ElementTag.value
 ElementTag.voice	enum=65	declared enum member	yes	gap: ElementTag.voice
 ElementTag.xcel	enum=66	declared enum member	yes	gap: ElementTag.xcel
 ElementTag.xref	enum=67	declared enum member	yes	gap: ElementTag.xref
+Fragment.is_virtual	property	is_virtual(self) -> bool	yes	test_native_index::test_threads
+Fragment.order	property	order(self) -> int	yes	test_native_index::test_threads
+Fragment.page	property	page(self) -> int	yes	test_native_index::test_threads
+Fragment.xpath	property	xpath(self) -> str	yes	test_native_index::test_threads
+HeadingEntry.depth	property	depth(self) -> int	yes	test_native_index::test_outline_and_toc
+HeadingEntry.has_level	property	has_level(self) -> bool	yes	test_native_index::test_outline_and_toc
+HeadingEntry.label	property	label(self) -> str	yes	test_native_index::test_outline_and_toc
+HeadingEntry.level	property	level(self) -> int	yes	test_native_index::test_outline_and_toc
+HeadingEntry.page	property	page(self) -> int	yes	test_native_index::test_outline_and_toc
+HeadingEntry.parent_xpath	property	parent_xpath(self) -> str	yes	test_native_index::test_outline_and_toc
+HeadingEntry.tag	property	tag(self) -> str	yes	test_native_index::test_outline_and_toc
+HeadingEntry.target	property	target(self) -> str	yes	test_native_index::test_outline_and_toc
+HeadingEntry.xpath	property	xpath(self) -> str	yes	test_native_index::test_outline_and_toc
 HeadingLevel	HeadingLevel(xpath: str, level: int) -> Edit	HeadingLevel(xpath: str, level: int) -> Edit	yes	test_native_properties::test_exact_batch
 InsertionSite.after	after(sibling_xpath: str) -> InsertionSite	after(sibling_xpath: str) -> InsertionSite	yes	gap: InsertionSite.after
 InsertionSite.append_child	append_child(parent_xpath: str) -> InsertionSite	append_child(parent_xpath: str) -> InsertionSite	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
@@ -322,6 +396,13 @@ InsertionSite.before	before(sibling_xpath: str) -> InsertionSite	before(sibling_
 InsertionSite.prepend_child	prepend_child(parent_xpath: str) -> InsertionSite	prepend_child(parent_xpath: str) -> InsertionSite	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
 InsertionSite.replace	replace(xpath: str) -> InsertionSite	replace(xpath: str) -> InsertionSite	yes	test_native_editing::test_replace_detached_element
 Label	Label(xpath: str, value: str | None) -> Edit	Label(xpath: str, value: str | None) -> Edit	yes	test_native_properties::test_exact_batch
+LogicalThread.consistent	property	consistent(self) -> bool	yes	test_native_index::test_threads
+LogicalThread.first_page	property	first_page(self) -> int	yes	test_native_index::test_threads
+LogicalThread.fragments	property	fragments(self) -> list[Fragment]	yes	test_native_index::test_threads
+LogicalThread.host	property	host(self) -> str	yes	test_native_index::test_threads
+LogicalThread.last_page	property	last_page(self) -> int	yes	test_native_index::test_threads
+LogicalThread.text	property	text(self) -> str	yes	test_native_index::test_threads
+LogicalThread.thread_id	property	thread_id(self) -> int	yes	test_native_index::test_threads
 OtslToken.__eq__	__eq__(self: OtslToken, other: OtslToken, /) -> bool | __eq__(self: OtslToken, other: object, /) -> bool	runtime only	yes	gap: OtslToken.__eq__
 OtslToken.__hash__	__hash__(self: object, /) -> int	runtime only	yes	gap: OtslToken.__hash__
 OtslToken.__init__	__init__(self: OtslToken, value: typing.SupportsInt | typing.SupportsIndex) -> None	runtime only	yes	gap: OtslToken.__init__
@@ -340,6 +421,9 @@ OtslToken.sr	enum=5	declared enum member	yes	gap: OtslToken.sr
 OtslToken.uc	enum=7	declared enum member	yes	gap: OtslToken.uc
 OtslToken.value	descriptor	runtime only	yes	gap: OtslToken.value
 OtslToken.xc	enum=8	declared enum member	yes	gap: OtslToken.xc
+TextRun.end	property	end(self) -> int	yes	test_native_index::test_owner_round_trip
+TextRun.start	property	start(self) -> int	yes	test_native_index::test_owner_round_trip
+TextRun.xpath	property	xpath(self) -> str	yes	test_native_index::test_owner_round_trip
 ValidationReport.complete	property	complete(self) -> bool	yes	test_native_conformance::test_version_reports
 ValidationReport.declared_version	property	declared_version(self) -> str | None	yes	test_native_conformance::test_version_reports
 ValidationReport.effective_version	property	effective_version(self) -> str | None	yes	test_native_conformance::test_version_reports

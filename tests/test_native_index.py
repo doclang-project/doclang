@@ -1,0 +1,299 @@
+"""Independent semantic-index expectations across edits, filters and saves."""
+
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+import pytest
+
+from doclang import Description, DoclangDocument, DoclangXDocument, DocLangXDocumentRole, HeadingLevel
+
+ROOT = "/doclang[1]"
+H = ROOT + "/heading[1]"
+NS = "https://www.doclang.ai/ns/v0"
+TOC = DocLangXDocumentRole.TABLE_OF_CONTENTS
+HERE = Path(__file__).parent / "conformance"
+
+
+def cases(name):
+    return [row.split("\t") for row in (HERE / name).read_text(encoding="utf-8").splitlines()[1:]]
+
+
+def decode(text):
+    return text.replace("\\n", "\n").replace("\\r", "\r").replace("\\t", "\t")
+
+
+@pytest.mark.parametrize("case,body,reading,owners", cases("readings.tsv"))
+def test_owner_round_trip(case, body, reading, owners):
+    xml = f'<doclang version="0.12"><heading>{decode(body)}</heading></doclang>'
+    doc = DoclangXDocument(xml)
+    expected = decode(reading)
+
+    def check():
+        index = doc.document_index()
+        heading = index.at(H)
+        assert heading == next(doc.iter_elements(tag="heading"))
+        assert index.complete and not index.diagnostics and index.bytes > 0
+        assert index.span_matches(H, 0, len(expected), expected)
+        assert heading.text == expected and heading.length == len(expected)
+        actual = []
+        for run in heading.runs:
+            name = "self" if run.xpath == H else index.at(run.xpath).tag
+            actual.append(f"{name}:{run.start}-{run.end}")
+        assert ",".join(actual) == owners
+
+    check()
+    edit = doc.apply_edits([HeadingLevel(H, 3)], keep_inverse=True)
+    check()
+    doc.undo(edit)
+    assert doc.xml() == xml
+    check()
+    doc.set_label(H, "academic")
+    check()
+    doc.set_label(H, None)
+    check()
+    for _ in range(2):
+        data = doc.write_bytes()
+        assert doc.read_bytes(data)
+        check()
+
+
+@pytest.mark.parametrize("host,body,first,second", cases("virtual.tsv"))
+def test_virtual_blocks(host, body, first, second):
+    xml = f"<{host}>{body}</{host}>"
+    if host == "tabular":
+        xml = f'<picture class="chart">{xml}</picture>'
+    doc = DoclangDocument(f"<doclang>{xml}</doclang>")
+    index = doc.document_index()
+    records = list(index.iter_elements())
+    assert records == list(doc.iter_elements())
+    virtual = [e for e in records if e.is_virtual]
+    assert [e.text for e in virtual] == [first, second]
+    assert [e.description for e in virtual] == ["First", "Second"]
+    assert [e.ordinal for e in virtual] == [1, 2]
+    assert all(index.at(e.parent_xpath).description is None for e in virtual)
+    for entry in virtual:
+        assert entry == index.at(entry.xpath, is_virtual=True)
+        assert entry.kind == {"list": "list_item", "track": "turn"}.get(host, "cell")
+        assert entry.tag == "text" and entry.parent_xpath == entry.container_xpath
+        assert not index.at(entry.xpath).is_virtual
+        assert entry.byte_range is not None
+        start, stop = entry.byte_range
+        raw = doc.xml().encode()[start:stop]
+        assert raw.startswith(("<" + index.at(entry.xpath).tag).encode())
+        assert entry.description.encode() in raw
+        assert index.span_matches(entry.xpath, 0, 1, entry.text, is_virtual=True)
+        desc = next(index.iter_elements(container=entry.xpath, tag="description"))
+        assert desc.container_virtual and desc.text == entry.description
+    if host == "list":
+        assert virtual[0].marker == "i"
+    if host == "track":
+        assert [e.marker for e in virtual] == ["X", "Y"]
+
+
+def test_shared_index():
+    doc = DoclangDocument((HERE / "index.dclg").read_text(encoding="utf-8"))
+    assert doc.validate().ok(), doc.validate().first_error()
+    index = doc.document_index()
+    assert index.thread_at("text", 8).text == "alpha\nbeta"
+    assert index.headings(with_tables=True)[1].label == "Results"
+    cell = index.at(ROOT + "/surface[1]/table[1]/fcel[1]", is_virtual=True)
+    assert cell.text == "42" and cell.description == "Sample"
+    assert cell.locations[0] == -2 and cell.resolutions[0] == 512
+    (turn,) = index.iter_elements(kind="turn", page=2)
+    assert turn.marker == "Narrator" and turn.text == "Hello"
+
+
+def test_position_and_scope():
+    pre = f"\ufeff<d:doclang xmlns:d='{NS}' version='0.12'><d:head><d:default_resolution width='200'/></d:head>\r\n"
+    content = (
+        "<d:text><d:label value='paper'/><d:thread thread_id='17'/><d:layer value='furniture'/>"
+        "<d:location value='10' resolution='20'/><d:location value='5'/><d:location value='110'/><d:location value='90'/>"
+        "<d:caption>One</d:caption><d:caption>Two</d:caption><d:description>A</d:description>"
+        "🚀 e\u0301 <d:bold>β</d:bold></d:text>"
+    )
+    prefix = pre + "<d:page_break/><d:surface><!-- > -->"
+    doc = DoclangDocument(
+        prefix + content + "<d:picture><d:src uri='media/a%20b.png'/></d:picture></d:surface></d:doclang>"
+    )
+    ix = doc.document_index()
+    s = ROOT + "/surface[1]"
+    t = s + "/text[1]"
+    row = ix.at("/d:doclang/d:surface[1]/d:text[1]")
+    assert row.parent_xpath == row.container_xpath == row.surface_xpath == s
+    assert row.page == row.last_page == 2 and ix.at(ROOT).last_page == 2
+    assert row.byte_range == (len(prefix.encode()), len((prefix + content).encode()))
+    assert row.text == "🚀 e\u0301 β" and row.length == 6 and not row.truncated
+    assert row.head == doc.element_head(t)
+    assert row.label == "paper" and row.has_label and row.has_layer and row.thread_id == 17
+    assert row.description == "A" and row.furniture and row.content_layer == "furniture"
+    assert row.captions == [t + "/caption[1]", t + "/caption[2]"]
+    assert row.locations == [10, 5, 110, 90] and row.resolutions == [20, 512, 200, 512]
+    assert row.bbox == doc.bounding_box(t) == ((100, 5), (110, 90))
+    assert ix.at(s + "/picture[1]").source_uri == "media/a%20b.png"
+    assert ix.span_matches(t, 2, 4, "e\u0301") and not ix.span_matches(t, 2, 4, "é")
+    assert ix.span_matches(t, 6, 6, "")
+    with pytest.raises(IndexError):
+        ix.span_matches(t, 1, 7, "x")
+    assert list(ix.iter_elements(page=2, within=s, tag="text")) == [row]
+    assert list(doc.iter_elements(page=1, kind="component")) == []
+    assert not list(ix.iter_elements(tag="missing"))
+    with pytest.raises(ValueError):
+        ix.iter_elements(page=0)
+    with pytest.raises(IndexError):
+        ix.at(s + "/picture[3]")
+
+
+def test_limits_and_resume():
+    prefix = "🚀" * 65537
+    doc = DoclangDocument(
+        "<doclang><heading>" + prefix + "<bold>A</bold></heading>" + "<text>same</text>" * 1501 + "</doclang>"
+    )
+    with pytest.raises(ValueError, match="element limit"):
+        doc.document_index(max_elements=20)
+    with pytest.raises(ValueError, match="byte limit"):
+        doc.document_index(max_bytes=32)
+    index = doc.document_index()
+    assert index.complete and index.count == 1504
+    assert index.at(H).text == prefix + "A"
+    for owner in (doc, index):
+        assert len(list(owner.iter_elements(tag="text"))) == 1501
+        it = owner.iter_elements(kind="component", limit=1, max_text_chars=3)
+        assert iter(it) is it
+        (first,) = list(it)
+        assert first.text == "🚀" * 3 and first.truncated and first.length == 65538
+        assert len(first.runs) == 1 and first.runs[0].end == 3
+        state = it.status()
+        assert state.text_truncated and state.traversal_truncated and not state.complete
+        assert state.revision == index.revision and state.document_id == index.document_id
+        assert state.next_start == 3 and state.emitted == 1 and not state.diagnostic
+        other = owner.iter_elements(kind="component", start=state.next_start, limit=3, max_text_chars=3)
+        it.resume(3)
+        assert list(other) == list(it)
+        assert it.status().traversal_truncated
+        it.resume(2000)
+        assert len(list(it)) == 1498 and it.status().complete and not it.status().traversal_truncated
+        assert it.status().text_truncated
+        with pytest.raises(ValueError):
+            it.resume(1)
+        empty = owner.iter_elements(limit=0)
+        assert not list(empty) and empty.status().traversal_truncated
+        empty.resume(1)
+        assert next(empty).order == 0
+    for options in (dict(max_elements=index.count - 1), dict(max_bytes=index.bytes - 1)):
+        with pytest.raises(ValueError):
+            doc.document_index(**options)
+    assert doc.document_index(max_elements=index.count, max_bytes=index.bytes).complete
+
+
+def test_snapshot_and_reload():
+    xml = "<doclang><heading>one</heading></doclang>"
+    doc = DoclangXDocument(xml)
+    index = doc.document_index()
+    row = index.at(H)
+    assert row.heading_level == 1 and not row.has_level and not row.diagnostic
+    doc.set_part_bytes("extra.bin", b"x", "application/octet-stream")
+    assert doc.document_index().revision == index.revision
+    assert doc.create_toc()
+    assert doc.revision() == index.revision
+    live = doc.iter_elements()
+    old = index.iter_elements()
+    with pytest.raises(ValueError):
+        doc.apply_edits([Description(H, "hello"), HeadingLevel(H, 0)])
+    assert doc.document_index().revision == index.revision and next(live).tag == "doclang"
+    doc.set_heading_level(H, 3)
+    with pytest.raises(RuntimeError, match="changed"):
+        next(live)
+    next_index = doc.document_index()
+    assert next_index.revision == index.revision + 1 and next_index.at(H).heading_level == 3
+    assert next_index.document_id == index.document_id
+    assert doc.read_xml("<doclang><heading>two</heading></doclang>")
+    after = doc.document_index()
+    assert after.revision > next_index.revision and after.at(H).text == "two"
+    other = DoclangDocument(xml)
+    assert other.document_index().document_id != index.document_id
+    direct = other.iter_elements()
+    del other, doc
+    assert list(old) == list(direct) and index.at(H) == row and next_index.at(H).has_level
+    with pytest.raises(AttributeError):
+        setattr(row, "tag", "changed")
+
+
+def test_threads():
+    xml = (
+        "<doclang><text><thread thread_id='13'/>A</text><page_break/><text>B</text>"
+        "<text><thread thread_id='13'/>C</text><list><ldiv/><thread thread_id='5'/>one<ldiv/><thread thread_id='5'/>two</list></doclang>"
+    )
+    index = DoclangDocument(xml).document_index()
+    first, second = index.threads()
+    assert index.thread_at("text", 13) == first and first.consistent
+    assert first.host == "text" and first.text == "A\nC" and first.thread_id == 13
+    assert (first.first_page, first.last_page) == (1, 2)
+    assert [(f.xpath, f.page, f.is_virtual) for f in first.fragments] == [
+        (ROOT + "/text[1]", 1, False),
+        (ROOT + "/text[3]", 2, False),
+    ]
+    assert all(index.at(f.xpath).order == f.order for f in first.fragments)
+    assert second.host == "list-item" and second.text == "one\ntwo" and second.fragments[1].is_virtual
+    with pytest.raises(IndexError):
+        index.thread_at("picture", 13)
+    bad = DoclangDocument(xml.replace("thread_id='5'", "thread_id='13'")).document_index()
+    assert not bad.complete and "mixes host types" in bad.diagnostics[0]
+    assert all(not thread.consistent for thread in bad.threads())
+
+
+@pytest.mark.parametrize("version", ["0.7", "0.8", "0.9", "0.10", "0.11", "0.12"])
+def test_outline_and_toc(version):
+    doc = DoclangXDocument(
+        f"<doclang version='{version}'><head><title>Book</title></head><heading>One</heading>"
+        "<group><heading level='3'>Hi <bold>two</bold></heading></group><heading><layer value='furniture'/>Skip</heading>"
+        "<field_region><field_heading level='2'>Scope</field_heading></field_region><page_break/>"
+        "<table><caption>A</caption><caption>B</caption><fcel/><caption>C</caption>cell 1<fcel/>cell 2<nl/></table>"
+        "<picture><caption>Diagram</caption></picture></doclang>"
+    )
+    index = doc.document_index()
+    headings = doc.headings()
+    assert headings == index.headings() and len(headings) == 3
+    assert headings[0].tag == "title" and headings[0].label == "Book"
+    nested = headings[2]
+    assert nested.level == 3 and nested.has_level and nested.depth == 2 and nested.parent_xpath == H
+    assert nested.label == "Hi two" and nested.page == 1 and nested.xpath == ROOT + "/group[1]/heading[1]"
+    assert headings[1].target == "#%2Fdoclang%5B1%5D%2Fheading%5B1%5D"
+    assert len(list(index.iter_elements(kind="cell"))) == 2
+    assert [e.label for e in doc.headings(with_fields=True, with_furniture=True)] == [
+        "Book",
+        "One",
+        "Hi two",
+        "Skip",
+        "Scope",
+    ]
+    assert doc.get(TOC) is None
+    assert doc.create_toc(with_tables=True, with_pictures=True)
+    toc = doc.get(TOC)
+    assert toc is not None and str(toc.version()) == version
+    expected = doc.headings(with_tables=True, with_pictures=True)
+    assert expected == index.headings(with_tables=True, with_pictures=True)
+    assert [e.label for e in expected] == ["Book", "One", "Hi two", "A\nB", "Diagram"]
+    assert [node[0].attrib["uri"] for node in ET.fromstring(toc.xml())] == [entry.target for entry in expected]
+    assert [entry.label for entry in toc.headings()] == [entry.label for entry in expected]
+    assert not doc.create_toc()
+    doc.set_heading_level(H, 4)
+    assert doc.sidecars_stale() and doc.create_toc(force=True) and not doc.sidecars_stale()
+    assert doc.headings()[1].target == headings[1].target and doc.headings()[1].level == 4
+
+
+def test_curated_links():
+    doc = DoclangXDocument("<doclang><heading>A</heading><heading>B</heading></doclang>")
+    first, second = doc.headings()
+    custom = f'<doclang><!--curated--><heading><href uri="{second.target}"/>B</heading><heading><href uri="{first.target}"/>A</heading></doclang>'
+    assert doc.set(TOC, DoclangDocument(custom))
+    for uri in (
+        "",
+        "/doclang[1]",
+        "#/doclang[1]",
+        "#%ZZ",
+        "#%2Fheading%5B1%5D",
+        "#%2Fdoclang%5B1%5D%2Ftext%28%29%5B1%5D",
+    ):
+        assert not doc.set(TOC, DoclangDocument(custom.replace(second.target, uri)))
+    assert not doc.create_toc()
+    assert doc.get(TOC).xml() == custom

@@ -2,129 +2,26 @@
 #ifndef DOCLANG_NATIVE_TOC_H_
 #define DOCLANG_NATIVE_TOC_H_
 
-#include <new>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-
-#include <doclang/traversal.h>
-#include <doclang/validation/rules.h>
+#include <doclang/navigation.h>
 
 namespace doclang::native::toc_detail
 {
-  // Traverse mixed content in order without descending into element properties.
-  template <typename Visitor> void visit_body(pugi::xml_node root, Visitor visit)
+  inline dclg_document build(const dclg_document& doc, bool with_tables, bool with_pictures)
   {
-    auto node = root.first_child();
-    while(node)
+    auto toc = dclg_document::create_empty(doc.version().value_or(default_doclang_version));
+    for(const auto& source :
+        headings(doc, { .with_tables = with_tables, .with_pictures = with_pictures }))
       {
-        if(not validation_detail::is_head(node, true))
+        auto entry = toc.root().append_child("heading");
+        if(!entry
+           || (source.explicit_level
+               && !entry.append_attribute("level").set_value(std::to_string(source.level).c_str()))
+           || !entry.append_child("href").append_attribute("uri").set_value(source.target.c_str()))
           {
-            visit(node);
-            if(node.first_child() and std::string_view(node.name()) != "head")
-              {
-                node = node.first_child();
-                continue;
-              }
+            throw std::bad_alloc();
           }
-        while(node != root and not node.next_sibling())
-          {
-            node = node.parent();
-          }
-        if(node == root)
-          {
-            break;
-          }
-        node = node.next_sibling();
+        append_reading(entry, source.label);
       }
-  }
-
-  inline std::string label(pugi::xml_node item)
-  {
-    return semantic_text(item);
-  }
-
-  inline std::string captions(pugi::xml_node item)
-  {
-    std::vector<std::string> values;
-    // A caption after a cell marker belongs to the cell, not the table.
-    for(auto child : item.children())
-      {
-        if(trivia(child))
-          {
-            continue;
-          }
-        if(not validation_detail::is_head(child, true))
-          {
-            break;
-          }
-        if(std::string_view(child.name()) == "caption")
-          {
-            values.push_back(label(child));
-          }
-      }
-    return join_doclang_text(std::move(values));
-  }
-
-  inline std::string target_uri(pugi::xml_node node)
-  {
-    static constexpr char hex[] = "0123456789ABCDEF";
-    std::string uri = "#";
-    for(unsigned char c : detail::doclang_node_xpath(node))
-      {
-        if((c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z') or (c >= '0' and c <= '9') or c == '-'
-           or c == '.' or c == '_' or c == '~')
-          {
-            uri += c;
-          }
-        else
-          {
-            uri += '%';
-            uri += hex[c >> 4];
-            uri += hex[c & 15];
-          }
-      }
-    return uri;
-  }
-
-  inline dclg_document build(pugi::xml_node root, bool with_tables, bool with_pictures)
-  {
-    auto toc = dclg_document::create_empty();
-    const auto add = [&](pugi::xml_node source, const std::string& text) {
-      auto entry = toc.root().append_child("heading");
-      const auto level = source.attribute("level");
-      if(not entry or (level and not entry.append_copy(level))
-         or not entry.append_child("href").append_attribute("uri").set_value(
-             target_uri(source).c_str()))
-        {
-          throw std::bad_alloc();
-        }
-      append_reading(entry, text);
-    };
-
-    visit_body(root, [&](pugi::xml_node node) {
-      const std::string_view name(node.name());
-      if(name == "head" and node.parent() == root)
-        {
-          for(auto title : node.children("title"))
-            {
-              add(title, label(title));
-            }
-        }
-      else if(name == "heading")
-        {
-          add(node, label(node));
-        }
-      else if((with_tables and name == "table") or (with_pictures and is_picture_like_name(name)))
-        {
-          const auto text = captions(node);
-          if(not text.empty())
-            {
-              add(node, text);
-            }
-        }
-    });
     return toc;
   }
 }

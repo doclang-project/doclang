@@ -597,9 +597,12 @@ namespace doclang
     void set_cell(std::size_t row, std::size_t column, const Node& content);
   };
 
-  // Copies retain the same mutable document. Serialize calls across all aliases.
   struct ElementHead
   {
+    /* value comparison */
+    bool operator==(const ElementHead& other) const = default;
+
+    /* snapshot */
     std::optional<std::size_t> heading_level, thread_id;
     std::string label, content_layer;
     std::optional<std::string> description, source_uri;
@@ -669,6 +672,369 @@ namespace doclang
     return detail::string_result(raw);
   }
 
+  struct IndexLimits
+  {
+    std::optional<std::size_t> max_elements, max_bytes;
+  };
+  struct IndexSummary
+  {
+    std::uint64_t document_id;
+    std::size_t revision, count, bytes, thread_count;
+    bool complete;
+  };
+  struct TextRun
+  {
+    /* value comparison */
+    bool operator==(const TextRun& other) const = default;
+
+    /* snapshot */
+    std::string xpath;
+    std::size_t start, end;
+  };
+  struct Element
+  {
+    /* value comparison */
+    bool operator==(const Element& other) const = default;
+
+    /* snapshot */
+    std::string xpath, parent_xpath, container_xpath, surface_xpath, tag, kind, text, marker,
+        diagnostic;
+    ElementHead head;
+    std::size_t order = 0, page = 0, last_page = 0, ordinal = 0, length = 0;
+    bool is_virtual = false, container_virtual = false, truncated = false, furniture = false;
+    std::optional<std::pair<std::size_t, std::size_t>> byte_range;
+    std::vector<double> locations, resolutions;
+    std::optional<BoundingBox> bbox;
+    std::vector<TextRun> runs;
+    std::vector<std::string> captions;
+  };
+  struct ElementFilter
+  {
+    std::string within, container, tag, kind;
+    std::size_t start = 0, page = 0;
+    std::optional<std::size_t> limit, max_text_chars;
+  };
+  struct ElementStatus
+  {
+    /* value comparison */
+    bool operator==(const ElementStatus& other) const = default;
+
+    /* snapshot */
+    std::uint64_t document_id;
+    std::size_t revision, emitted, next_start;
+    bool complete, traversal_truncated, text_truncated;
+    std::string diagnostic;
+  };
+  struct HeadingOptions
+  {
+    bool with_fields = false, with_furniture = false, with_tables = false, with_pictures = false;
+  };
+  struct HeadingEntry
+  {
+    /* value comparison */
+    bool operator==(const HeadingEntry& other) const = default;
+
+    /* snapshot */
+    std::string xpath, parent_xpath, label, target, tag;
+    std::size_t level, depth, page;
+    bool has_level;
+  };
+  struct Fragment
+  {
+    /* value comparison */
+    bool operator==(const Fragment& other) const = default;
+
+    /* snapshot */
+    std::string xpath;
+    std::size_t order, page;
+    bool is_virtual;
+  };
+  struct LogicalThread
+  {
+    /* value comparison */
+    bool operator==(const LogicalThread& other) const = default;
+
+    /* snapshot */
+    std::string host, text;
+    std::size_t thread_id, first_page, last_page;
+    bool consistent;
+    std::vector<Fragment> fragments;
+  };
+
+  class ElementCursor
+  {
+  public:
+
+    /* iteration */
+    std::optional<Element> next();
+    ElementStatus status() const;
+    void resume(std::size_t limit);
+
+  private:
+
+    friend class DoclangDocument;
+    friend class DocumentIndex;
+    explicit ElementCursor(dclg_elements* owned);
+
+  private:
+
+    /* cursor ownership */
+    detail::Owner<dclg_elements, dclg_elements_release> handle;
+  };
+  class DocumentIndex
+  {
+  public:
+
+    /* immutable snapshot */
+    IndexSummary info() const;
+    std::vector<std::string> diagnostics() const;
+    Element at(std::string_view xpath, bool is_virtual = false) const;
+    bool span_matches(std::string_view xpath, std::size_t begin, std::size_t end,
+                      std::string_view value, bool is_virtual = false) const;
+    ElementCursor iter_elements(const ElementFilter& filter = {}) const;
+    std::vector<HeadingEntry> headings(HeadingOptions options = {}) const;
+    std::vector<LogicalThread> threads() const;
+    LogicalThread thread_at(std::string_view host, std::size_t id) const;
+
+  private:
+
+    friend class DoclangDocument;
+    explicit DocumentIndex(dclg_index* owned);
+    LogicalThread thread(std::size_t i) const;
+
+  private:
+
+    /* snapshot ownership */
+    detail::Owner<dclg_index, dclg_index_release> handle;
+  };
+  namespace detail
+  {
+    inline ElementHead copy_head(const dclg_head_view& view)
+    {
+      ElementHead result;
+      if(view.heading_level)
+        {
+          result.heading_level = view.heading_level;
+        }
+      result.has_level = view.has_level;
+      if(view.thread_id)
+        {
+          result.thread_id = view.thread_id;
+        }
+      result.has_label = view.has_label;
+      result.label = detail::copy(view.label);
+      result.has_layer = view.has_layer;
+      result.content_layer = detail::copy(view.content_layer);
+      if(view.has_source_uri)
+        {
+          result.source_uri = detail::copy(view.source_uri);
+        }
+      if(view.has_description)
+        {
+          result.description = detail::copy(view.description);
+        }
+      return result;
+    }
+
+    inline Element element_result(dclg_element* raw)
+    {
+      Owner<dclg_element, dclg_element_release> owner(raw);
+      dclg_element_view v{};
+      check(dclg_element_get(raw, &v));
+      Element item;
+      item.xpath = copy(v.xpath);
+      item.parent_xpath = copy(v.parent_xpath);
+      item.container_xpath = copy(v.container_xpath);
+      item.surface_xpath = copy(v.surface_xpath);
+      item.tag = copy(v.tag);
+      item.kind = copy(v.kind);
+      item.text = copy(v.text);
+      item.marker = copy(v.marker);
+      item.diagnostic = copy(v.diagnostic);
+      item.head = copy_head(v.head);
+      item.order = v.order;
+      item.page = v.page;
+      item.last_page = v.last_page;
+      item.ordinal = v.ordinal;
+      item.length = v.length;
+      item.is_virtual = v.is_virtual;
+      item.container_virtual = v.container_virtual;
+      item.truncated = v.truncated;
+      item.furniture = v.furniture;
+      if(v.has_bytes)
+        {
+          item.byte_range = std::pair{ v.byte_start, v.byte_end };
+        }
+      if(v.location_count)
+        {
+          item.locations.assign(v.locations, v.locations + v.location_count);
+          item.resolutions.assign(v.resolutions, v.resolutions + v.location_count);
+          item.bbox = BoundingBox{ v.bbox[0], v.bbox[1], v.bbox[2], v.bbox[3] };
+        }
+      item.runs.reserve(v.run_count);
+      for(std::size_t i = 0; i < v.run_count; ++i)
+        {
+          dclg_text_run run{};
+          check(dclg_element_run(raw, i, &run));
+          item.runs.push_back({ copy(run.xpath), run.start, run.end });
+        }
+      item.captions.reserve(v.caption_count);
+      for(std::size_t i = 0; i < v.caption_count; ++i)
+        {
+          dclg_span path{};
+          check(dclg_element_caption(raw, i, &path));
+          item.captions.push_back(copy(path));
+        }
+      return item;
+    }
+    inline dclg_element_filter selectors(const ElementFilter& f)
+    {
+      return { sizeof(dclg_element_filter),
+               span(f.within),
+               span(f.container),
+               span(f.tag),
+               span(f.kind),
+               f.start,
+               f.page,
+               f.limit.value_or(0),
+               f.max_text_chars.value_or(0),
+               f.limit.has_value(),
+               f.max_text_chars.has_value() };
+    }
+    template <class Handle, class Get>
+    inline std::vector<HeadingEntry> read_headings(Handle* handle, Get get, HeadingOptions opts)
+    {
+      dclg_heading_options options{ sizeof(options), opts.with_fields, opts.with_furniture,
+                                    opts.with_tables, opts.with_pictures };
+      dclg_headings* raw = nullptr;
+      check(get(handle, &options, &raw));
+      Owner<dclg_headings, dclg_headings_release> owner(raw);
+      std::size_t count = 0;
+      check(dclg_headings_count(raw, &count));
+      std::vector<HeadingEntry> entries;
+      entries.reserve(count);
+      for(std::size_t i = 0; i < count; ++i)
+        {
+          dclg_heading_view v{};
+          check(dclg_headings_get(raw, i, &v));
+          entries.push_back({ copy(v.xpath), copy(v.parent_xpath), copy(v.label), copy(v.target),
+                              copy(v.tag), v.level, v.depth, v.page, v.has_level != 0 });
+        }
+      return entries;
+    }
+  }
+  inline ElementCursor::ElementCursor(dclg_elements* owned) : handle(owned)
+  {
+  }
+  inline std::optional<Element> ElementCursor::next()
+  {
+    dclg_element* raw = nullptr;
+    detail::check(dclg_elements_next(handle.get(), &raw));
+    if(!raw)
+      {
+        return {};
+      }
+    return detail::element_result(raw);
+  }
+  inline ElementStatus ElementCursor::status() const
+  {
+    dclg_element_status v{};
+    detail::check(dclg_elements_info(handle.get(), &v));
+    return { v.document_id,
+             v.revision,
+             v.emitted,
+             v.next_start,
+             v.complete != 0,
+             v.traversal_truncated != 0,
+             v.text_truncated != 0,
+             detail::copy(v.diagnostic) };
+  }
+  inline void ElementCursor::resume(std::size_t limit)
+  {
+    detail::check(dclg_elements_resume(handle.get(), limit));
+  }
+  inline DocumentIndex::DocumentIndex(dclg_index* owned) : handle(owned)
+  {
+  }
+  inline IndexSummary DocumentIndex::info() const
+  {
+    dclg_index_summary v{};
+    detail::check(dclg_index_info(handle.get(), &v));
+    return { v.document_id, v.revision, v.count, v.bytes, v.thread_count, v.complete != 0 };
+  }
+  inline std::vector<std::string> DocumentIndex::diagnostics() const
+  {
+    dclg_index_summary v{};
+    detail::check(dclg_index_info(handle.get(), &v));
+    std::vector<std::string> result;
+    for(std::size_t i = 0; i < v.diagnostic_count; ++i)
+      {
+        dclg_span s{};
+        detail::check(dclg_index_diagnostic(handle.get(), i, &s));
+        result.push_back(detail::copy(s));
+      }
+    return result;
+  }
+  inline Element DocumentIndex::at(std::string_view xpath, bool is_virtual) const
+  {
+    dclg_element* raw = nullptr;
+    detail::check(dclg_index_at(handle.get(), detail::span(xpath), is_virtual, &raw));
+    return detail::element_result(raw);
+  }
+  inline bool DocumentIndex::span_matches(std::string_view xpath, std::size_t begin,
+                                          std::size_t end, std::string_view value,
+                                          bool is_virtual) const
+  {
+    std::uint8_t match = 0;
+    detail::check(dclg_index_span_matches(handle.get(), detail::span(xpath), is_virtual, begin, end,
+                                          detail::span(value), &match));
+    return match != 0;
+  }
+  inline ElementCursor DocumentIndex::iter_elements(const ElementFilter& filter) const
+  {
+    dclg_elements* raw = nullptr;
+    auto options = detail::selectors(filter);
+    detail::check(dclg_index_elements(handle.get(), &options, &raw));
+    return ElementCursor(raw);
+  }
+  inline std::vector<HeadingEntry> DocumentIndex::headings(HeadingOptions options) const
+  {
+    return detail::read_headings(handle.get(), dclg_index_headings, options);
+  }
+  inline LogicalThread DocumentIndex::thread(std::size_t i) const
+  {
+    dclg_thread_view v{};
+    detail::check(dclg_index_thread(handle.get(), i, &v));
+    LogicalThread result{ detail::copy(v.host), detail::copy(v.text), v.thread_id, v.first_page,
+                          v.last_page,          v.consistent != 0,    {} };
+    result.fragments.reserve(v.count);
+    for(std::size_t j = 0; j < v.count; ++j)
+      {
+        dclg_fragment_view f{};
+        detail::check(dclg_index_fragment(handle.get(), i, j, &f));
+        result.fragments.push_back({ detail::copy(f.xpath), f.order, f.page, f.is_virtual != 0 });
+      }
+    return result;
+  }
+  inline LogicalThread DocumentIndex::thread_at(std::string_view host, std::size_t id) const
+  {
+    std::size_t i = 0;
+    detail::check(dclg_index_thread_at(handle.get(), detail::span(host), id, &i));
+    return thread(i);
+  }
+  inline std::vector<LogicalThread> DocumentIndex::threads() const
+  {
+    std::vector<LogicalThread> result;
+    auto count = info().thread_count;
+    result.reserve(count);
+    for(std::size_t i = 0; i < count; ++i)
+      {
+        result.push_back(thread(i));
+      }
+    return result;
+  }
+
+  // Copies retain the same mutable document. Serialize calls across all aliases.
   class DoclangDocument
   {
   public:
@@ -698,6 +1064,9 @@ namespace doclang
     std::string insert_before(std::string_view xpath, const Node& content);
     std::string insert_after(std::string_view xpath, const Node& content);
     std::string replace(std::string_view xpath, const Node& content);
+    DocumentIndex document_index(IndexLimits limits = {}) const;
+    ElementCursor iter_elements(const ElementFilter& filter = {}) const;
+    std::vector<HeadingEntry> headings(HeadingOptions options = {}) const;
     std::size_t revision() const;
     ElementHead element_head(std::string_view xpath) const;
     std::size_t heading_level(std::string_view xpath) const;
@@ -1037,6 +1406,33 @@ namespace doclang
     detail::check(dclg_document_replace(get(), detail::span(xpath), content.get(), &out));
     return detail::string_result(out);
   }
+  inline DocumentIndex DoclangDocument::document_index(IndexLimits limits) const
+  {
+    dclg_index_limits opts{};
+    detail::check(dclg_index_limits_init(sizeof(opts), &opts));
+    if(limits.max_bytes)
+      {
+        opts.max_bytes = *limits.max_bytes;
+      }
+    if(limits.max_elements)
+      {
+        opts.max_elements = *limits.max_elements;
+      }
+    dclg_index* raw = nullptr;
+    detail::check(dclg_document_index(get(), &opts, &raw));
+    return DocumentIndex(raw);
+  }
+  inline ElementCursor DoclangDocument::iter_elements(const ElementFilter& filter) const
+  {
+    dclg_elements* raw = nullptr;
+    auto options = detail::selectors(filter);
+    detail::check(dclg_document_elements(get(), &options, &raw));
+    return ElementCursor(raw);
+  }
+  inline std::vector<HeadingEntry> DoclangDocument::headings(HeadingOptions options) const
+  {
+    return detail::read_headings(get(), dclg_document_headings, options);
+  }
   inline std::size_t DoclangDocument::revision() const
   {
     std::size_t value = 0;
@@ -1050,29 +1446,7 @@ namespace doclang
     detail::Owner<dclg_head, dclg_head_release> owner(raw);
     dclg_head_view view{};
     detail::check(dclg_head_get(raw, &view));
-    ElementHead result;
-    if(view.heading_level)
-      {
-        result.heading_level = view.heading_level;
-      }
-    result.has_level = view.has_level;
-    if(view.thread_id)
-      {
-        result.thread_id = view.thread_id;
-      }
-    result.has_label = view.has_label;
-    result.label = detail::copy(view.label);
-    result.has_layer = view.has_layer;
-    result.content_layer = detail::copy(view.content_layer);
-    if(view.has_source_uri)
-      {
-        result.source_uri = detail::copy(view.source_uri);
-      }
-    if(view.has_description)
-      {
-        result.description = detail::copy(view.description);
-      }
-    return result;
+    return detail::copy_head(view);
   }
   inline std::size_t DoclangDocument::heading_level(std::string_view xpath) const
   {

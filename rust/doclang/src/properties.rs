@@ -56,6 +56,26 @@ pub struct EditReport {
     pub changes: Vec<Change>,
     data: Owned<sys::dclg_changes>,
 }
+/// SAFETY: all view spans must be valid through this copy.
+pub(crate) unsafe fn copy_head(h: sys::dclg_head_view) -> Result<ElementHead> {
+    unsafe {
+        Ok(ElementHead {
+            heading_level: (h.heading_level != 0).then_some(h.heading_level),
+            has_level: h.has_level != 0,
+            label: text(h.label)?,
+            has_label: h.has_label != 0,
+            description: (h.has_description != 0)
+                .then(|| text(h.description))
+                .transpose()?,
+            thread_id: (h.thread_id != 0).then_some(h.thread_id),
+            source_uri: (h.has_source_uri != 0)
+                .then(|| text(h.source_uri))
+                .transpose()?,
+            content_layer: text(h.content_layer)?,
+            has_layer: h.has_layer != 0,
+        })
+    }
+}
 impl DoclangDocument {
     pub fn revision(&self) -> Result<usize> {
         Ok(output!(dclg_document_revision(self.ptr())))
@@ -67,23 +87,7 @@ impl DoclangDocument {
         );
         let h = output!(dclg_head_get(head.ptr()));
         // SAFETY: head owns every span throughout this copy.
-        unsafe {
-            Ok(ElementHead {
-                heading_level: (h.heading_level != 0).then_some(h.heading_level),
-                has_level: h.has_level != 0,
-                label: text(h.label)?,
-                has_label: h.has_label != 0,
-                description: (h.has_description != 0)
-                    .then(|| text(h.description))
-                    .transpose()?,
-                thread_id: (h.thread_id != 0).then_some(h.thread_id),
-                source_uri: (h.has_source_uri != 0)
-                    .then(|| text(h.source_uri))
-                    .transpose()?,
-                content_layer: text(h.content_layer)?,
-                has_layer: h.has_layer != 0,
-            })
-        }
+        unsafe { copy_head(h) }
     }
     pub fn heading_level(&self, xpath: &str) -> Result<usize> {
         self.element_head(xpath)?

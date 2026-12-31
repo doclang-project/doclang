@@ -3,6 +3,38 @@ use doclang::*;
 use serde_json::{json, Value};
 use std::path::Path;
 
+#[test]
+fn shared_index() -> Result<()> {
+    let index = DoclangDocument::from_xml(include_str!("../../../tests/conformance/index.dclg"))?
+        .document_index()?;
+    let t = index.thread_at("text", 8)?;
+    assert_eq!(t.text, "alpha\nbeta");
+    assert_eq!(t.fragments[1].page, 2);
+    assert_eq!(
+        index.headings(HeadingOptions {
+            with_tables: true,
+            ..Default::default()
+        })?[1]
+            .label,
+        "Results"
+    );
+    let cell = index.virtual_at("/doclang[1]/surface[1]/table[1]/fcel[1]")?;
+    assert_eq!(cell.text, "42");
+    assert_eq!(cell.head.description.as_deref(), Some("Sample"));
+    assert_eq!(cell.locations[0], -2.0);
+    assert_eq!(cell.resolutions[0], 512.0);
+    let mut turns = index.iter_elements(ElementFilter {
+        kind: "turn",
+        page: Some(2),
+        ..Default::default()
+    })?;
+    let turn = turns.next().unwrap()?;
+    assert_eq!(turn.text, "Hello");
+    assert_eq!(turn.marker, "Narrator");
+    assert!(turns.next().is_none());
+    Ok(())
+}
+
 const ROOT: &str = "/doclang[1]";
 const BODY: &str = "<doclang><text>A</text></doclang>";
 
@@ -452,6 +484,31 @@ fn annex_and_readings() -> Result<()> {
         ))?;
         assert_eq!(archive.document().at(path, "text")?, fields[2]);
         let doc = archive.document();
+        let verify = |doc: &DoclangDocument| -> Result<()> {
+            let index = doc.document_index()?;
+            let current = index.at(path)?;
+            assert!(index.info()?.complete && index.diagnostics()?.is_empty());
+            assert_eq!(current.text, fields[2]);
+            assert!(index.span_matches(path, 0..current.length, &fields[2], false)?);
+            assert_eq!(
+                doc.headings(HeadingOptions::default())?,
+                index.headings(HeadingOptions::default())?
+            );
+            let mut runs = Vec::new();
+            for r in current.runs {
+                let tag = if r.xpath == path {
+                    "self".to_owned()
+                } else {
+                    index.at(&r.xpath)?.tag
+                };
+                runs.push(format!("{tag}:{}-{}", r.start, r.end));
+            }
+            assert_eq!(runs.join(","), fields[3]);
+            Ok(())
+        };
+        verify(doc)?;
+        let old = doc.document_index()?;
+        let mut live = doc.iter_elements(ElementFilter::default())?;
         let original = doc.xml()?;
         let revision = doc.revision()?;
         assert_eq!(canonical_path("/d:doclang/d:heading[1]")?, path);
@@ -470,6 +527,20 @@ fn annex_and_readings() -> Result<()> {
             },
         )?;
         assert!(report.has_inverse);
+        verify(doc)?;
+        assert_eq!(
+            live.next().unwrap().unwrap_err().kind(),
+            ErrorKind::StaleCursor
+        );
+        let mut cursor = old.iter_elements(ElementFilter {
+            limit: Some(1),
+            ..Default::default()
+        })?;
+        drop(old);
+        assert_eq!(cursor.next().unwrap()?.tag, "doclang");
+        assert!(cursor.next().is_none() && cursor.status()?.traversal_truncated);
+        cursor.resume(1)?;
+        assert_eq!(cursor.next().unwrap()?.text, fields[2]);
         assert_eq!(report.changes.len(), 2);
         assert_eq!(report.changes[0].property, EditProperty::HeadingLevel);
         assert_eq!(report.changes[0].before, None);
@@ -481,6 +552,7 @@ fn annex_and_readings() -> Result<()> {
             .changes
             .is_empty());
         doc.undo(&report)?;
+        verify(doc)?;
         assert!(doc.undo(&report).is_err());
         assert!(doc
             .apply_edits(&[edits[1], edits[1]], EditOptions::default())
@@ -488,14 +560,17 @@ fn annex_and_readings() -> Result<()> {
         assert_eq!(doc.xml()?, original);
         assert_eq!(doc.revision()?, revision + 2);
         doc.set_label(path, Some(""))?;
+        verify(doc)?;
         assert_eq!(doc.at(path, "text")?, fields[2]);
         doc.set_label(path, None)?;
+        verify(doc)?;
         assert_eq!(doc.at(path, "text")?, fields[2]);
         archive.document().set_heading_level(path, 3)?;
         assert!(archive.create_toc(TocOptions::default())?);
         for _ in 0..2 {
             let buf = archive.write_bytes(WriteOptions::default())?;
             archive.read_bytes(buf.as_bytes(), None)?;
+            verify(archive.document())?;
             assert_eq!(archive.document().at(path, "text")?, fields[2]);
             assert_eq!(
                 archive

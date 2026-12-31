@@ -108,7 +108,7 @@ namespace doclang::native
   }
   struct head_nodes
   {
-    pugi::xml_node label, thread, xref, href, layer, description, summary, custom, body,
+    pugi::xml_node label, thread, xref, href, layer, location, description, summary, custom, body,
         before_description;
     bool ambiguous = false;
   };
@@ -155,6 +155,10 @@ namespace doclang::native
         }
       else if(name == "location")
         {
+          if(!nodes.location)
+            {
+              nodes.location = n;
+            }
           mark(5);
         }
       else if(name == "caption")
@@ -245,7 +249,7 @@ namespace doclang::native
 
     /* reading */
     explicit block_reader(bool origins);
-    void consume(pugi::xml_node first, pugi::xml_node end = {});
+    void consume(pugi::xml_node first, pugi::xml_node end = {}, bool inline_only = false);
     reading finish();
 
   private:
@@ -316,7 +320,7 @@ namespace doclang::native
         s.remove_prefix(n);
       }
   }
-  inline void block_reader::consume(pugi::xml_node first, pugi::xml_node end)
+  inline void block_reader::consume(pugi::xml_node first, pugi::xml_node end, bool inline_only)
   {
     for(auto child = first; child && child != end; child = child.next_sibling())
       {
@@ -324,8 +328,8 @@ namespace doclang::native
           {
             characters(child);
           }
-        else if(child.type() == pugi::node_element && raw_text_host(child.name())
-                && !head_property(child.name()))
+        else if(child.type() == pugi::node_element && (!inline_only || is_inline(child.name()))
+                && raw_text_host(child.name()) && !head_property(child.name()))
           {
             consume(child.first_child());
           }
@@ -343,19 +347,8 @@ namespace doclang::native
     return reader.finish();
   }
   inline bool cue_prefix(std::string_view name);
-  inline reading read_virtual(pugi::xml_node marker, pugi::xml_node end, bool origins = true)
+  inline pugi::xml_node virtual_start(pugi::xml_node marker, pugi::xml_node end)
   {
-    block_reader reader(origins);
-    // Early producers put item text inside ldiv, after the marker.
-    if(std::string_view(marker.name()) == "ldiv")
-      {
-        auto child = marker.first_child();
-        if(child && std::string_view(child.name()) == "marker")
-          {
-            child = child.next_sibling();
-          }
-        reader.consume(child);
-      }
     auto first = marker.next_sibling();
     if(std::string_view(marker.name()) == "bdiv")
       {
@@ -366,7 +359,30 @@ namespace doclang::native
             first = first.next_sibling();
           }
       }
-    reader.consume(first, end);
+    return first;
+  }
+  inline bool virtual_boundary(std::string_view host, std::string_view tag)
+  {
+    return (is_grid(host) && (is_table_cell_marker(tag) || tag == "nl"))
+           || (host == "list" && tag == "ldiv")
+           || (host == "track" && (tag == "bdiv" || tag == "voice"));
+  }
+  inline reading read_virtual(pugi::xml_node marker, pugi::xml_node end, bool origins = true,
+                              bool inline_only = false)
+  {
+    block_reader reader(origins);
+    // Early producers put item text inside ldiv, after the marker.
+    if(std::string_view(marker.name()) == "ldiv")
+      {
+        auto child = marker.first_child();
+        if(child && std::string_view(child.name()) == "marker")
+          {
+            child = child.next_sibling();
+          }
+        reader.consume(child, {}, inline_only);
+      }
+    auto first = virtual_start(marker, end);
+    reader.consume(first, end, inline_only);
     return reader.finish();
   }
   inline bool cue_prefix(std::string_view name)
@@ -386,9 +402,7 @@ namespace doclang::native
             continue;
           }
         const std::string_view name = n.name();
-        if((is_grid(tag) && (is_table_cell_marker(name) || name == "nl"))
-           || (tag == "list" && name == "ldiv")
-           || (tag == "track" && (name == "bdiv" || name == "voice")))
+        if(virtual_boundary(tag, name))
           {
             if(marker)
               {

@@ -17,6 +17,8 @@
 #include <string_view>
 #include <vector>
 
+#include <doclang/navigation.h>
+#include <set>
 #include <doclang/dclx_model.h>
 
 namespace doclang::native
@@ -74,7 +76,7 @@ namespace doclang::native
     const auto root = sidecar.root();
     for(const auto child : root.children())
       {
-        if(child.type() == pugi::node_pcdata and is_xml_whitespace(child.value()))
+        if(trivia(child))
           {
             continue;
           }
@@ -96,6 +98,7 @@ namespace doclang::native
   inline bool validate_toc_targets(const dclx_document& document, const dclg_document& sidecar,
                                    std::string& error)
   {
+    std::set<std::string, std::less<>> pending;
     for(const auto heading : sidecar.root().children("heading"))
       {
         const std::string uri = heading.child("href").attribute("uri").value();
@@ -119,16 +122,32 @@ namespace doclang::native
                 xpath += static_cast<char>(digit(uri[i + 1]) * 16 + digit(uri[i + 2]));
                 i += 2;
               }
-            else
+            else if(navigation::unreserved(static_cast<unsigned char>(uri[i])))
               {
                 xpath += uri[i];
               }
+            else
+              {
+                error = TOC_DCLG + " heading href must be a percent-encoded XPath fragment";
+                return false;
+              }
           }
-        if(not resolve_doclang_path(document.root(), xpath).found)
-          {
-            error = TOC_DCLG + " heading XPath does not resolve: " + xpath;
-            return false;
-          }
+        pending.insert(std::move(xpath));
+      }
+    // Resolve the entire set in one pass. This checks element paths (including
+    // extension metadata) and never accepts text(), relative or partial paths.
+    if(pending.empty())
+      {
+        return true;
+      }
+    navigation::walk(document.root(), [&](pugi::xml_node, const std::string& path) {
+      pending.erase(path);
+      return !pending.empty();
+    });
+    if(!pending.empty())
+      {
+        error = TOC_DCLG + " heading XPath does not resolve: " + *pending.begin();
+        return false;
       }
     return true;
   }

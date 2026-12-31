@@ -91,6 +91,7 @@ add_library(doclang_c SHARED
   src/capi/doclang.cpp
   src/capi/vocabulary.cpp
   src/capi/traversal.cpp
+  src/capi/index.cpp
   src/capi/editing.cpp
   src/capi/validation.cpp
   src/capi/dclx_document.cpp

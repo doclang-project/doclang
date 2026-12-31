@@ -209,7 +209,7 @@ namespace doclang::native
       }
     // Validate the candidate and its targets before replacing the existing TOC.
     created
-        = set(dclx_role::TABLE_OF_CONTENTS, toc_detail::build(root(), with_tables, with_pictures));
+        = set(dclx_role::TABLE_OF_CONTENTS, toc_detail::build(*this, with_tables, with_pictures));
     return created;
   }
 

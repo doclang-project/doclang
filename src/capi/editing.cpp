@@ -206,24 +206,7 @@ extern "C"
   {
     return call([&] {
       auto& v = output(out);
-      auto& data = required(head).data;
-      v.label = view(data.label);
-      v.has_label = data.has_label;
-      v.heading_level = data.heading ? data.level : 0;
-      v.has_level = data.has_level;
-      v.content_layer = view(data.layer);
-      v.has_layer = data.has_layer;
-      v.thread_id = data.thread.value_or(0);
-      if(data.description)
-        {
-          v.has_description = 1;
-          v.description = view(*data.description);
-        }
-      if(data.src)
-        {
-          v.has_source_uri = 1;
-          v.source_uri = view(*data.src);
-        }
+      v = head_view(required(head).data);
     });
   }
   void dclg_head_release(dclg_head* head)

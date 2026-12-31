@@ -418,9 +418,144 @@ namespace
         });
   }
 
+  template <class T>
+  ElementCursor iterate_elements(const T& doc, std::optional<std::size_t> page,
+                                 const std::string& tag, const std::string& kind,
+                                 const std::string& within, const std::string& container,
+                                 std::size_t start, std::optional<std::size_t> limit,
+                                 std::optional<std::size_t> max_text_chars)
+  {
+    if(page && !*page)
+      {
+        throw nb::value_error("page numbers start at one");
+      }
+    return doc.iter_elements(
+        { within, container, tag, kind, start, page.value_or(0), limit, max_text_chars });
+  }
+  template <class T>
+  std::vector<HeadingEntry> query_headings(const T& doc, bool with_fields, bool with_furniture,
+                                           bool with_tables, bool with_pictures)
+  {
+    return doc.headings({ with_fields, with_furniture, with_tables, with_pictures });
+  }
+  void bind_index(nb::module_& m)
+  {
+    nb::class_<TextRun>(m, "TextRun")
+        .def(nb::self == nb::self)
+        .def_ro("xpath", &TextRun::xpath)
+        .def_ro("start", &TextRun::start)
+        .def_ro("end", &TextRun::end);
+    nb::class_<ElementStatus>(m, "ElementStatus")
+        .def(nb::self == nb::self)
+        .def_ro("document_id", &ElementStatus::document_id)
+        .def_ro("revision", &ElementStatus::revision)
+        .def_ro("emitted", &ElementStatus::emitted)
+        .def_ro("next_start", &ElementStatus::next_start)
+        .def_ro("complete", &ElementStatus::complete)
+        .def_ro("traversal_truncated", &ElementStatus::traversal_truncated)
+        .def_ro("text_truncated", &ElementStatus::text_truncated)
+        .def_ro("diagnostic", &ElementStatus::diagnostic);
+    nb::class_<HeadingEntry>(m, "HeadingEntry")
+        .def(nb::self == nb::self)
+        .def_ro("xpath", &HeadingEntry::xpath)
+        .def_ro("parent_xpath", &HeadingEntry::parent_xpath)
+        .def_ro("label", &HeadingEntry::label)
+        .def_ro("target", &HeadingEntry::target)
+        .def_ro("tag", &HeadingEntry::tag)
+        .def_ro("level", &HeadingEntry::level)
+        .def_ro("depth", &HeadingEntry::depth)
+        .def_ro("page", &HeadingEntry::page)
+        .def_ro("has_level", &HeadingEntry::has_level);
+    nb::class_<Fragment>(m, "Fragment")
+        .def(nb::self == nb::self)
+        .def_ro("xpath", &Fragment::xpath)
+        .def_ro("order", &Fragment::order)
+        .def_ro("page", &Fragment::page)
+        .def_ro("is_virtual", &Fragment::is_virtual);
+    nb::class_<LogicalThread>(m, "LogicalThread")
+        .def(nb::self == nb::self)
+        .def_ro("host", &LogicalThread::host)
+        .def_ro("text", &LogicalThread::text)
+        .def_ro("thread_id", &LogicalThread::thread_id)
+        .def_ro("first_page", &LogicalThread::first_page)
+        .def_ro("last_page", &LogicalThread::last_page)
+        .def_ro("consistent", &LogicalThread::consistent)
+        .def_ro("fragments", &LogicalThread::fragments);
+    nb::class_<Element>(m, "Element")
+        .def(nb::self == nb::self)
+        .def_ro("xpath", &Element::xpath)
+        .def_ro("parent_xpath", &Element::parent_xpath)
+        .def_ro("container_xpath", &Element::container_xpath)
+        .def_ro("surface_xpath", &Element::surface_xpath)
+        .def_ro("tag", &Element::tag)
+        .def_ro("kind", &Element::kind)
+        .def_ro("text", &Element::text)
+        .def_ro("marker", &Element::marker)
+        .def_ro("diagnostic", &Element::diagnostic)
+        .def_ro("order", &Element::order)
+        .def_ro("page", &Element::page)
+        .def_ro("last_page", &Element::last_page)
+        .def_ro("ordinal", &Element::ordinal)
+        .def_ro("length", &Element::length)
+        .def_ro("is_virtual", &Element::is_virtual)
+        .def_ro("container_virtual", &Element::container_virtual)
+        .def_ro("truncated", &Element::truncated)
+        .def_ro("furniture", &Element::furniture)
+        .def_ro("byte_range", &Element::byte_range)
+        .def_ro("locations", &Element::locations)
+        .def_ro("resolutions", &Element::resolutions)
+        .def_prop_ro("bbox", [](const Element& e) { return box(e.bbox); })
+        .def_ro("runs", &Element::runs)
+        .def_ro("captions", &Element::captions)
+        .def_prop_ro("head", [](const Element& e) { return head_row(e.head); })
+        .def_prop_ro("heading_level", [](const Element& e) { return e.head.heading_level; })
+        .def_prop_ro("thread_id", [](const Element& e) { return e.head.thread_id; })
+        .def_prop_ro("has_level", [](const Element& e) { return e.head.has_level; })
+        .def_prop_ro("has_label", [](const Element& e) { return e.head.has_label; })
+        .def_prop_ro("has_layer", [](const Element& e) { return e.head.has_layer; })
+        .def_prop_ro("label", [](const Element& e) { return e.head.label; })
+        .def_prop_ro("content_layer", [](const Element& e) { return e.head.content_layer; })
+        .def_prop_ro("description", [](const Element& e) { return e.head.description; })
+        .def_prop_ro("source_uri", [](const Element& e) { return e.head.source_uri; });
+    nb::class_<ElementCursor>(m, "ElementCursor")
+        .def(
+            "__iter__", [](ElementCursor& c) -> ElementCursor& { return c; },
+            nb::rv_policy::reference)
+        .def("__next__",
+             [](ElementCursor& c) {
+               auto item = c.next();
+               if(!item)
+                 {
+                   throw nb::stop_iteration();
+                 }
+               return std::move(*item);
+             })
+        .def("status", &ElementCursor::status)
+        .def("resume", &ElementCursor::resume, "limit"_a);
+    nb::class_<DocumentIndex>(m, "DocumentIndex")
+        .def_prop_ro("document_id", [](const DocumentIndex& d) { return d.info().document_id; })
+        .def_prop_ro("revision", [](const DocumentIndex& d) { return d.info().revision; })
+        .def_prop_ro("count", [](const DocumentIndex& d) { return d.info().count; })
+        .def_prop_ro("bytes", [](const DocumentIndex& d) { return d.info().bytes; })
+        .def_prop_ro("complete", [](const DocumentIndex& d) { return d.info().complete; })
+        .def_prop_ro("diagnostics", [](const DocumentIndex& d) { return d.diagnostics(); })
+        .def("at", &DocumentIndex::at, "xpath"_a, nb::kw_only(), "is_virtual"_a = false)
+        .def("span_matches", &DocumentIndex::span_matches, "xpath"_a, "begin"_a, "end"_a, "value"_a,
+             nb::kw_only(), "is_virtual"_a = false)
+        .def("threads", &DocumentIndex::threads)
+        .def("thread_at", &DocumentIndex::thread_at, "host"_a, "thread_id"_a)
+        .def("iter_elements", &iterate_elements<DocumentIndex>, nb::kw_only(),
+             "page"_a = nb::none(), "tag"_a = "", "kind"_a = "", "within"_a = "",
+             "container"_a = "", "start"_a = 0, "limit"_a = nb::none(),
+             "max_text_chars"_a = nb::none())
+        .def("headings", &query_headings<DocumentIndex>, nb::kw_only(), "with_fields"_a = false,
+             "with_furniture"_a = false, "with_tables"_a = false, "with_pictures"_a = false);
+  }
+
   void bind_document(nb::module_& m)
   {
     bind_edits(m);
+    bind_index(m);
     nb::class_<Cursor>(m, "_DoclangIterator")
         .def(
             "__iter__", [](Cursor& c) -> Cursor& { return c; }, nb::rv_policy::reference)
@@ -462,6 +597,19 @@ namespace
         .def("insert_after", &DoclangDocument::insert_after, "sibling_xpath"_a, "node"_a)
         .def("node_at", &DoclangDocument::node_at, "xpath"_a)
         .def("replace", &DoclangDocument::replace, "xpath"_a, "node"_a)
+        .def("iter_elements", &iterate_elements<DoclangDocument>, nb::kw_only(),
+             "page"_a = nb::none(), "tag"_a = "", "kind"_a = "", "within"_a = "",
+             "container"_a = "", "start"_a = 0, "limit"_a = nb::none(),
+             "max_text_chars"_a = nb::none())
+        .def("headings", &query_headings<DoclangDocument>, nb::kw_only(), "with_fields"_a = false,
+             "with_furniture"_a = false, "with_tables"_a = false, "with_pictures"_a = false)
+        .def(
+            "document_index",
+            [](const DoclangDocument& d, std::optional<std::size_t> max_elements,
+               std::optional<std::size_t> max_bytes) {
+              return d.document_index({ max_elements, max_bytes });
+            },
+            nb::kw_only(), "max_elements"_a = nb::none(), "max_bytes"_a = nb::none())
         .def("revision", &DoclangDocument::revision)
         .def(
             "element_head",

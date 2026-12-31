@@ -521,6 +521,298 @@ pub struct dclg_head_view {
     pub has_layer: u8,
     pub has_source_uri: u8,
 }
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_index {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_element {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_elements {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_headings {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_index_limits {
+    pub struct_size: usize,
+    pub max_elements: usize,
+    pub max_bytes: usize,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_index_summary {
+    pub document_id: u64,
+    pub revision: usize,
+    pub count: usize,
+    pub bytes: usize,
+    pub thread_count: usize,
+    pub diagnostic_count: usize,
+    pub complete: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_element_view {
+    pub xpath: dclg_span,
+    pub parent_xpath: dclg_span,
+    pub container_xpath: dclg_span,
+    pub surface_xpath: dclg_span,
+    pub tag: dclg_span,
+    pub kind: dclg_span,
+    pub text: dclg_span,
+    pub marker: dclg_span,
+    pub diagnostic: dclg_span,
+    pub head: dclg_head_view,
+    pub order: usize,
+    pub page: usize,
+    pub last_page: usize,
+    pub ordinal: usize,
+    pub length: usize,
+    pub byte_start: usize,
+    pub byte_end: usize,
+    pub run_count: usize,
+    pub caption_count: usize,
+    pub location_count: usize,
+    pub locations: [f64; 8usize],
+    pub resolutions: [f64; 8usize],
+    pub bbox: [f32; 4usize],
+    pub is_virtual: u8,
+    pub container_virtual: u8,
+    pub truncated: u8,
+    pub has_bytes: u8,
+    pub furniture: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_text_run {
+    pub xpath: dclg_span,
+    pub start: usize,
+    pub end: usize,
+}
+unsafe extern "C" {
+    pub fn dclg_index_limits_init(size: usize, out: *mut dclg_index_limits) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_index(
+        doc: *const dclg_document,
+        limits: *const dclg_index_limits,
+        out: *mut *mut dclg_index,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_index_info(index: *const dclg_index, out: *mut dclg_index_summary) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_index_diagnostic(
+        index: *const dclg_index,
+        i: usize,
+        out: *mut dclg_span,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_index_at(
+        index: *const dclg_index,
+        xpath: dclg_span,
+        is_virtual: u8,
+        out: *mut *mut dclg_element,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_index_span_matches(
+        index: *const dclg_index,
+        xpath: dclg_span,
+        is_virtual: u8,
+        begin: usize,
+        end: usize,
+        value: dclg_span,
+        out: *mut u8,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_index_release(index: *mut dclg_index);
+}
+unsafe extern "C" {
+    pub fn dclg_element_get(
+        element: *const dclg_element,
+        out: *mut dclg_element_view,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_element_run(
+        element: *const dclg_element,
+        i: usize,
+        out: *mut dclg_text_run,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_element_caption(
+        element: *const dclg_element,
+        i: usize,
+        out: *mut dclg_span,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_element_release(element: *mut dclg_element);
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_element_filter {
+    pub struct_size: usize,
+    pub within: dclg_span,
+    pub container: dclg_span,
+    pub tag: dclg_span,
+    pub kind: dclg_span,
+    pub start: usize,
+    pub page: usize,
+    pub limit: usize,
+    pub max_text_chars: usize,
+    pub has_limit: u8,
+    pub has_max_text_chars: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_element_status {
+    pub document_id: u64,
+    pub revision: usize,
+    pub emitted: usize,
+    pub next_start: usize,
+    pub complete: u8,
+    pub traversal_truncated: u8,
+    pub text_truncated: u8,
+    pub diagnostic: dclg_span,
+}
+unsafe extern "C" {
+    pub fn dclg_document_elements(
+        doc: *const dclg_document,
+        filter: *const dclg_element_filter,
+        out: *mut *mut dclg_elements,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_index_elements(
+        index: *const dclg_index,
+        filter: *const dclg_element_filter,
+        out: *mut *mut dclg_elements,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_elements_next(
+        cursor: *mut dclg_elements,
+        out: *mut *mut dclg_element,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_elements_info(
+        cursor: *const dclg_elements,
+        out: *mut dclg_element_status,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_elements_resume(cursor: *mut dclg_elements, limit: usize) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_elements_release(cursor: *mut dclg_elements);
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_thread_view {
+    pub host: dclg_span,
+    pub text: dclg_span,
+    pub thread_id: usize,
+    pub first_page: usize,
+    pub last_page: usize,
+    pub count: usize,
+    pub consistent: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_fragment_view {
+    pub xpath: dclg_span,
+    pub order: usize,
+    pub page: usize,
+    pub is_virtual: u8,
+}
+unsafe extern "C" {
+    pub fn dclg_index_thread(
+        index: *const dclg_index,
+        i: usize,
+        out: *mut dclg_thread_view,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_index_thread_at(
+        index: *const dclg_index,
+        host: dclg_span,
+        id: usize,
+        out: *mut usize,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_index_fragment(
+        index: *const dclg_index,
+        i: usize,
+        j: usize,
+        out: *mut dclg_fragment_view,
+    ) -> dclg_status;
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_heading_options {
+    pub struct_size: usize,
+    pub with_fields: u8,
+    pub with_furniture: u8,
+    pub with_tables: u8,
+    pub with_pictures: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_heading_view {
+    pub xpath: dclg_span,
+    pub parent_xpath: dclg_span,
+    pub label: dclg_span,
+    pub target: dclg_span,
+    pub tag: dclg_span,
+    pub level: usize,
+    pub depth: usize,
+    pub page: usize,
+    pub has_level: u8,
+}
+unsafe extern "C" {
+    pub fn dclg_document_headings(
+        doc: *const dclg_document,
+        options: *const dclg_heading_options,
+        out: *mut *mut dclg_headings,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_index_headings(
+        index: *const dclg_index,
+        options: *const dclg_heading_options,
+        out: *mut *mut dclg_headings,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_headings_count(headings: *const dclg_headings, out: *mut usize) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_headings_get(
+        headings: *const dclg_headings,
+        i: usize,
+        out: *mut dclg_heading_view,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_headings_release(headings: *mut dclg_headings);
+}
 unsafe extern "C" {
     pub fn dclg_document_element_head(
         doc: *const dclg_document,

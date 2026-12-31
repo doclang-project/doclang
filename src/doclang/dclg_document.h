@@ -29,6 +29,10 @@
 namespace doclang::native
 {
 
+  struct source_positions;
+  class document_index;
+  struct index_limits;
+
   class dclg_document
   {
   public:
@@ -47,6 +51,8 @@ namespace doclang::native
     std::optional<doclang_version> version() const;
     std::string raw() const;
     std::size_t generation() const;
+    std::shared_ptr<const source_positions> positions(const index_limits& limits) const;
+    std::shared_ptr<const document_index> index(const index_limits& limits) const;
 
     pugi::xml_document& xml();
     const pugi::xml_document& xml() const;
@@ -106,6 +112,7 @@ namespace doclang::native
     /* edit tracking */
     void commit_xml(std::string candidate);
     void mark_edited() noexcept;
+    void advance_revision() noexcept;
 
     /* path helpers */
     pugi::xml_node require_element(std::string_view path) const;
@@ -122,6 +129,8 @@ namespace doclang::native
     std::string last_error;
     bool dirty = false;
     std::size_t edit_generation = 0;
+    mutable std::shared_ptr<const source_positions> cached_positions;
+    mutable std::shared_ptr<const document_index> cached_index;
   };
 
   inline dclg_document::dclg_document() = default;
@@ -202,7 +211,7 @@ namespace doclang::native
     xml_doc.reset();
     last_error.clear();
     dirty = false;
-    ++edit_generation;
+    advance_revision();
   }
 
   inline bool dclg_document::read(std::string_view dclg)
@@ -230,10 +239,17 @@ namespace doclang::native
     return true;
   }
 
+  inline void dclg_document::advance_revision() noexcept
+  {
+    cached_positions.reset();
+    cached_index.reset();
+    ++edit_generation;
+  }
+
   inline void dclg_document::mark_edited() noexcept
   {
     dirty = true;
-    ++edit_generation;
+    advance_revision();
     last_error.clear();
   }
 
@@ -431,7 +447,7 @@ namespace doclang::native
     raw_dclg = std::move(candidate);
     dirty = false;
     last_error.clear();
-    ++edit_generation;
+    advance_revision();
   }
   inline change_set dclg_document::apply_edits(std::span<const property_edit> edits,
                                                edit_options options)

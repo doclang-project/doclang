@@ -280,6 +280,127 @@ extern "C"
     size_t heading_level, thread_id;
     uint8_t has_level, has_label, has_description, has_layer, has_source_uri;
   } dclg_head_view;
+  /* Immutable semantic snapshots. The source document may be released or
+     changed while the snapshot is retained. Strings in a view borrow the
+     corresponding index, element, cursor or headings handle. */
+  typedef struct dclg_index dclg_index;
+  typedef struct dclg_element dclg_element;
+  typedef struct dclg_elements dclg_elements;
+  typedef struct dclg_headings dclg_headings;
+  typedef struct dclg_index_limits
+  {
+    size_t struct_size, max_elements, max_bytes;
+  } dclg_index_limits;
+  typedef struct dclg_index_summary
+  {
+    uint64_t document_id;
+    size_t revision, count, bytes, thread_count, diagnostic_count;
+    uint8_t complete;
+  } dclg_index_summary;
+  typedef struct dclg_element_view
+  {
+    dclg_span xpath, parent_xpath, container_xpath, surface_xpath, tag, kind, text, marker,
+        diagnostic;
+    dclg_head_view head;
+    /* Zero-based order and half-open raw byte range. Pages start at one.
+       length is the unclipped Unicode code-point count. Virtual ordinals
+       start at one. Their xpath identifies the physical delimiter. */
+    size_t order, page, last_page, ordinal, length, byte_start, byte_end;
+    size_t run_count, caption_count, location_count;
+    double locations[8], resolutions[8];
+    float bbox[4];
+    uint8_t is_virtual, container_virtual, truncated, has_bytes, furniture;
+  } dclg_element_view;
+  typedef struct dclg_text_run
+  {
+    dclg_span xpath;
+    size_t start, end;
+  } dclg_text_run;
+  DCLG_API dclg_status dclg_index_limits_init(size_t size, dclg_index_limits* out);
+  DCLG_API dclg_status dclg_document_index(const dclg_document* doc,
+                                           const dclg_index_limits* limits, dclg_index** out);
+  DCLG_API dclg_status dclg_index_info(const dclg_index* index, dclg_index_summary* out);
+  DCLG_API dclg_status dclg_index_diagnostic(const dclg_index* index, size_t i, dclg_span* out);
+  DCLG_API dclg_status dclg_index_at(const dclg_index* index, dclg_span xpath, uint8_t is_virtual,
+                                     dclg_element** out);
+  DCLG_API dclg_status dclg_index_span_matches(const dclg_index* index, dclg_span xpath,
+                                               uint8_t is_virtual, size_t begin, size_t end,
+                                               dclg_span value, uint8_t* out);
+  DCLG_API void dclg_index_release(dclg_index* index);
+  DCLG_API dclg_status dclg_element_get(const dclg_element* element, dclg_element_view* out);
+  DCLG_API dclg_status dclg_element_run(const dclg_element* element, size_t i, dclg_text_run* out);
+  DCLG_API dclg_status dclg_element_caption(const dclg_element* element, size_t i, dclg_span* out);
+  DCLG_API void dclg_element_release(dclg_element* element);
+
+  /* Null filter means unlimited. Non-null input requires struct_size.
+     Empty selectors and page zero match all. The two presence bits enable
+     explicit zero limits. start is the first global order to consider. */
+  typedef struct dclg_element_filter
+  {
+    size_t struct_size;
+    dclg_span within, container, tag, kind;
+    size_t start, page, limit, max_text_chars;
+    uint8_t has_limit, has_max_text_chars;
+  } dclg_element_filter;
+  typedef struct dclg_element_status
+  {
+    uint64_t document_id;
+    size_t revision, emitted, next_start;
+    uint8_t complete, traversal_truncated, text_truncated;
+    dclg_span diagnostic;
+  } dclg_element_status;
+  DCLG_API dclg_status dclg_document_elements(const dclg_document* doc,
+                                              const dclg_element_filter* filter,
+                                              dclg_elements** out);
+  DCLG_API dclg_status dclg_index_elements(const dclg_index* index,
+                                           const dclg_element_filter* filter, dclg_elements** out);
+  /* Success with null output indicates end or pause. Inspect status and
+     resume a paused iterator with a positive number of additional records. */
+  DCLG_API dclg_status dclg_elements_next(dclg_elements* cursor, dclg_element** out);
+  DCLG_API dclg_status dclg_elements_info(const dclg_elements* cursor, dclg_element_status* out);
+  DCLG_API dclg_status dclg_elements_resume(dclg_elements* cursor, size_t limit);
+  DCLG_API void dclg_elements_release(dclg_elements* cursor);
+
+  typedef struct dclg_thread_view
+  {
+    dclg_span host, text;
+    size_t thread_id, first_page, last_page, count;
+    uint8_t consistent;
+  } dclg_thread_view;
+  typedef struct dclg_fragment_view
+  {
+    dclg_span xpath;
+    size_t order, page;
+    uint8_t is_virtual;
+  } dclg_fragment_view;
+  DCLG_API dclg_status dclg_index_thread(const dclg_index* index, size_t i, dclg_thread_view* out);
+  DCLG_API dclg_status dclg_index_thread_at(const dclg_index* index, dclg_span host, size_t id,
+                                            size_t* out);
+  DCLG_API dclg_status dclg_index_fragment(const dclg_index* index, size_t i, size_t j,
+                                           dclg_fragment_view* out);
+
+  typedef struct dclg_heading_options
+  {
+    size_t struct_size;
+    uint8_t with_fields, with_furniture, with_tables, with_pictures;
+  } dclg_heading_options;
+  typedef struct dclg_heading_view
+  {
+    dclg_span xpath, parent_xpath, label, target, tag;
+    size_t level, depth, page;
+    uint8_t has_level;
+  } dclg_heading_view;
+  DCLG_API dclg_status dclg_document_headings(const dclg_document* doc,
+                                              const dclg_heading_options* options,
+                                              dclg_headings** out);
+  DCLG_API dclg_status dclg_index_headings(const dclg_index* index,
+                                           const dclg_heading_options* options,
+                                           dclg_headings** out);
+  DCLG_API dclg_status dclg_headings_count(const dclg_headings* headings, size_t* out);
+  DCLG_API dclg_status dclg_headings_get(const dclg_headings* headings, size_t i,
+                                         dclg_heading_view* out);
+  DCLG_API void dclg_headings_release(dclg_headings* headings);
+
   DCLG_API dclg_status dclg_document_element_head(const dclg_document* doc, dclg_span xpath,
                                                   dclg_head** out);
   DCLG_API dclg_status dclg_head_get(const dclg_head* head, dclg_head_view* out);
