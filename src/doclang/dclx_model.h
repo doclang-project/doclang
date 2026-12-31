@@ -163,7 +163,14 @@ namespace doclang::native
     /* original source */
     bool has_source() const;
     std::optional<std::pair<std::span<const std::byte>, std::string>> get_source() const;
-    bool set_source(std::span<const std::byte> data, std::string_view mimetype);
+    std::optional<source_info> source_metadata() const;
+    bool set_source(std::span<const std::byte> data, std::string_view mimetype,
+                    const std::optional<std::string>& name = {});
+    void bind_source(const std::string& part, const std::optional<std::string>& name = {});
+    void extract_source(const std::filesystem::path& destination) const;
+    std::vector<std::string> page_images() const;
+    std::optional<std::string> resolve_src(std::string_view uri) const;
+    void migrate_legacy_source();
     void clear_source();
 
     /* graph annotations */
@@ -225,7 +232,7 @@ namespace doclang::native
     /* write checks and state */
     void reset_generations();
     bool can_write(bool allow_stale_annotations, bool allow_stale_sidecars);
-    static bool protected_part(const std::string& path);
+    bool protected_part(const std::string& path) const;
 
   private:
 
@@ -254,66 +261,167 @@ namespace doclang::native
 
   inline dclx_document::dclx_document() = default;
 
+  inline std::optional<source_info> dclx_document::source_metadata() const
+  {
+    if(!has_archive())
+      {
+        return {};
+      }
+    return original_source(artifacts(), opc_model(artifacts()));
+  }
   inline bool dclx_document::has_source() const
   {
-    return has_archive() and artifacts().has(SOURCE_MIMETYPE) and artifacts().has(SOURCE_DOCUMENT);
+    return source_metadata().has_value();
   }
-
   inline std::optional<std::pair<std::span<const std::byte>, std::string>>
   dclx_document::get_source() const
   {
-    if(not has_archive())
+    auto source = source_metadata();
+    if(!source)
       {
-        return std::nullopt;
+        return {};
       }
-    std::string error;
-    if(not validate_source_parts(artifacts(), error))
+    auto data = artifacts().bytes(source->part);
+    if(!data)
       {
-        throw std::runtime_error(error);
+        throw std::runtime_error("cannot read source or verify CRC: " + source->part);
       }
-    if(not has_source())
-      {
-        return std::nullopt;
-      }
-    const auto data = artifacts().bytes(SOURCE_DOCUMENT);
-    if(not data)
-      {
-        throw std::runtime_error("could not read source/document");
-      }
-    return std::make_pair(*data, source_mimetype(artifacts()));
+    return std::make_pair(*data, source->mimetype);
   }
-
-  inline bool dclx_document::set_source(std::span<const std::byte> data, std::string_view mimetype)
+  inline void dclx_document::extract_source(const std::filesystem::path& destination) const
   {
-    if(not valid_source_mimetype(mimetype))
+    auto source = source_metadata();
+    if(!source)
       {
-        set_last_error("invalid source MIME type; expected type/subtype");
-        return false;
+        throw std::invalid_argument("archive has no original source");
       }
-    archive updated = has_archive() ? artifacts() : archive{};
-    std::string error;
-    if(not set_part_content_type(updated, SOURCE_MIMETYPE, "text/plain", error)
-       or not set_part_content_type(updated, SOURCE_DOCUMENT, mimetype, error))
-      {
-        set_last_error(error);
-        return false;
-      }
-    updated.set_text(SOURCE_MIMETYPE, mimetype);
-    updated.set_bytes(SOURCE_DOCUMENT, data);
-    set_archive(std::move(updated));
-    set_last_error("");
-    return true;
+    publish_file(destination,
+                 [&](std::ostream& out) { return artifacts().copy_part(source->part, out); });
   }
-
+  inline bool dclx_document::set_source(std::span<const std::byte> data, std::string_view mimetype,
+                                        const std::optional<std::string>& name)
+  {
+    try
+      {
+        if(!valid_source_mimetype(mimetype))
+          {
+            throw std::invalid_argument("invalid source MIME type, expected type/subtype");
+          }
+        archive updated = has_archive() ? artifacts() : archive{};
+        opc_model model(updated);
+        detach_original(updated, model, root());
+        auto part = suggested_part(mimetype, name);
+        const auto suffix = part.substr(6);
+        for(std::size_t i = 1; updated.has(part) || part_alias(updated, part); ++i)
+          {
+            part = "source." + std::to_string(i) + suffix;
+          }
+        updated.set_bytes(part, data);
+        model.declare(part, mimetype);
+        attach_original(updated, model, part, name);
+        set_archive(std::move(updated));
+        set_last_error("");
+        return true;
+      }
+    catch(const std::invalid_argument& e)
+      {
+        set_last_error(e.what());
+        return false;
+      }
+  }
+  inline void dclx_document::bind_source(const std::string& part,
+                                         const std::optional<std::string>& name)
+  {
+    if(!has_archive() || !archive::valid_path(part))
+      {
+        throw std::invalid_argument("missing or invalid source part");
+      }
+    auto updated = artifacts();
+    opc_model model(updated);
+    detach_original(updated, model, root(), part);
+    attach_original(updated, model, part, name);
+    set_archive(std::move(updated));
+  }
   inline void dclx_document::clear_source()
   {
+    if(!source_metadata())
+      {
+        return;
+      }
+    auto updated = artifacts();
+    opc_model model(updated);
+    detach_original(updated, model, root());
+    model.save(updated);
+    set_archive(std::move(updated));
+  }
+  inline std::optional<std::string> dclx_document::resolve_src(std::string_view uri) const
+  {
+    if(!has_archive() || external_iri(uri))
+      {
+        return {};
+      }
+    const auto target = uri.substr(0, uri.find_first_of("?#"));
+    if(target.empty())
+      {
+        return "document.xml";
+      }
+    auto path = resolve_part(artifacts(), target);
+    if(artifacts().has(path))
+      {
+        return path;
+      }
+    return {};
+  }
+  inline std::vector<std::string> dclx_document::page_images() const
+  {
+    std::map<std::size_t, std::string> pages;
     if(has_archive())
       {
-        artifacts().erase(SOURCE_MIMETYPE);
-        artifacts().erase(SOURCE_DOCUMENT);
-        remove_part_content_type(artifacts(), SOURCE_MIMETYPE);
-        remove_part_content_type(artifacts(), SOURCE_DOCUMENT);
+        for(const auto& part : artifacts().paths())
+          {
+            auto media = media_part(part);
+            if(media && media->kind == "pages" && media->valid)
+              {
+                if(!pages.emplace(media->number, part).second)
+                  {
+                    throw std::invalid_argument("ambiguous page image " + part);
+                  }
+              }
+          }
       }
+    std::vector<std::string> result;
+    for(auto& entry : pages)
+      {
+        result.push_back(entry.second);
+      }
+    return result;
+  }
+  inline void dclx_document::migrate_legacy_source()
+  {
+    if(!has_archive() || has_source())
+      {
+        throw std::invalid_argument("expected a legacy archive without a source relationship");
+      }
+    auto data = artifacts().bytes("source/document");
+    auto mime = artifacts().text("source/mimetype");
+    if(!data || !mime)
+      {
+        throw std::invalid_argument("expected both legacy source parts");
+      }
+    if(mime->ends_with("\r\n"))
+      {
+        mime->remove_suffix(2);
+      }
+    else if(mime->ends_with('\n') || mime->ends_with('\r'))
+      {
+        mime->remove_suffix(1);
+      }
+    if(!set_source(*data, *mime))
+      {
+        throw std::invalid_argument(get_last_error());
+      }
+    remove_part("source/document");
+    remove_part("source/mimetype");
   }
 
   inline void dclx_document::set_source_path(std::filesystem::path path)

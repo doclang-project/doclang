@@ -15,6 +15,13 @@ struct dclg_strings
   std::vector<std::string> names;
 };
 
+struct dclx_part_info
+{
+  native::source_info item;
+  native::archive::member entry;
+  bool stored;
+};
+
 struct dclx_document_report
 {
   native::dclx_report result;
@@ -253,6 +260,105 @@ extern "C"
   dclg_status dclx_document_has_annotations(const dclx_document* dclx, uint8_t* out)
   {
     return result(out, [&] { return dclx_of(dclx).has_annotations(); });
+  }
+  dclg_status dclx_document_source_info(const dclx_document* dclx, dclx_part_info** out)
+  {
+    return result(out, [&]() -> dclx_part_info* {
+      const auto& doc = dclx_of(dclx);
+      auto item = doc.source_metadata();
+      if(!item)
+        {
+          return nullptr;
+        }
+      const auto& zip = doc.artifacts();
+      return new dclx_part_info{ *item, zip.info(item->part).value(), zip.stored(item->part) };
+    });
+  }
+  dclg_status dclx_document_part_info(const dclx_document* dclx, dclg_span name,
+                                      dclx_part_info** out)
+  {
+    return result(out, [&]() -> dclx_part_info* {
+      const auto& doc = dclx_of(dclx);
+      const std::string path(text(name));
+      if(!native::archive::valid_path(path))
+        {
+          throw std::invalid_argument("invalid part path");
+        }
+      if(!doc.has_archive())
+        {
+          return nullptr;
+        }
+      const auto& zip = doc.artifacts();
+      auto member = zip.info(path);
+      if(!member)
+        {
+          return nullptr;
+        }
+      return new dclx_part_info{ { path, native::opc_model(zip).type(path), {}, {}, member->size },
+                                 *member,
+                                 zip.stored(path) };
+    });
+  }
+  dclg_status dclx_part_info_get(const dclx_part_info* info, dclx_part_view* out)
+  {
+    return call([&] {
+      auto& v = output(out);
+      const auto& data = required(info);
+      const auto& i = data.item;
+      v = { view(i.part),
+            view(i.mimetype),
+            i.name ? view(*i.name) : dclg_span{},
+            i.descriptor ? view(*i.descriptor) : dclg_span{},
+            i.size,
+            data.entry.compressed_size,
+            data.entry.crc,
+            data.entry.method,
+            i.name.has_value(),
+            i.descriptor.has_value(),
+            data.stored };
+    });
+  }
+  void dclx_part_info_release(dclx_part_info* info)
+  {
+    delete info;
+  }
+  dclg_status dclx_document_set_named_source(dclx_document* dclx, dclg_span data, dclg_span mime,
+                                             const dclg_span* name)
+  {
+    return call([&] {
+      auto& doc = dclx_of(dclx);
+      if(!doc.set_source(binary(data), bytes(mime),
+                         name ? std::optional<std::string>(text(*name)) : std::nullopt))
+        {
+          throw std::invalid_argument(doc.get_last_error());
+        }
+    });
+  }
+  dclg_status dclx_document_bind_source(dclx_document* dclx, dclg_span part, const dclg_span* name)
+  {
+    return call([&] {
+      dclx_of(dclx).bind_source(std::string(text(part)),
+                                name ? std::optional<std::string>(text(*name)) : std::nullopt);
+    });
+  }
+  dclg_status dclx_document_extract_source(const dclx_document* dclx, dclg_span path)
+  {
+    return call([&] { dclx_of(dclx).extract_source(file_path(path)); });
+  }
+  dclg_status dclx_document_migrate_legacy_source(dclx_document* dclx)
+  {
+    return call([&] { dclx_of(dclx).migrate_legacy_source(); });
+  }
+  dclg_status dclx_document_page_images(const dclx_document* dclx, dclg_strings** out)
+  {
+    return result(out, [&] { return new dclg_strings{ dclx_of(dclx).page_images() }; });
+  }
+  dclg_status dclx_document_resolve_src(const dclx_document* dclx, dclg_span uri, dclg_buffer** out)
+  {
+    return result(out, [&]() -> dclg_buffer* {
+      auto path = dclx_of(dclx).resolve_src(text(uri));
+      return path ? new dclg_buffer{ *path } : nullptr;
+    });
   }
   dclg_status dclx_document_has_source(const dclx_document* dclx, uint8_t* out)
   {

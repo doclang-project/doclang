@@ -75,13 +75,14 @@ def test_source_round_trip_and_clear(tmp_path, payload):
     assert doc.read_xml(XML)
     assert doc.has_source()
     assert doc.get_source() == (payload, "application/pdf")
-    assert doc.get_part_bytes("source/document") == payload
-    assert doc.get_part_text("source/mimetype") == "application/pdf"
+    assert doc.get_part_bytes("source.pdf") == payload
+    assert doc.source_info()["size"] == len(payload)
+    assert doc.source_info()["name"] is None
 
     data = doc.write_bytes()
     overrides = _overrides(data)
-    assert overrides["/source/document"] == "application/pdf"
-    assert overrides["/source/mimetype"] == "text/plain"
+    assert overrides["/source.pdf"] == "application/pdf"
+    assert "/source/mimetype" not in overrides
     restored = DocLangXDocument()
     assert restored.read_bytes(data)
     assert restored.get_source() == (payload, "application/pdf")
@@ -92,17 +93,17 @@ def test_source_round_trip_and_clear(tmp_path, payload):
 
     restored.set_source(b"replacement", "text/plain")
     assert restored.get_source() == (b"replacement", "text/plain")
-    assert _overrides(restored.write_bytes())["/source/document"] == "text/plain"
+    assert _overrides(restored.write_bytes())["/source.txt"] == "text/plain"
     restored.clear_source()
     restored.clear_source()
     assert not restored.has_source()
     assert restored.get_source() is None
     cleared = restored.write_bytes()
     with ZipFile(io.BytesIO(cleared)) as archive:
-        assert "source/document" not in archive.namelist()
-        assert "source/mimetype" not in archive.namelist()
-    assert "/source/document" not in _overrides(cleared)
-    assert "/source/mimetype" not in _overrides(cleared)
+        assert "source.pdf" not in archive.namelist()
+        assert "source.txt" not in archive.namelist()
+    assert "/source.pdf" not in _overrides(cleared)
+    assert "/source.txt" not in _overrides(cleared)
 
 
 def test_source_lifecycle_and_xml_only_boundary(tmp_path):
@@ -169,18 +170,24 @@ def test_invalid_source_update_is_atomic(mimetype):
         {"source/mimetype": b"application/pdf\n\n", "source/document": PAYLOAD},
     ],
 )
-def test_reader_rejects_malformed_source(parts):
+def test_legacy_attachments_are_opaque_until_explicit_migration(parts):
     doc = DocLangXDocument()
-    assert not doc.read_bytes(_archive(parts))
-    assert "source/" in doc.last_error()
+    assert doc.read_bytes(_archive(parts))
+    assert doc.get_source() is None
+    with pytest.raises(ValueError):
+        doc.migrate_legacy_source()
+    for part, value in parts.items():
+        assert doc.get_part_bytes(part) == value
 
 
 def test_source_line_ending_metadata_validation_and_archive_limits():
     data = _archive({"source/mimetype": b"application/pdf\r\n", "source/document": PAYLOAD})
     doc = DocLangXDocument()
     assert doc.read_bytes(data)
+    assert doc.get_source() is None
+    doc.migrate_legacy_source()
     assert doc.get_source() == (PAYLOAD, "application/pdf")
-    assert any(error["code"] == "invalid_source_type" for error in doc.validate_dclx()["errors"])
+    assert doc.get_part_bytes("source/document") is None
     repaired = doc.write_bytes()
     assert doc.read_bytes(repaired)
     assert doc.validate_dclx()["ok"]
@@ -189,9 +196,9 @@ def test_source_line_ending_metadata_validation_and_archive_limits():
     assert not doc.read_bytes(data, limits)
 
 
-@pytest.mark.parametrize("path", ["source/document", "source/mimetype"])
+@pytest.mark.parametrize("path", ["source.pdf", "source-metadata.xml"])
 def test_source_parts_require_dedicated_setter(path):
-    doc = DocLangXDocument()
+    doc = DocLangXDocument(XML, source=PAYLOAD, source_name="résumé.pdf", source_mimetype="application/pdf")
     with pytest.raises(ValueError, match="reserved"):
         doc.set_part_bytes(path, b"data", "text/plain")
     with pytest.raises(ValueError, match="reserved"):

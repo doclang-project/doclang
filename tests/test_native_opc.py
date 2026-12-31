@@ -1,0 +1,336 @@
+"""Independent OPC producer and cross-checks against the public Python packer."""
+
+from io import BytesIO
+from pathlib import Path
+from xml.etree import ElementTree as ET
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
+from zlib import crc32
+
+import pytest
+
+from doclang import DoclangXDocument, ValidationError, pack, validate
+
+FIXTURE = Path(__file__).parent / "conformance" / "original.dclx"
+TYPES = "[Content_Types].xml"
+RELS = "_rels/.rels"
+ORIGINAL = "assets/paper 1.pdf"
+META = "info/origin.xml"
+NAME = "Étude 1.pdf"
+PAYLOAD = b"%PDF-1.7\nA\0\xffB\r\n"
+OPC = "http://schemas.openxmlformats.org/package/2006/"
+ROLES = "http://doclang.ai/ns/package/2026/relationships/"
+NS = "http://doclang.ai/ns/package/2026/source-metadata"
+XML = '<doclang xmlns="https://www.doclang.ai/ns/v0" version="0.12"><heading>Example</heading></doclang>'
+H = "/doclang[1]/heading[1]"
+
+
+def parts():
+    return {
+        "document.xml": XML,
+        ORIGINAL: PAYLOAD,
+        TYPES: f"""<t:Types xmlns:t="{OPC}content-types">
+        <t:Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+        <t:Override PartName="/document.xml" ContentType="application/vnd.doclang.document+xml"/>
+        <t:Default Extension="PDF" ContentType="application/pdf"/>
+        <t:Default Extension="abc" ContentType="application/vnd.my-extension"/>
+        <t:Override PartName="/{META}" ContentType="application/vnd.doclang.source-metadata+xml"/>
+        </t:Types>""",
+        META: f'<m:source xmlns:m="{NS}" name="{NAME}"><extra xmlns="urn:extra">opaque</extra></m:source>',
+        RELS: f"""<r:Relationships xmlns:r="{OPC}relationships">
+        <r:Relationship Id="main" Type="{ROLES}document" Target="/document.xml"/>
+        <r:Relationship Id="rId1" Type="urn:extension" Target="other.abc"/>
+        <r:Relationship Id="orig" Type="{ROLES}source" Target="/assets/paper%201.pdf"/>
+        <r:Relationship Id="meta" Type="{ROLES}source-metadata" Target="{META}"/>
+        </r:Relationships>""",
+        "other.abc": b"\x00\x01\x02",
+    }
+
+
+def archive(values):
+    data = BytesIO()
+    with ZipFile(data, "w") as z:
+        z.comment = b"archive note"
+        for i, (name, payload) in enumerate(values.items()):
+            info = ZipInfo(name, (2020, 12, 30, 15, 22, i * 2))
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            info.comment = f"member {i}".encode()
+            info.extra = b"\xfe\xca\x02\x00ok"
+            info.compress_type = ZIP_STORED if name == "other.abc" else ZIP_DEFLATED
+            z.writestr(info, payload)
+    return data.getvalue()
+
+
+def test_original(tmp_path):
+    doc = DoclangXDocument()
+    assert doc.read(str(FIXTURE)), doc.last_error()
+    assert Path(doc.source_path()) == FIXTURE
+    with ZipFile(FIXTURE) as z:
+        assert {p: z.read(p) for p in z.namelist()} == {
+            k: v.encode() if isinstance(v, str) else v for k, v in parts().items()
+        }
+        size = z.getinfo(ORIGINAL).compress_size
+    expected = {
+        "part_path": ORIGINAL,
+        "mimetype": "application/pdf",
+        "size": len(PAYLOAD),
+        "name": NAME,
+        "metadata_path": META,
+        "compressed_size": size,
+        "crc32": crc32(PAYLOAD),
+        "compression_method": 8,
+    }
+    assert doc.source_info() == expected
+    assert doc.part_info(ORIGINAL)["size"] == len(PAYLOAD)
+    assert doc.part_info("other.abc")["mimetype"] == "application/vnd.my-extension"
+    assert doc.part_info("missing") is None
+    assert doc.resolve_src("assets/./paper%201.pdf?x#p2") == ORIGINAL
+    assert doc.resolve_src("file:///etc/data") is None
+    assert doc.resolve_src("https://example.org") is None
+    assert doc.resolve_src("absent.png") is None
+    with pytest.raises(ValueError):
+        doc.resolve_src("../unsafe")
+    output = tmp_path / "chosen"
+    doc.extract_source(str(output))
+    assert output.read_bytes() == PAYLOAD
+    output.write_bytes(b"preserve")
+    with pytest.raises((ValueError, RuntimeError)):
+        doc.extract_source(str(output))
+    assert output.read_bytes() == b"preserve"
+    assert doc.get_source() == (PAYLOAD, "application/pdf")
+    assert doc.validate_dclx()["ok"], doc.validate_dclx()
+    for path in (ORIGINAL, META):
+        with pytest.raises(ValueError):
+            doc.set_part_bytes(path, b"bad", "text/plain")
+        with pytest.raises(ValueError):
+            doc.remove_part(path)
+    doc.set_heading_level(H, 3)
+    saved = tmp_path / "copy.dclx"
+    assert doc.write(str(saved))
+    validate(saved)
+    with ZipFile(saved) as z:
+        assert z.read(ORIGINAL) == PAYLOAD
+        assert z.read(META) == parts()[META].encode()
+        assert z.read(RELS) == parts()[RELS].encode()
+        assert b"application/octet-stream" not in z.read(TYPES)
+    doc.clear_source()
+    assert doc.source_info() is None
+    assert doc.get_part_bytes(ORIGINAL) == PAYLOAD
+    doc.bind_source(ORIGINAL, name=NAME)
+    assert doc.get_source() == (PAYLOAD, "application/pdf")
+    with ZipFile(BytesIO(doc.write_bytes())) as z:
+        ids = {e.attrib["Id"]: e.attrib["Target"] for e in ET.fromstring(z.read(RELS))}
+        assert ids["main"] == "/document.xml" and ids["rId1"] == "other.abc"
+        assert len(ids) == 4
+
+
+@pytest.mark.parametrize(
+    ("name", "mime", "part"),
+    [
+        ("Révision.PDF", "application/pdf", "source.pdf"),
+        ("test.html", "text/html", "source.html"),
+        ("archive.tar.gz", "application/gzip", "source.tar.gz"),
+        ("no-extension", "application/x-unknown", "source"),
+        ("x.rels", "text/plain", "source"),
+        ("file.ogg", "video/ogg", "source.ogg"),
+        (None, "application/octet-stream", "source"),
+    ],
+)
+@pytest.mark.parametrize("payload", [b"", PAYLOAD])
+def test_interop(tmp_path, name, mime, part, payload):
+    xml = tmp_path / "input.dclg"
+    xml.write_text(XML, encoding="utf-8")
+    packed = tmp_path / "python.dclx"
+    pack(xml, output=packed, source=payload, source_name=name, source_mimetype=mime)
+    src = DoclangXDocument()
+    assert src.read(str(packed)), src.last_error()
+    for i, doc in enumerate([src, DoclangXDocument(XML, source=payload, source_name=name, source_mimetype=mime)]):
+        assert doc.get_source() == (payload, mime)
+        assert doc.source_info()["name"] == name
+        assert doc.source_info()["part_path"] == part
+        assert doc.source_info()["size"] == len(payload)
+        doc.set_heading_level(H, 2)
+        saved = tmp_path / f"native-{i}.dclx"
+        assert doc.write(str(saved)), doc.last_error()
+        validate(saved)
+        with ZipFile(saved) as z:
+            assert z.read(part) == payload
+            assert ET.fromstring(z.read("document.xml"))[0].attrib["level"] == "2"
+            assert (
+                next(e for e in ET.fromstring(z.read(RELS)) if e.attrib["Type"] == ROLES + "source").attrib["Target"]
+                == part
+            )
+            if name is not None:
+                assert ET.fromstring(z.read("source-metadata.xml")).attrib["name"] == name
+        assert doc.read(str(saved))
+        dest = tmp_path / f"extracted-{i}"
+        doc.extract_source(str(dest))
+        assert dest.read_bytes() == payload
+
+
+def test_override_and_unknown_name():
+    data = parts()
+    data[TYPES] = (
+        data[TYPES]
+        .replace("application/pdf", "text/plain")
+        .replace("</t:Types>", '<t:Override PartName="/assets/paper%201.pdf" ContentType="application/pdf"/></t:Types>')
+    )
+    data[META] = data[META].replace(f' name="{NAME}"', "")
+    doc = DoclangXDocument()
+    assert doc.read_bytes(archive(data)), doc.last_error()
+    assert doc.source_info()["name"] is None
+    assert doc.get_source() == (PAYLOAD, "application/pdf")
+    assert doc.read_bytes(doc.write_bytes())
+    assert doc.get_source() == (PAYLOAD, "application/pdf")
+    assert doc.get_part_bytes(META) == data[META].encode()
+
+
+@pytest.mark.parametrize(
+    ("path", "old", "new", "message"),
+    [
+        (RELS, "/assets/paper%201.pdf", "missing", "invalid_source_target"),
+        (RELS, "/assets/paper%201.pdf", "../assets/paper%201.pdf", "invalid_source_target"),
+        (RELS, "/assets/paper%201.pdf", "%2e%2e/assets/paper%201.pdf", "invalid_source_target"),
+        (RELS, "/assets/paper%201.pdf", "assets%2Fpaper%201.pdf", "invalid_source_target"),
+        (RELS, "/assets/paper%201.pdf", "https://example.org/assets/paper%201.pdf", "invalid_source_target"),
+        (RELS, 'Id="orig"', 'Id="orig" TargetMode="External"', "invalid_source_target"),
+        (RELS, 'Id="orig"', 'Id="main"', "relationship_id"),
+        (RELS, 'Type="urn:extension"', f'Type="{ROLES}source"', "duplicate_source_role"),
+        (RELS, 'Type="urn:extension"', f'Type="{ROLES}source-metadata"', "duplicate_source_role"),
+        (RELS, 'Type="urn:extension"', f'Type="{ROLES}document"', "document_relation_count"),
+        (RELS, 'Type="' + ROLES + 'source"', 'Type="urn:other"', "orphan_source_metadata"),
+        (META, NS, "urn:incorrect", "invalid_source_metadata_root"),
+        (META, NAME, "../outside", "invalid source display name"),
+        (TYPES, "application/vnd.doclang.source-metadata+xml", "application/xml", "invalid_source_metadata_type"),
+        (TYPES, 'Extension="PDF"', 'Extension="other"', "invalid_source_type"),
+    ],
+)
+def test_broken_relationships(tmp_path, path, old, new, message):
+    data = parts()
+    data[path] = data[path].replace(old, new)
+    broken = tmp_path / "invalid.dclx"
+    broken.write_bytes(archive(data))
+    doc = DoclangXDocument()
+    assert not doc.read(str(broken))
+    assert message in doc.last_error()
+    assert list(tmp_path.iterdir()) == [broken]
+    with pytest.raises(ValidationError):
+        validate(broken)
+
+
+def test_ambiguous_targets_and_silent_aliases():
+    data = parts()
+    data["assets/paper%201.pdf"] = b"alias"
+    doc = DoclangXDocument()
+    assert not doc.read_bytes(archive(data))
+    assert "ambiguous" in doc.last_error()
+    assert doc.read(str(FIXTURE))
+    for name in ("assets/paper%201.pdf", "assets/PAPER 1.pdf", "DOCUMENT.XML"):
+        with pytest.raises(ValueError):
+            doc.set_part_bytes(name, b"alias", "application/pdf")
+        assert doc.get_source() == (PAYLOAD, "application/pdf")
+
+
+def test_shared_source(tmp_path):
+    xml = tmp_path / "source.dclg"
+    xml.write_text(XML.replace("<heading>Example</heading>", "<track/>"), encoding="utf-8")
+    sound = tmp_path / "a.mp3"
+    sound.write_bytes(PAYLOAD)
+    path = tmp_path / "media.dclx"
+    pack(xml, output=path, source=sound, audio={1: sound}, source_name="episode.mp3")
+    doc = DoclangXDocument()
+    assert doc.read(str(path)), doc.last_error()
+    assert doc.source_info()["part_path"] == "audio/1.mp3"
+    doc.clear_source()
+    assert doc.get_source() is None and doc.get_part_bytes("audio/1.mp3") == PAYLOAD
+    doc.bind_source("audio/1.mp3", name="episode.mp3")
+    doc.set_source(b"replacement", "text/plain")
+    assert doc.get_part_bytes("audio/1.mp3") == PAYLOAD
+    doc.bind_source("audio/1.mp3", name="episode.mp3")
+    assert doc.read_xml(XML)
+    assert doc.source_info()["part_path"] == "source.mp3"
+    assert doc.source_info()["name"] == "episode.mp3"
+    assert doc.get_part_bytes("audio/1.mp3") is None
+    assert doc.get_source() == (PAYLOAD, "audio/mpeg")
+
+
+def test_extraction_error_discards_staging(tmp_path):
+    # Metadata access must not eagerly inflate the corrupt member.
+    data = bytearray(FIXTURE.read_bytes())
+    offset = data.index(ORIGINAL.encode(), data.index(b"PK\x01\x02")) - 46
+    assert data[offset : offset + 4] == b"PK\x01\x02"
+    data[offset + 16] ^= 1
+    doc = DoclangXDocument()
+    assert doc.read_bytes(bytes(data)), doc.last_error()
+    assert doc.source_info()["size"] == len(PAYLOAD)
+    with pytest.raises((ValueError, RuntimeError)):
+        doc.extract_source(str(tmp_path / "output"))
+    assert list(tmp_path.iterdir()) == []
+    with pytest.raises((ValueError, RuntimeError)):
+        doc.get_source()
+    with pytest.raises((ValueError, RuntimeError)):
+        doc.get_part_bytes(ORIGINAL)
+
+
+def test_explicit_source_binding_and_sparse_pages():
+    doc = DoclangXDocument(XML)
+    for path in ("pages/10.png", "pages/2.jpg", "assets/é.txt", "source/document"):
+        doc.set_part_bytes(path, b"data", "image/png" if path.endswith("png") else "text/plain")
+    assert doc.page_images() == ["pages/2.jpg", "pages/10.png"]
+    assert doc.source_info() is None
+    doc.bind_source("assets/é.txt")
+    assert doc.get_source() == (b"data", "text/plain")
+    assert doc.resolve_src("/assets/%C3%A9.txt") == "assets/é.txt"
+    with pytest.raises(ValueError):
+        doc.bind_source("assets/missing")
+    assert doc.source_info()["part_path"] == "assets/é.txt"
+    doc.clear_source()
+    assert doc.get_part_bytes("assets/é.txt") == b"data"
+
+
+@pytest.mark.parametrize(
+    ("path", "code"),
+    [
+        ("pages/4.png", "invalid_media_index"),
+        ("pages/1.gif", "invalid_media_index"),
+        ("pages/2.jpg", "duplicate_media"),
+        ("audio/3.mp3", "invalid_media_index"),
+        ("audio/2.ogg", "duplicate_media"),
+        ("video/0.webm", "invalid_media_index"),
+    ],
+)
+def test_media_positions_and_relative_references(tmp_path, path, code):
+    # Both modalities may be present for the second (nested) track.
+    base = XML.replace(
+        "<heading>Example</heading>",
+        '<page_break/><track><bdiv/><track><bdiv/>hi</track></track><page_break/><picture><src uri="assets/paper%201.pdf"/></picture>',
+    )
+    data = parts()
+    data["document.xml"] = base
+    types = {
+        "mp3": "audio/mpeg",
+        "ogg": "audio/ogg",
+        "png": "image/png",
+        "jpg": "image/jpeg",
+        "webm": "video/webm",
+        "gif": "image/gif",
+    }
+    data[TYPES] = data[TYPES].replace(
+        "</t:Types>",
+        "".join(f'<t:Default Extension="{k}" ContentType="{v}"/>' for k, v in types.items()) + "</t:Types>",
+    )
+    data.update({"audio/2.mp3": b"audio", "video/2.webm": b"video", "pages/2.png": b"raster"})
+    file = tmp_path / "media.dclx"
+    file.write_bytes(archive(data))
+    doc = DoclangXDocument()
+    assert doc.read(str(file)), doc.last_error()
+    assert doc.validate_dclx()["ok"], doc.validate_dclx()
+    validate(file)
+    assert doc.page_images() == ["pages/2.png"]
+    data[path] = b"bad"
+    file = tmp_path / "bad.dclx"
+    file.write_bytes(archive(data))
+    assert doc.read(str(file)), doc.last_error()
+    assert code in {err["code"] for err in doc.validate_dclx()["errors"]}
+    with pytest.raises(ValidationError):
+        validate(file)

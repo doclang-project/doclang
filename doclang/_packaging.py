@@ -4,17 +4,16 @@ from __future__ import annotations
 
 import copy
 import os
-import posixpath
 import re
 import shutil
 import tempfile
 import time
 import zipfile
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Union
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote
 from xml.sax.saxutils import quoteattr
 
 from lxml import etree
@@ -545,18 +544,41 @@ def _parse_xml(data: bytes) -> etree._Element:
     return etree.fromstring(data, etree.XMLParser(resolve_entities=False, no_network=True))
 
 
-def _relationship_target_part(target: str, base: str = "") -> str:
-    """The part an internal relationship's target refers to: relative to the folder ``base`` (e.g. ``audio/``) of
-    the part whose relationships it is, which is the root for package relationships."""
-    path = unquote(urlsplit(target).path)
-    return posixpath.normpath(path if path.startswith("/") else f"/{base}{path}").lstrip("/")
+def _relationship_target_part(target: str, base: str = "", parts: Collection[str] = ()) -> str:
+    """Resolve an internal OPC target, returning no part for external, unsafe or ambiguous names."""
+    if target.startswith("//") or any(c in target for c in "?#") or re.search(r"%(?![a-fA-F0-9]{2})", target):
+        return ""
+    raw = target[1:] if target.startswith("/") else base + target
+    path: list[str] = []
+    for segment in raw.split("/"):
+        try:
+            name = unquote(segment, errors="strict")
+        except UnicodeDecodeError:
+            return ""
+        if not name or any(c in "/\\:" or ord(c) < 32 or ord(c) == 127 for c in name):
+            return ""
+        if name == "..":
+            if not path:
+                return ""
+            path.pop()
+        elif name != ".":
+            path.append(name)
+    if not path or name in (".", ".."):
+        return ""
+    decoded = "/".join(path)
+    if raw != decoded and raw in parts:
+        return "" if decoded in parts else raw
+    return decoded
 
 
 def _package_relationships(archive: zipfile.ZipFile) -> list[etree._Element] | None:
     """The ``<Relationship>`` elements of ``_rels/.rels``, or None if there is none (raises on bad XML)."""
     if "_rels/.rels" not in archive.namelist():
         return None
-    return list(_parse_xml(archive.read("_rels/.rels")).iterfind(f"{{{_RELATIONSHIPS_NAMESPACE}}}Relationship"))
+    root = _parse_xml(archive.read("_rels/.rels"))
+    if root.tag != f"{{{_RELATIONSHIPS_NAMESPACE}}}Relationships":
+        return []
+    return [element for element in root if isinstance(element.tag, str)]
 
 
 def _content_type_maps(archive: zipfile.ZipFile) -> tuple[dict[str, str], dict[str, str]]:
@@ -566,10 +588,25 @@ def _content_type_maps(archive: zipfile.ZipFile) -> tuple[dict[str, str], dict[s
     overrides: dict[str, str] = {}
     if "[Content_Types].xml" in archive.namelist():
         root = _parse_xml(archive.read("[Content_Types].xml"))
-        for element in root.iterfind(f"{{{_CONTENT_TYPES_NAMESPACE}}}Default"):
-            defaults[element.get("Extension", "").lower()] = element.get("ContentType", "")
-        for element in root.iterfind(f"{{{_CONTENT_TYPES_NAMESPACE}}}Override"):
-            overrides[element.get("PartName", "").lstrip("/").lower()] = element.get("ContentType", "")
+        if root.tag != f"{{{_CONTENT_TYPES_NAMESPACE}}}Types":
+            raise ValueError("Expected OPC Types namespace")
+        parts = set(archive.namelist())
+        for element in root:
+            if not isinstance(element.tag, str):
+                continue
+            if element.tag == f"{{{_CONTENT_TYPES_NAMESPACE}}}Default":
+                table = defaults
+                key = element.get("Extension", "").lower()
+            elif element.tag == f"{{{_CONTENT_TYPES_NAMESPACE}}}Override":
+                table = overrides
+                raw = element.get("PartName", "")
+                key = _relationship_target_part(raw, parts=parts).lower() if raw.startswith("/") else ""
+            else:
+                raise ValueError("Unexpected OPC content type declaration")
+            mime = element.get("ContentType", "")
+            if not key or not mime or key in table:
+                raise ValueError(f"Invalid or duplicate content type declaration for {key!r}")
+            table[key] = mime
     return defaults, overrides
 
 
@@ -592,7 +629,7 @@ def _page_count(root: etree._Element) -> int:
     )
 
 
-def _markup_references(root: etree._Element) -> tuple[set[str], set[str]]:
+def _markup_references(root: etree._Element, parts: Collection[str] = ()) -> tuple[set[str], set[str]]:
     """The parts that the relative URIs of the ``<src>`` and of the ``<href>`` elements of the markup ``root``
     refer to (they resolve from the archive root)."""
     sources: set[str] = set()
@@ -601,10 +638,13 @@ def _markup_references(root: etree._Element) -> tuple[set[str], set[str]]:
         name = _local_name(element)
         if name not in ("src", "href") or element.get("uri") is None:
             continue
-        uri = urlsplit(element.get("uri", ""))
-        part = posixpath.normpath("/" + unquote(uri.path)).lstrip("/")
-        if not uri.scheme and not uri.netloc and part:
-            (sources if name == "src" else links).add(part)
+        uri = element.get("uri", "")
+        if uri.startswith("//") or re.match(r"^[^/?#:]*:", uri):
+            continue
+        path = re.split(r"[?#]", uri, maxsplit=1)[0]
+        if path:
+            part = _relationship_target_part(path, parts=parts)
+            (sources if name == "src" else links).add(part or f"invalid target {path}")
     return sources, links
 
 
@@ -669,6 +709,9 @@ def _check_content_types(archive: zipfile.ZipFile, parts: list[str], error: Call
         return
     try:
         defaults, overrides = _content_type_maps(archive)
+    except ValueError as exc:
+        error("[Content_Types].xml", str(exc))
+        return
     except etree.XMLSyntaxError as exc:
         error("[Content_Types].xml", f"Not well-formed XML: {exc}")
         return
@@ -676,8 +719,11 @@ def _check_content_types(archive: zipfile.ZipFile, parts: list[str], error: Call
         error("[Content_Types].xml", f"No <Override> for /document.xml with the content type {_DOCUMENT_CONTENT_TYPE}")
     for part in parts:
         extension = _extension(part)
-        if part != "[Content_Types].xml" and part.lower() not in overrides and extension not in defaults:
+        mime = overrides.get(part.lower()) or defaults.get(extension or "")
+        if part != "[Content_Types].xml" and not mime:
             error(part, "No content type in [Content_Types].xml")
+        elif part == "_rels/.rels" and mime != _DEFAULT_CONTENT_TYPES["rels"]:
+            error(part, "Expected an OPC relationships content type")
 
 
 def _check_package_relationships(archive: zipfile.ZipFile, error: Callable[[str, str], None]) -> None:
@@ -689,11 +735,16 @@ def _check_package_relationships(archive: zipfile.ZipFile, error: Callable[[str,
     if relationships is None:
         error("_rels/.rels", "Missing")
         return
+    ids = {r.get("Id") for r in relationships}
+    if None in ids or "" in ids or len(ids) != len(relationships):
+        error("_rels/.rels", "Missing or duplicate relationship Id")
+    if any(r.tag != f"{{{_RELATIONSHIPS_NAMESPACE}}}Relationship" for r in relationships):
+        error("_rels/.rels", "Expected OPC Relationship namespace")
     documents = [r for r in relationships if r.get("Type") == _DOCUMENT_RELATIONSHIP]
     if len(documents) != 1:
         error("_rels/.rels", f"Expected one {_DOCUMENT_RELATIONSHIP} relationship, found {len(documents)}")
     elif (
-        documents[0].get("TargetMode") == "External"
+        documents[0].get("TargetMode", "Internal") != "Internal"
         or _relationship_target_part(documents[0].get("Target", "")) != "document.xml"
     ):
         error("_rels/.rels", f"The {_DOCUMENT_RELATIONSHIP} relationship must target document.xml")
@@ -705,11 +756,19 @@ def _check_positional_parts(root: etree._Element, parts: list[str], error: Calla
     for part in sorted(parts):
         page = _PAGE_RE.fullmatch(part)
         track_media = _TRACK_MEDIA_RE.fullmatch(part)
-        if page and int(page[1]) > pages:
-            error(part, f"Image of page {page[1]}, but the document has {pages} page(s)")
+        if re.fullmatch(r"(pages|audio|video)/0[0-9]*\.[^/]+", part):
+            error(part, "Expected a positive media index without leading zeros")
+        elif page:
+            if len(page[1]) > 20 or int(page[1]) > pages:
+                error(part, f"Image of page {page[1]}, but the document has {pages} page(s)")
+            elif page[2].lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+                error(part, "Unsupported page image extension")
+            first = media.setdefault(("pages", page[1]), part)
+            if first != part:
+                error(part, f"More than one image for page {page[1]} (also {first})")
         elif track_media:
             kind, number = track_media[1], track_media[2]
-            if int(number) > tracks:
+            if len(number) > 20 or int(number) > tracks:
                 error(part, f"Whole-track media for <track> {number}, but the document has {tracks} <track>(s)")
             first = media.setdefault((kind, number), part)
             if first != part:
@@ -723,7 +782,7 @@ def _check_references(
     error: Callable[[str, str], None],
     warning: Callable[[str, str], None],
 ) -> None:
-    sources, links = _markup_references(root)
+    sources, links = _markup_references(root, set(parts))
     for part in sorted(sources.difference(parts)):
         error("document.xml", f"The <src> URI of {part!r} does not resolve to a part of the archive")
     accounted = sources | links | relationship_targets
@@ -742,6 +801,10 @@ def _check_source(archive: zipfile.ZipFile, parts: list[str], error: Callable[[s
         relationships = _package_relationships(archive) or []
     except etree.XMLSyntaxError:
         return  # reported with the package relationships
+    try:
+        defaults, overrides = _content_type_maps(archive)
+    except (etree.XMLSyntaxError, ValueError):
+        defaults, overrides = {}, {}  # reported with the content types
     by_type: dict[str, list[etree._Element]] = {}
     for relationship in relationships:
         by_type.setdefault(relationship.get("Type", ""), []).append(relationship)
@@ -753,14 +816,21 @@ def _check_source(archive: zipfile.ZipFile, parts: list[str], error: Callable[[s
         if len(found) > 1:
             error("_rels/.rels", f"More than one {relationship_type} relationship")
         for relationship in found:
-            if relationship.get("TargetMode") == "External":
+            part = _relationship_target_part(relationship.get("Target", ""), parts=parts)
+            if (
+                relationship.get("TargetMode", "Internal") != "Internal"
+                or not part
+                or part in {"document.xml", "_rels/.rels", "[Content_Types].xml"}
+            ):
                 error("_rels/.rels", f"The {label} relationship must target a part of the archive")
                 continue
-            part = _relationship_target_part(relationship.get("Target", ""))
             if part not in parts:
                 error("_rels/.rels", f"The {label} part {part!r} is missing")
                 continue
-            if relationship_type == _SOURCE_METADATA_RELATIONSHIP:
+            mime = overrides.get(part.lower()) or defaults.get(_extension(part) or "")
+            if relationship_type == _SOURCE_RELATIONSHIP and mime and not _SOURCE_MIMETYPE_PATTERN.fullmatch(mime):
+                error(part, "Invalid source MIME type")
+            if relationship_type == _SOURCE_METADATA_RELATIONSHIP and _SOURCE_RELATIONSHIP in by_type:
                 try:
                     root = _parse_xml(archive.read(part))
                 except etree.XMLSyntaxError as exc:
@@ -768,6 +838,13 @@ def _check_source(archive: zipfile.ZipFile, parts: list[str], error: Callable[[s
                     continue
                 if root.tag != f"{{{_SOURCE_METADATA_NAMESPACE}}}source":
                     error(part, f"The root element must be source in the namespace {_SOURCE_METADATA_NAMESPACE}")
+                elif mime and mime != _SOURCE_METADATA_CONTENT_TYPE:
+                    error(part, f"Expected {_SOURCE_METADATA_CONTENT_TYPE}")
+                elif "name" in root.attrib:
+                    try:
+                        _check_source_name(root.get("name", ""))
+                    except PackagingError as exc:
+                        error(part, str(exc))
     if _SOURCE_METADATA_RELATIONSHIP in by_type and _SOURCE_RELATIONSHIP not in by_type:
         error("_rels/.rels", "A source-metadata relationship without a source relationship")
 

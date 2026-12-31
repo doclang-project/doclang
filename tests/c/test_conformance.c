@@ -95,6 +95,31 @@ static int matrix(int language)
   CHECK(!ferror(f) && !fclose(f) && count == (language ? 69 : 14));
   return 0;
 }
+static int original(void)
+{
+  dclx_document* doc = NULL;
+  dclx_part_info* info = NULL;
+  dclx_part_view v;
+  dclg_span name = span("test.mp3");
+  dclg_buffer* src = NULL;
+  CHECK(dclx_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &doc)
+        == DCLG_OK);
+  CHECK(dclx_document_read(doc, span(FIXTURE "original.dclx"), NULL) == DCLG_OK);
+  CHECK(dclx_document_source_info(doc, &info) == DCLG_OK && info);
+  CHECK(dclx_document_resolve_src(doc, span("assets/paper%201.pdf#p1"), &src) == DCLG_OK && src);
+  CHECK(dclg_buffer_size(src) == 18 && !memcmp(dclg_buffer_data(src), "assets/paper 1.pdf", 18));
+  dclg_buffer_release(src);
+  CHECK(dclx_document_clear_source(doc) == DCLG_OK);
+  CHECK(dclx_document_bind_source(doc, span("assets/paper 1.pdf"), &name) == DCLG_OK);
+  dclg_document_release(doc);
+  CHECK(dclx_part_info_get(info, &v) == DCLG_OK && v.has_name && v.has_metadata && v.stored);
+  CHECK(v.size == 15 && v.compression_method == 8 && v.part_path.size == 18
+        && !memcmp(v.part_path.data, "assets/paper 1.pdf", 18));
+  CHECK(v.name.size == 12 && !memcmp(v.name.data, "\xc3\x89tude 1.pdf", 12));
+  CHECK(v.mimetype.size == 15 && !memcmp(v.mimetype.data, "application/pdf", 15));
+  dclx_part_info_release(info);
+  return 0;
+}
 int main(void)
 {
   dclg_version version = { 0, 9 };
@@ -116,6 +141,7 @@ int main(void)
   options.struct_size = 0;
   CHECK(dclg_validate_xml_with(span("<doclang/>"), &options, &report) == DCLG_INVALID_ARGUMENT
         && !report);
+  CHECK(!original());
   CHECK(!matrix(0));
   CHECK(!matrix(1));
   return 0;

@@ -331,8 +331,7 @@
     "annotations/properties.csv",
     "annotations/relations.csv",
     "document.xml",
-    "source/document",
-    "source/mimetype"
+    "source.pdf"
   ],
   "overview": {
     "valid": true,
@@ -364,22 +363,22 @@
       {
         "code": "undeclared_part",
         "path": "annotations/instances.csv",
-        "message": "part has no content type override"
+        "message": "part has no effective content type"
       },
       {
         "code": "undeclared_part",
         "path": "annotations/properties.csv",
-        "message": "part has no content type override"
+        "message": "part has no effective content type"
       },
       {
         "code": "undeclared_part",
         "path": "annotations/relations.csv",
-        "message": "part has no content type override"
+        "message": "part has no effective content type"
       },
       {
         "code": "undeclared_part",
         "path": "document.xml",
-        "message": "part has no content type override"
+        "message": "part has no effective content type"
       }
     ]
   },

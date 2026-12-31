@@ -39,20 +39,20 @@ namespace
     CHECK(restored.get_source()->first.empty());
     restored.clear_source();
     CHECK(not restored.has_source());
-    CHECK(not restored.artifacts().has(SOURCE_DOCUMENT));
-    CHECK(not restored.artifacts().has(SOURCE_MIMETYPE));
+    CHECK(not restored.artifacts().has("source.txt"));
+    CHECK(not restored.artifacts().has("source.pdf"));
     CHECK(restored.set_source(payload, "application/pdf"));
     restored.clear();
     CHECK(not restored.has_source());
 
     archive incomplete;
     incomplete.set_text("document.xml", document.raw());
-    incomplete.set_text(SOURCE_MIMETYPE, "application/pdf");
+    incomplete.set_text("source/mimetype", "application/pdf");
     document.set_archive(incomplete);
-    CHECK(not writer::write_dclx_buffer(document, bytes));
-    CHECK(incomplete.write_to_memory(bytes));
-    CHECK(not reader::read_dclx_buffer(bytes, restored));
-    CHECK(restored.get_last_error().find("together") != std::string::npos);
+    CHECK(writer::write_dclx_buffer(document, bytes));
+    CHECK(reader::read_dclx_buffer(bytes, restored));
+    CHECK(!restored.has_source());
+    CHECK_THROWS_AS(restored.migrate_legacy_source(), std::invalid_argument);
   }
 
   void archive_and_annotation_round_trip()

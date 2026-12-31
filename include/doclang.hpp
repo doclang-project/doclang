@@ -1240,6 +1240,15 @@ namespace doclang
   {
     std::string code, path, message;
   };
+  struct PartInfo
+  {
+    std::string part_path, mimetype;
+    std::optional<std::string> name, metadata_path;
+    std::size_t size = 0;
+    std::optional<std::size_t> compressed_size;
+    std::optional<std::uint32_t> crc32;
+    std::optional<std::uint16_t> compression_method;
+  };
   struct DclxReport
   {
     bool ok() const noexcept;
@@ -1361,7 +1370,15 @@ namespace doclang
     /* original source */
     bool has_source() const;
     std::optional<std::pair<std::string, std::string>> get_source() const;
-    void set_source(std::string_view data, std::string_view mimetype);
+    void set_source(std::string_view data, std::string_view mimetype,
+                    std::optional<std::string_view> name = {});
+    void bind_source(std::string_view part, std::optional<std::string_view> name = {});
+    std::optional<PartInfo> source_info() const;
+    std::optional<PartInfo> part_info(std::string_view path) const;
+    void extract_source(std::string_view destination) const;
+    void migrate_legacy_source();
+    std::vector<std::string> page_images() const;
+    std::optional<std::string> resolve_src(std::string_view uri) const;
     void clear_source();
 
     /* parts */
@@ -1529,9 +1546,86 @@ namespace doclang
     auto value = detail::string_result(data);
     return std::pair(std::move(value), detail::string_result(mime.release()));
   }
-  inline void DoclangXDocument::set_source(std::string_view data, std::string_view mimetype)
+  namespace detail
   {
-    detail::check(dclx_document_set_source(get(), detail::span(data), detail::span(mimetype)));
+    inline std::optional<PartInfo> part_info(dclx_part_info* raw)
+    {
+      if(!raw)
+        {
+          return {};
+        }
+      Owner<dclx_part_info, dclx_part_info_release> owner(raw);
+      dclx_part_view v{};
+      check(dclx_part_info_get(raw, &v));
+      PartInfo i;
+      i.part_path = copy(v.part_path);
+      i.mimetype = copy(v.mimetype);
+      i.size = v.size;
+      if(v.has_name)
+        {
+          i.name = copy(v.name);
+        }
+      if(v.has_metadata)
+        {
+          i.metadata_path = copy(v.metadata_path);
+        }
+      if(v.stored)
+        {
+          i.compressed_size = v.compressed_size;
+          i.crc32 = v.crc32;
+          i.compression_method = v.compression_method;
+        }
+      return i;
+    }
+  }
+  inline std::optional<PartInfo> DoclangXDocument::source_info() const
+  {
+    dclx_part_info* raw = nullptr;
+    detail::check(dclx_document_source_info(get(), &raw));
+    return detail::part_info(raw);
+  }
+  inline std::optional<PartInfo> DoclangXDocument::part_info(std::string_view path) const
+  {
+    dclx_part_info* raw = nullptr;
+    detail::check(dclx_document_part_info(get(), detail::span(path), &raw));
+    return detail::part_info(raw);
+  }
+  inline void DoclangXDocument::set_source(std::string_view data, std::string_view mime,
+                                           std::optional<std::string_view> name)
+  {
+    auto value = detail::span(name.value_or(""));
+    detail::check(dclx_document_set_named_source(get(), detail::span(data), detail::span(mime),
+                                                 name ? &value : nullptr));
+  }
+  inline void DoclangXDocument::bind_source(std::string_view part,
+                                            std::optional<std::string_view> name)
+  {
+    auto value = detail::span(name.value_or(""));
+    detail::check(dclx_document_bind_source(get(), detail::span(part), name ? &value : nullptr));
+  }
+  inline void DoclangXDocument::extract_source(std::string_view path) const
+  {
+    detail::check(dclx_document_extract_source(get(), detail::span(path)));
+  }
+  inline void DoclangXDocument::migrate_legacy_source()
+  {
+    detail::check(dclx_document_migrate_legacy_source(get()));
+  }
+  inline std::vector<std::string> DoclangXDocument::page_images() const
+  {
+    dclg_strings* raw = nullptr;
+    detail::check(dclx_document_page_images(get(), &raw));
+    return detail::names(raw);
+  }
+  inline std::optional<std::string> DoclangXDocument::resolve_src(std::string_view uri) const
+  {
+    dclg_buffer* raw = nullptr;
+    detail::check(dclx_document_resolve_src(get(), detail::span(uri), &raw));
+    if(!raw)
+      {
+        return {};
+      }
+    return detail::string_result(raw);
   }
   inline void DoclangXDocument::clear_source()
   {

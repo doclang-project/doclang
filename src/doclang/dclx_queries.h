@@ -79,149 +79,21 @@ namespace doclang::native
     if(doc.has_archive())
       {
         const auto& zip = doc.artifacts();
-        std::string source_error;
-        if(not validate_source_parts(zip, source_error))
+        opc_model model(zip);
+        model.check(zip);
+        for(const auto& i : model.problems)
           {
-            add_error("invalid_source", "source/", source_error);
+            add_error(i.code, i.path, i.message);
           }
-        pugi::xml_document types;
-        const auto type_text = zip.text("[Content_Types].xml");
-        if(not type_text or not types.load_string(std::string(*type_text).c_str())
-           or not types.child("Types"))
+        if(model.roles.contains(SOURCE_REL_TYPE))
           {
-            add_error("invalid_content_types", "[Content_Types].xml",
-                      "missing or invalid content types");
-          }
-        else
-          {
-            if(std::string_view(types.child("Types").attribute("xmlns").value()) != OPC_TYPES_NS)
+            try
               {
-                add_error("invalid_content_types_namespace", "[Content_Types].xml",
-                          "unexpected content types namespace");
+                (void)original_source(zip, model);
               }
-            bool main_type = false;
-            bool rels_type = false;
-            for(auto entry : types.child("Types").children("Override"))
+            catch(const std::invalid_argument& e)
               {
-                if(std::string_view(entry.attribute("PartName").value()) == "/document.xml"
-                   and std::string_view(entry.attribute("ContentType").value())
-                           == "application/vnd.doclang.document+xml")
-                  {
-                    main_type = true;
-                  }
-              }
-            for(auto entry : types.child("Types").children("Default"))
-              {
-                if(std::string_view(entry.attribute("Extension").value()) == "rels"
-                   and std::string_view(entry.attribute("ContentType").value())
-                           == "application/vnd.openxmlformats-package.relationships+xml")
-                  {
-                    rels_type = true;
-                  }
-              }
-            if(not main_type)
-              {
-                add_error("invalid_document_type", "[Content_Types].xml",
-                          "main document type missing");
-              }
-            if(not rels_type)
-              {
-                add_error("invalid_relationship_type", "[Content_Types].xml",
-                          "relationship type missing");
-              }
-          }
-        if(doc.has_source() and source_error.empty())
-          {
-            const auto mimetype = source_mimetype(zip);
-            for(const auto& part : { std::make_pair(SOURCE_MIMETYPE, std::string("text/plain")),
-                                     std::make_pair(SOURCE_DOCUMENT, mimetype) })
-              {
-                bool matches = false;
-                for(auto entry : types.child("Types").children("Override"))
-                  {
-                    if(std::string(entry.attribute("PartName").value())
-                           == "/" + std::string(part.first)
-                       and entry.attribute("ContentType").value() == part.second)
-                      {
-                        matches = true;
-                      }
-                  }
-                if(not matches)
-                  {
-                    add_error("invalid_source_type", std::string(part.first),
-                              "source part requires a matching content type override");
-                  }
-              }
-          }
-        pugi::xml_document rels;
-        const auto rel_text = zip.text("_rels/.rels");
-        if(not rel_text or not rels.load_string(std::string(*rel_text).c_str())
-           or not rels.child("Relationships"))
-          {
-            add_error("invalid_relationships", "_rels/.rels", "missing or invalid relationships");
-          }
-        else
-          {
-            if(std::string_view(rels.child("Relationships").attribute("xmlns").value())
-               != OPC_RELS_NS)
-              {
-                add_error("invalid_relationships_namespace", "_rels/.rels",
-                          "unexpected relationships namespace");
-              }
-            std::size_t document_relations = 0;
-            for(auto relation : rels.child("Relationships").children("Relationship"))
-              {
-                if(std::string_view(relation.attribute("Type").value()) == DOCLANG_REL_TYPE)
-                  {
-                    document_relations += 1;
-                    if(std::string_view(relation.attribute("Target").value()) != "document.xml")
-                      {
-                        add_error("bad_document_target", "_rels/.rels",
-                                  "document target is not document.xml");
-                      }
-                  }
-              }
-            if(document_relations != 1)
-              {
-                add_error("document_relation_count", "_rels/.rels",
-                          "exactly one main document relationship is required");
-              }
-          }
-        for(const auto& path : zip.paths())
-          {
-            if(not archive::valid_path(path))
-              {
-                add_error("invalid_part_path", path, "invalid package part path");
-              }
-            if(path == "[Content_Types].xml" or path == "_rels/.rels")
-              {
-                continue;
-              }
-            bool declared = false;
-            for(auto entry : types.child("Types").children("Override"))
-              {
-                if(std::string_view(entry.attribute("PartName").value()) == "/" + path
-                   and not std::string_view(entry.attribute("ContentType").value()).empty())
-                  {
-                    declared = true;
-                  }
-              }
-            const auto dot = path.find_last_of('.');
-            if(dot != std::string::npos)
-              {
-                for(auto entry : types.child("Types").children("Default"))
-                  {
-                    if(std::string_view(entry.attribute("Extension").value())
-                           == path.substr(dot + 1)
-                       and not std::string_view(entry.attribute("ContentType").value()).empty())
-                      {
-                        declared = true;
-                      }
-                  }
-              }
-            if(not declared)
-              {
-                add_error("undeclared_part", path, "part has no content type override");
+                add_error("invalid_source", RELS_PATH, e.what());
               }
           }
         if(doc.valid())
@@ -229,6 +101,10 @@ namespace doclang::native
             std::size_t page_count = 1;
             std::size_t track_count = 0;
             std::function<void(pugi::xml_node)> count_structure = [&](pugi::xml_node node) {
+              if(std::string_view(node.name()) == "head")
+                {
+                  return;
+                }
               if(std::string_view(node.name()) == "page_break")
                 {
                   page_count += 1;
@@ -246,55 +122,45 @@ namespace doclang::native
                 }
             };
             count_structure(doc.root());
+            std::set<std::pair<std::string, std::size_t>> media;
             for(const auto& path : zip.paths())
               {
-                std::size_t maximum = 0;
-                std::string category;
-                if(path.rfind("pages/", 0) == 0)
-                  {
-                    maximum = page_count;
-                    category = "page";
-                  }
-                else if(path.rfind("audio/", 0) == 0 or path.rfind("video/", 0) == 0)
-                  {
-                    maximum = track_count;
-                    category = "track";
-                  }
-                else
+                auto item = media_part(path);
+                if(!item)
                   {
                     continue;
                   }
-                const auto slash = path.find('/');
-                const auto dot = path.find('.', slash + 1);
-                bool valid_number = dot != std::string::npos and dot > slash + 1
-                                    and path.find('/', slash + 1) == std::string::npos;
-                std::size_t number = 0;
-                if(valid_number)
-                  {
-                    for(std::size_t i = slash + 1; i < dot; ++i)
-                      {
-                        if(path[i] < '0' or path[i] > '9' or number > maximum)
-                          {
-                            valid_number = false;
-                            break;
-                          }
-                        number = number * 10 + static_cast<std::size_t>(path[i] - '0');
-                      }
-                  }
-                if(not valid_number or number == 0 or number > maximum)
+                if(!item->valid
+                   || item->number > (item->kind == "pages" ? page_count : track_count))
                   {
                     add_error("invalid_media_index", path,
-                              category + " index exceeds document structure");
+                              "invalid media name or index exceeds document structure");
+                  }
+                else if(!media.emplace(item->kind, item->number).second)
+                  {
+                    add_error("duplicate_media", path,
+                              "more than one " + item->kind + " file for index "
+                                  + std::to_string(item->number));
                   }
               }
             std::function<void(pugi::xml_node)> check_sources = [&](pugi::xml_node node) {
               if(std::string_view(node.name()) == "src")
                 {
                   const std::string uri = node.attribute("uri").value();
-                  if(uri.find(':') == std::string::npos and uri.rfind("//", 0) != 0
-                     and not zip.has(uri))
+                  if(!external_iri(uri))
                     {
-                      add_error("missing_source_part", uri, "relative src URI has no package part");
+                      try
+                        {
+                          if(!doc.resolve_src(uri))
+                            {
+                              add_error("missing_source_part", uri,
+                                        "relative src URI has no archive part");
+                            }
+                        }
+                      catch(const std::invalid_argument& e)
+                        {
+                          add_error("invalid_source_uri", uri, e.what());
+                        }
                     }
                 }
               for(auto child : node.children())

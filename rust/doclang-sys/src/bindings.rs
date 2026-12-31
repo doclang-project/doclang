@@ -814,6 +814,88 @@ unsafe extern "C" {
 unsafe extern "C" {
     pub fn dclx_document_has_annotations(dclx: *const dclx_document, out: *mut u8) -> dclg_status;
 }
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_strings {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclx_part_info {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclx_part_view {
+    pub part_path: dclg_span,
+    pub mimetype: dclg_span,
+    pub name: dclg_span,
+    pub metadata_path: dclg_span,
+    pub size: usize,
+    pub compressed_size: usize,
+    pub crc32: u32,
+    pub compression_method: u16,
+    pub has_name: u8,
+    pub has_metadata: u8,
+    pub stored: u8,
+}
+unsafe extern "C" {
+    pub fn dclx_document_source_info(
+        dclx: *const dclx_document,
+        out: *mut *mut dclx_part_info,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_part_info(
+        dclx: *const dclx_document,
+        part: dclg_span,
+        out: *mut *mut dclx_part_info,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_part_info_get(info: *const dclx_part_info, out: *mut dclx_part_view)
+        -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_part_info_release(info: *mut dclx_part_info);
+}
+unsafe extern "C" {
+    pub fn dclx_document_set_named_source(
+        dclx: *mut dclx_document,
+        data: dclg_span,
+        mimetype: dclg_span,
+        name: *const dclg_span,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_bind_source(
+        dclx: *mut dclx_document,
+        part: dclg_span,
+        name: *const dclg_span,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_extract_source(
+        dclx: *const dclx_document,
+        destination: dclg_span,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_migrate_legacy_source(dclx: *mut dclx_document) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_page_images(
+        dclx: *const dclx_document,
+        out: *mut *mut dclg_strings,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclx_document_resolve_src(
+        dclx: *const dclx_document,
+        uri: dclg_span,
+        out: *mut *mut dclg_buffer,
+    ) -> dclg_status;
+}
 unsafe extern "C" {
     pub fn dclx_document_has_source(dclx: *const dclx_document, out: *mut u8) -> dclg_status;
 }
@@ -882,11 +964,6 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     pub fn dclx_document_clear_role(dclx: *mut dclx_document, role: u32) -> dclg_status;
-}
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct dclg_strings {
-    _unused: [u8; 0],
 }
 unsafe extern "C" {
     pub fn dclx_document_archive_paths(

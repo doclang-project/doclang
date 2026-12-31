@@ -101,7 +101,6 @@ def test_tight_save(edited, archive):
     assert root[1][0].tail is None
 
 
-@pytest.mark.xfail(strict=True, reason="review step 3 — relationship source with default MIME")
 def test_source_default():
     doc = DoclangXDocument()
     assert doc.read_bytes(source_fixture())

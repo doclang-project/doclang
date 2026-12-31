@@ -69,6 +69,37 @@ fn paths(strings: Owned<sys::dclg_strings>) -> Result<Vec<String>> {
         })
         .collect()
 }
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartInfo {
+    pub part_path: String,
+    pub name: Option<String>,
+    pub mimetype: String,
+    pub metadata_path: Option<String>,
+    pub size: usize,
+    pub compressed_size: Option<usize>,
+    pub compression_method: Option<u16>,
+    pub crc32: Option<u32>,
+}
+fn info(raw: *mut sys::dclx_part_info) -> Result<Option<PartInfo>> {
+    if raw.is_null() {
+        return Ok(None);
+    }
+    let owner = unsafe { Owned::adopt(raw, sys::dclx_part_info_release)? };
+    let v = output!(dclx_part_info_get(owner.ptr()));
+    unsafe {
+        Ok(Some(PartInfo {
+            part_path: text(v.part_path)?,
+            mimetype: text(v.mimetype)?,
+            size: v.size,
+            name: (v.has_name != 0).then_some(text(v.name)?),
+            metadata_path: (v.has_metadata != 0).then_some(text(v.metadata_path)?),
+            compressed_size: (v.stored != 0).then_some(v.compressed_size),
+            compression_method: (v.stored != 0).then_some(v.compression_method),
+            crc32: (v.stored != 0).then_some(v.crc32),
+        }))
+    }
+}
+
 #[derive(Debug)]
 pub struct Source {
     pub data: Buffer,
@@ -186,6 +217,57 @@ impl DoclangXDocument {
                 span(mime),
             ))
         }
+    }
+    pub fn source_info(&self) -> Result<Option<PartInfo>> {
+        info(output!(dclx_document_source_info(self.ptr())))
+    }
+    pub fn part_info(&self, part: &str) -> Result<Option<PartInfo>> {
+        info(output!(dclx_document_part_info(self.ptr(), span(part))))
+    }
+    pub fn set_named_source(&mut self, data: &[u8], mimetype: &str, name: &str) -> Result<()> {
+        unsafe {
+            check(sys::dclx_document_set_named_source(
+                self.ptr(),
+                binary(data),
+                span(mimetype),
+                &span(name),
+            ))
+        }
+    }
+    pub fn bind_source(&mut self, part: &str, name: Option<&str>) -> Result<()> {
+        let name = name.map(span);
+        unsafe {
+            check(sys::dclx_document_bind_source(
+                self.ptr(),
+                span(part),
+                optional(&name),
+            ))
+        }
+    }
+    pub fn extract_source(&self, destination: &str) -> Result<()> {
+        unsafe {
+            check(sys::dclx_document_extract_source(
+                self.ptr(),
+                span(destination),
+            ))
+        }
+    }
+    pub fn migrate_legacy_source(&mut self) -> Result<()> {
+        unsafe { check(sys::dclx_document_migrate_legacy_source(self.ptr())) }
+    }
+    pub fn page_images(&self) -> Result<Vec<String>> {
+        paths(owned!(
+            dclg_strings_release,
+            dclx_document_page_images(self.ptr())
+        ))
+    }
+    pub fn resolve_src(&self, uri: &str) -> Result<Option<String>> {
+        let raw = output!(dclx_document_resolve_src(self.ptr(), span(uri)));
+        if raw.is_null() {
+            return Ok(None);
+        }
+        let data = unsafe { Buffer(Owned::adopt(raw, sys::dclg_buffer_release)?) };
+        Ok(Some(data.as_str()?.to_owned()))
     }
     pub fn clear_source(&mut self) -> Result<()> {
         unsafe { check(sys::dclx_document_clear_source(self.ptr())) }

@@ -4,6 +4,24 @@ using namespace doclang;
 
 int main()
 {
+  {
+    DoclangXDocument doc;
+    doc.read(test_support::fixture("../conformance/original.dclx").string());
+    auto info = doc.source_info().value();
+    CHECK(info.name == "\xc3\x89tude 1.pdf" && info.size == 15 && info.compression_method == 8);
+    CHECK(info.part_path == "assets/paper 1.pdf" && info.mimetype == "application/pdf");
+    CHECK(doc.resolve_src("assets/paper%201.pdf") == info.part_path);
+    CHECK(doc.part_info("other.abc")->mimetype == "application/vnd.my-extension");
+    doc.clear_source();
+    CHECK(!doc.source_info());
+    doc.bind_source(info.part_path);
+    CHECK(!doc.source_info()->name);
+    doc.read_bytes(doc.write_bytes());
+    CHECK(doc.get_source()->first
+          == std::string("%PDF-1.7\nA\0\xff"
+                         "B\r\n",
+                         15));
+  }
   for(auto& row : test_support::cases("language"))
     {
       for(std::size_t i = 1; i <= 2; ++i)

@@ -3,6 +3,12 @@
 #ifndef DOCLANG_NATIVE_ARCHIVE_H_
 #define DOCLANG_NATIVE_ARCHIVE_H_
 
+#include <memory>
+#include <set>
+#include <array>
+#include <limits>
+#include <functional>
+#include <doclang/io/output.h>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -36,10 +42,21 @@ namespace doclang::native
       std::size_t max_compression_ratio = 200;
     };
 
+    struct member
+    {
+      std::size_t size = 0, compressed_size = 0;
+      std::uint32_t crc = 0;
+      std::uint16_t method = 0;
+      mz_uint index = 0;
+    };
     archive();
 
     /* reading */
     void clear();
+    bool load_from_file(const std::filesystem::path& path, const limits& bounds);
+    bool stored(const std::string& path) const;
+    std::optional<member> info(std::string_view path) const;
+    bool copy_part(std::string_view path, std::ostream& stream) const;
 
     bool load_from_memory(std::span<const std::byte> data);
     bool load_from_memory(std::span<const std::byte> data, const limits& bounds);
@@ -62,15 +79,28 @@ namespace doclang::native
   private:
 
     /* helpers */
+    struct backing
+    {
+      /* lifetime */
+      ~backing();
+      static size_t read_at(void* opaque, mz_uint64 offset, void* out, size_t length);
+      /* storage */
+      mz_zip_archive zip{};
+      std::ifstream stream;
+      bytes_type bytes;
+    };
+    bool inspect(const limits& bounds);
+    bool stream_part(std::string_view path,
+                     const std::function<bool(std::span<const std::byte>)>& consume) const;
     void set_error(std::string msg);
     std::optional<bytes_type> extract(std::string_view path) const;
 
   private:
 
     /* state */
-    mutable std::map<std::string, bytes_type> entries;
-    std::map<std::string, mz_uint> source_entries;
-    bytes_type source_data;
+    mutable std::map<std::string, std::shared_ptr<const bytes_type>> entries;
+    std::map<std::string, member> source_entries;
+    std::shared_ptr<backing> original;
     limits active_limits;
     std::string last_error;
   };
@@ -86,7 +116,7 @@ namespace doclang::native
   {
     entries.clear();
     source_entries.clear();
-    source_data.clear();
+    original.reset();
     last_error.clear();
   }
 
@@ -98,7 +128,8 @@ namespace doclang::native
   inline bool archive::valid_path(std::string_view path)
   {
     if(path.empty() or path.front() == '/' or path.back() == '/' or path.find('\\') != path.npos
-       or path.find(':') != path.npos or path.find('\0') != path.npos)
+       or path.find(':') != path.npos
+       or std::any_of(path.begin(), path.end(), [](unsigned char c) { return c < 32 || c == 127; }))
       {
         return false;
       }
@@ -133,24 +164,72 @@ namespace doclang::native
         set_error("dclx archive exceeds size limit");
         return false;
       }
-    source_data.assign(data.begin(), data.end());
-
-    mz_zip_archive zip;
-    std::memset(&zip, 0, sizeof(zip));
-
-    const void* ptr = static_cast<const void*>(source_data.data());
-    if(!mz_zip_reader_init_mem(&zip, ptr, source_data.size(), 0))
+    original = std::make_shared<backing>();
+    original->bytes.assign(data.begin(), data.end());
+    if(!mz_zip_reader_init_mem(&original->zip, original->bytes.data(), original->bytes.size(), 0))
       {
+        clear();
         set_error("could not initialise zip reader from memory");
         return false;
       }
+    return inspect(bounds);
+  }
 
+  inline archive::backing::~backing()
+  {
+    if(zip.m_pState)
+      {
+        mz_zip_reader_end(&zip);
+      }
+  }
+  inline size_t archive::backing::read_at(void* opaque, mz_uint64 offset, void* out, size_t length)
+  {
+    auto& file = static_cast<backing*>(opaque)->stream;
+    file.clear();
+    file.seekg(static_cast<std::streamoff>(offset));
+    file.read(static_cast<char*>(out), static_cast<std::streamsize>(length));
+    return static_cast<size_t>(file.gcount());
+  }
+  inline bool archive::load_from_file(const std::filesystem::path& path, const limits& bounds)
+  {
+    clear();
+    active_limits = bounds;
+    original = std::make_shared<backing>();
+    auto& file = original->stream;
+    file.open(path, std::ios::binary | std::ios::ate);
+    if(!file || file.tellg() < 0)
+      {
+        clear();
+        set_error("could not open dclx archive");
+        return false;
+      }
+    auto size = static_cast<mz_uint64>(file.tellg());
+    if(size > bounds.max_archive_bytes)
+      {
+        clear();
+        set_error("dclx archive exceeds size limit");
+        return false;
+      }
+    original->zip.m_pRead = backing::read_at;
+    original->zip.m_pIO_opaque = original.get();
+    if(!mz_zip_reader_init(&original->zip, size, 0))
+      {
+        clear();
+        set_error("could not initialise zip reader from file");
+        return false;
+      }
+    return inspect(bounds);
+  }
+
+  inline bool archive::inspect(const limits& bounds)
+  {
+    auto& zip = original->zip;
+    std::set<std::string> seen;
     bool success = true;
     const mz_uint num_files = mz_zip_reader_get_num_files(&zip);
     std::size_t total_bytes = 0;
     if(num_files > bounds.max_entries)
       {
-        mz_zip_reader_end(&zip);
         clear();
         set_error("dclx archive exceeds entry count limit");
         return false;
@@ -183,6 +262,33 @@ namespace doclang::native
             break;
           }
 
+        auto key = std::string(stat.m_filename);
+        for(auto& c : key)
+          {
+            if(c >= 'A' && c <= 'Z')
+              {
+                c += 32;
+              }
+          }
+        if(!seen.insert(key).second)
+          {
+            set_error("invalid or duplicate dclx part path: " + key);
+            success = false;
+            break;
+          }
+        if(stat.m_is_encrypted || !stat.m_is_supported
+           || (stat.m_method != 0 && stat.m_method != 8))
+          {
+            set_error("encrypted or unsupported compression: " + key);
+            success = false;
+            break;
+          }
+        if(stat.m_uncomp_size > bounds.max_entry_bytes || stat.m_comp_size > zip.m_archive_size)
+          {
+            set_error("dclx part exceeds size or compression limit: " + key);
+            success = false;
+            break;
+          }
         if(mz_zip_reader_is_file_a_directory(&zip, i))
           {
             const std::string directory(stat.m_filename);
@@ -215,10 +321,9 @@ namespace doclang::native
             break;
           }
         total_bytes += expanded;
-        source_entries.emplace(path, i);
+        source_entries.emplace(path,
+                               member{ expanded, compressed, stat.m_crc32, stat.m_method, i });
       }
-
-    mz_zip_reader_end(&zip);
 
     if(success and not has("document.xml"))
       {
@@ -235,36 +340,93 @@ namespace doclang::native
     return success;
   }
 
+  inline bool archive::stored(const std::string& path) const
+  {
+    return source_entries.contains(path);
+  }
+  inline std::optional<archive::member> archive::info(std::string_view path) const
+  {
+    const auto name = std::string(path);
+    if(auto i = source_entries.find(name); i != source_entries.end())
+      {
+        return i->second;
+      }
+    auto i = entries.find(name);
+    if(i == entries.end())
+      {
+        return {};
+      }
+    const auto size = i->second->size();
+    return member{ size, size };
+  }
+  inline bool
+  archive::stream_part(std::string_view path,
+                       const std::function<bool(std::span<const std::byte>)>& consume) const
+  {
+    const auto name = std::string(path);
+    if(auto i = entries.find(name); i != entries.end())
+      {
+        return consume(*i->second);
+      }
+    auto i = source_entries.find(name);
+    if(i == source_entries.end() || !original)
+      {
+        return false;
+      }
+    struct state
+    {
+      const std::function<bool(std::span<const std::byte>)>& sink;
+      size_t total = 0, limit = 0;
+      mz_ulong crc = MZ_CRC32_INIT;
+    } data{ consume, 0, i->second.size };
+    auto accept = [](void* opaque, mz_uint64 offset, const void* buffer, size_t count) -> size_t {
+      auto& d = *static_cast<state*>(opaque);
+      if(offset != d.total || count > d.limit - d.total)
+        {
+          return 0;
+        }
+      try
+        {
+          if(!d.sink({ static_cast<const std::byte*>(buffer), count }))
+            {
+              return 0;
+            }
+        }
+      catch(...)
+        {
+          return 0;
+        }
+      d.total += count;
+      d.crc = mz_crc32(d.crc, static_cast<const unsigned char*>(buffer), count);
+      return count;
+    };
+    return mz_zip_reader_extract_to_callback(&original->zip, i->second.index, accept, &data, 0)
+           && data.total == data.limit && data.crc == i->second.crc;
+  }
+  inline bool archive::copy_part(std::string_view path, std::ostream& output) const
+  {
+    return stream_part(path, [&](auto data) {
+      output.write(reinterpret_cast<const char*>(data.data()),
+                   static_cast<std::streamsize>(data.size()));
+      return output.good();
+    });
+  }
   inline std::optional<archive::bytes_type> archive::extract(std::string_view path) const
   {
-    const auto itr = source_entries.find(std::string(path));
-    if(itr == source_entries.end())
+    auto item = info(path);
+    if(!item || item->size > active_limits.max_entry_bytes)
       {
-        return std::nullopt;
+        return {};
       }
-    mz_zip_archive zip{};
-    if(not mz_zip_reader_init_mem(&zip, source_data.data(), source_data.size(), 0))
+    bytes_type value;
+    value.reserve(item->size);
+    if(!stream_part(path, [&](auto data) {
+         value.insert(value.end(), data.begin(), data.end());
+         return true;
+       }))
       {
-        return std::nullopt;
+        return {};
       }
-    size_t size = 0;
-    void* raw = mz_zip_reader_extract_to_heap(&zip, itr->second, &size, 0);
-    if(raw == nullptr or size > active_limits.max_entry_bytes)
-      {
-        if(raw)
-          {
-            mz_free(raw);
-          }
-        mz_zip_reader_end(&zip);
-        return std::nullopt;
-      }
-    bytes_type value(size);
-    if(size > 0)
-      {
-        std::memcpy(value.data(), raw, size);
-      }
-    mz_free(raw);
-    mz_zip_reader_end(&zip);
     return value;
   }
 
@@ -369,10 +531,12 @@ namespace doclang::native
           {
             return std::nullopt;
           }
-        itr = entries.emplace(std::string(path), std::move(*value)).first;
+        itr = entries
+                  .emplace(std::string(path), std::make_shared<const bytes_type>(std::move(*value)))
+                  .first;
       }
 
-    return std::span<const std::byte>(itr->second.data(), itr->second.size());
+    return std::span<const std::byte>(*itr->second);
   }
 
   inline void archive::set_text(std::string_view path, std::string_view text)
@@ -382,7 +546,7 @@ namespace doclang::native
         throw std::invalid_argument("invalid dclx part path");
       }
     const auto* ptr = reinterpret_cast<const std::byte*>(text.data());
-    entries[std::string(path)] = bytes_type(ptr, ptr + text.size());
+    entries[std::string(path)] = std::make_shared<const bytes_type>(ptr, ptr + text.size());
     source_entries.erase(std::string(path));
   }
 
@@ -392,7 +556,7 @@ namespace doclang::native
       {
         throw std::invalid_argument("invalid dclx part path");
       }
-    entries[std::string(path)] = bytes_type(data.begin(), data.end());
+    entries[std::string(path)] = std::make_shared<const bytes_type>(data.begin(), data.end());
     source_entries.erase(std::string(path));
   }
 

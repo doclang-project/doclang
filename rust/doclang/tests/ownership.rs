@@ -117,6 +117,40 @@ fn aliases_retain_the_engine_and_snapshots_own_their_data() -> Result<()> {
 }
 
 #[test]
+fn original_part_outlives_archive() -> Result<()> {
+    let mut doc = DoclangXDocument::new()?;
+    doc.read_bytes(
+        include_bytes!("../../../tests/conformance/original.dclx"),
+        None,
+    )?;
+    let info = doc.source_info()?.unwrap();
+    assert_eq!(
+        doc.resolve_src("assets/paper%201.pdf")?.unwrap(),
+        info.part_path
+    );
+    assert_eq!(
+        doc.part_info("other.abc")?.unwrap().mimetype,
+        "application/vnd.my-extension"
+    );
+    doc.clear_source()?;
+    assert!(doc.source_info()?.is_none());
+    doc.bind_source(&info.part_path, None)?;
+    assert!(doc.source_info()?.unwrap().name.is_none());
+    let bytes = doc.write_bytes(WriteOptions::default())?;
+    doc.read_bytes(bytes.as_bytes(), None)?;
+    assert_eq!(
+        doc.source()?.unwrap().data.as_bytes(),
+        b"%PDF-1.7\nA\0\xffB\r\n"
+    );
+    drop(doc);
+    assert_eq!(info.part_path, "assets/paper 1.pdf");
+    assert_eq!(info.name.as_deref(), Some("Étude 1.pdf"));
+    assert_eq!(info.size, 15);
+    assert_eq!(info.compression_method, Some(8));
+    Ok(())
+}
+
+#[test]
 fn absence_binary_and_utf8_are_distinct() -> Result<()> {
     let mut p = DoclangXDocument::from_document(&DoclangDocument::empty()?)?;
     assert!(p.source()?.is_none());

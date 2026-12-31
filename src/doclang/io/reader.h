@@ -43,6 +43,7 @@ namespace doclang::native
 
   private:
 
+    static bool open_archive(archive zip, dclx_document& out);
     /* file input */
     static bool read_file(const std::filesystem::path& path, std::vector<std::byte>& data,
                           std::string& error);
@@ -79,41 +80,30 @@ namespace doclang::native
 
     std::vector<std::byte> data;
     std::string error;
-    if(std::filesystem::is_regular_file(path) and detect_format(path) == format::dclx
-       and std::filesystem::file_size(path) > bounds.max_archive_bytes)
+    if(detect_format(path) == format::dclx)
       {
-        out.set_last_error("dclx archive exceeds size limit");
+        archive zip;
+        if(zip.load_from_file(path, bounds))
+          {
+            success = open_archive(std::move(zip), out);
+          }
+        else
+          {
+            out.set_last_error(zip.get_last_error());
+          }
       }
-    else if(not read_file(path, data, error))
+    else if(detect_format(path) != format::dclg)
+      {
+        out.set_last_error("unsupported DocLang file extension: " + path.extension().string());
+      }
+    else if(!read_file(path, data, error))
       {
         out.set_last_error(error);
       }
     else
       {
-        switch(detect_format(path))
-          {
-          case format::dclg:
-            {
-              const char* ptr = reinterpret_cast<const char*>(data.data());
-              success = read_dclg_buffer(std::string_view(ptr, data.size()), out);
-              break;
-            }
-
-          case format::dclx:
-            {
-              success = read_dclx_buffer(std::span<const std::byte>(data.data(), data.size()), out,
-                                         bounds);
-              break;
-            }
-
-          case format::unknown:
-          default:
-            {
-              out.set_last_error("unsupported DocLang file extension: "
-                                 + path.extension().string());
-              break;
-            }
-          }
+        success = read_dclg_buffer(
+            std::string_view(reinterpret_cast<const char*>(data.data()), data.size()), out);
       }
 
     // set last: read_dclx_buffer clears the whole document, source path included
@@ -138,10 +128,14 @@ namespace doclang::native
         return false;
       }
 
+    return open_archive(std::move(zip), out);
+  }
+  inline bool reader::open_archive(archive zip, dclx_document& out)
+  {
     auto xml = zip.text("document.xml");
     if(not xml.has_value())
       {
-        out.set_last_error("dclx archive does not contain document.xml");
+        out.set_last_error("cannot read document.xml or verify its CRC");
         return false;
       }
 
@@ -150,10 +144,19 @@ namespace doclang::native
         return false;
       }
 
-    std::string source_error;
-    if(not validate_source_parts(zip, source_error))
+    // Keep malformed metadata inspectable through validate_dclx. A declared
+    // but broken source must never look like a missing optional source.
+    try
       {
-        out.set_last_error(source_error);
+        opc_model model(zip);
+        if(model.roles.contains(SOURCE_REL_TYPE) || model.roles.contains(METADATA_REL_TYPE))
+          {
+            (void)original_source(zip, model);
+          }
+      }
+    catch(const std::invalid_argument& e)
+      {
+        out.set_last_error(e.what());
         return false;
       }
     out.set_archive(std::move(zip));

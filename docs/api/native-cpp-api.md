@@ -2,9 +2,9 @@
 
 [C](native-c-api.md) · [Rust](native-rust-api.md) · [Python](native-py-api.md) · [Build and installation](native.md)
 
-Use a [`DoclangDocument`](../../include/doclang.hpp#L601) for a **DCLG** file, a single UTF-8 XML document. Use a [`DoclangXDocument`](../../include/doclang.hpp#L1341) for a **DCLX** archive when you need the main `document.xml` together with annotations, companion documents, the original source or attachments. Exporting just the XML drops the archive parts from the output.
+Use a [`DoclangDocument`](../../include/doclang.hpp#L601) for a **DCLG** file, a single UTF-8 XML document. Use a [`DoclangXDocument`](../../include/doclang.hpp#L1350) for a **DCLX** archive when you need the main `document.xml` together with annotations, companion documents, the original source or attachments. Exporting just the XML drops the archive parts from the output.
 
-[Create and edit XML](#create-and-edit-xml) · [Replace an element](#replace-an-element) · [Update element properties](#update-element-properties) · [Round-trip an archive](#round-trip-an-archive) · [Edit companion documents](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Edit annotation tables](#edit-annotation-tables) · [Query annotation tables](#query-annotation-tables) · [Select a version and inspect issues](#select-a-version-and-inspect-issues) · [Save after edits](#save-after-edits)
+[Create and edit XML](#create-and-edit-xml) · [Replace an element](#replace-an-element) · [Update element properties](#update-element-properties) · [Round-trip an archive](#round-trip-an-archive) · [Edit companion documents](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Edit annotation tables](#edit-annotation-tables) · [Query annotation tables](#query-annotation-tables) · [Select a version and inspect issues](#select-a-version-and-inspect-issues) · [Inspect and extract the original](#inspect-and-extract-the-original) · [Save after edits](#save-after-edits)
 
 ## Run the examples
 
@@ -73,7 +73,7 @@ int main() {
 
 XPath positions start at one. List and table indexes start at zero. Build a detached node before inserting it. Insertion copies its content. Finish a live traversal before changing the tree, then open a new cursor. Use the loaded-state check after parsing and inspect the validation report for schema and Schematron errors.
 
-Use [`DoclangDocument::DoclangDocument(xml)`](../../include/doclang.hpp#L667) for in-memory XML. The [`DoclangXDocument::DoclangXDocument(xml)`](../../include/doclang.hpp#L1347) overload initializes the main XML from the same string format.
+Use [`DoclangDocument::DoclangDocument(xml)`](../../include/doclang.hpp#L667) for in-memory XML. The [`DoclangXDocument::DoclangXDocument(xml)`](../../include/doclang.hpp#L1356) overload initializes the main XML from the same string format.
 
 ## Replace an element
 
@@ -112,7 +112,7 @@ The heading now has `level="2"` and the text serializes as `Costs &amp; savings`
 
 Select a non-root element such as `/doclang[1]/text[1]`. The document root and `text()[1]` character runs are invalid targets. Use the returned XPath if the tag changes. For example, replacing the heading above with a text element gives it `/doclang[1]/text[1]` and moves the original paragraph to `text[2]`. A successful edit invalidates open cursors. A failed replacement leaves the document and its review flags intact.
 
-**DCLX review** · Call the same methods on a DCLX document. Check [`DoclangXDocument::annotations_stale`](../../include/doclang.hpp#L1486) and [`DoclangXDocument::sidecars_stale`](../../include/doclang.hpp#L1490). To rebuild the TOC with headings only, call [`DoclangXDocument::create_toc`](../../include/doclang.hpp#L1588) with `(false, false, true)`. Even when the path stays the same, check instance offsets and the TOC’s text and levels. Saving is blocked by default until you review populated annotation tables and companion documents. Rebuilding the TOC only refreshes that sidecar. See [Select a version and inspect issues](#select-a-version-and-inspect-issues) · [Save after edits](#save-after-edits).
+**DCLX review** · Call the same methods on a DCLX document. Check [`DoclangXDocument::annotations_stale`](../../include/doclang.hpp#L1503) and [`DoclangXDocument::sidecars_stale`](../../include/doclang.hpp#L1507). To rebuild the TOC with headings only, call [`DoclangXDocument::create_toc`](../../include/doclang.hpp#L1682) with `(false, false, true)`. Even when the path stays the same, check instance offsets and the TOC’s text and levels. Saving is blocked by default until you review populated annotation tables and companion documents. Rebuilding the TOC only refreshes that sidecar. See [Select a version and inspect issues](#select-a-version-and-inspect-issues) · [Inspect and extract the original](#inspect-and-extract-the-original) · [Save after edits](#save-after-edits).
 
 ## Update element properties
 
@@ -153,7 +153,7 @@ On a DCLX document, these edits use the same [review checks](#save-after-edits) 
 
 ## Round-trip an archive
 
-[`DoclangXDocument`](../../include/doclang.hpp#L1341) inherits the XML editing operations from [`DoclangDocument`](../../include/doclang.hpp#L601). Constructing it from a document [copies the XML](../../include/doclang.hpp#L1458). Apply later edits to the DCLX document itself.
+[`DoclangXDocument`](../../include/doclang.hpp#L1350) inherits the XML editing operations from [`DoclangDocument`](../../include/doclang.hpp#L601). Constructing it from a document [copies the XML](../../include/doclang.hpp#L1475). Apply later edits to the DCLX document itself.
 
 Store the original bytes with their MIME type. Add an application-owned part, save the archive, reopen it, edit the main XML and serialize a second copy in memory. Use the DCLX writer for ZIP output, even when the document came from a plain `.dclg` file. The path reader recognizes both extensions. The byte reader expects a DCLX archive.
 
@@ -182,26 +182,26 @@ int main() {
 }
 ```
 
-**API links** · [`DoclangXDocument::DoclangXDocument`](../../include/doclang.hpp#L1348), [`DoclangXDocument::set_source`](../../include/doclang.hpp#L1364), [`DoclangXDocument::set_part_text`](../../include/doclang.hpp#L1374), [`DoclangXDocument::write`](../../include/doclang.hpp#L1353), [`DoclangXDocument::read`](../../include/doclang.hpp#L1351), [`DoclangXDocument::get_source`](../../include/doclang.hpp#L1363), [`DoclangXDocument::get_part_text`](../../include/doclang.hpp#L1371), [`DoclangDocument::append_child`](../../include/doclang.hpp#L625), [`DoclangXDocument::read_bytes`](../../include/doclang.hpp#L1352), [`DoclangXDocument::write_bytes`](../../include/doclang.hpp#L1354), [`DoclangXDocument::validate_dclx`](../../include/doclang.hpp#L1383), [`DclxReport::ok`](../../include/doclang.hpp#L1245)
+**API links** · [`DoclangXDocument::DoclangXDocument`](../../include/doclang.hpp#L1357), [`DoclangXDocument::set_source`](../../include/doclang.hpp#L1373), [`DoclangXDocument::set_part_text`](../../include/doclang.hpp#L1391), [`DoclangXDocument::write`](../../include/doclang.hpp#L1362), [`DoclangXDocument::read`](../../include/doclang.hpp#L1360), [`DoclangXDocument::get_source`](../../include/doclang.hpp#L1372), [`DoclangXDocument::get_part_text`](../../include/doclang.hpp#L1388), [`DoclangDocument::append_child`](../../include/doclang.hpp#L625), [`DoclangXDocument::read_bytes`](../../include/doclang.hpp#L1361), [`DoclangXDocument::write_bytes`](../../include/doclang.hpp#L1363), [`DoclangXDocument::validate_dclx`](../../include/doclang.hpp#L1400), [`DclxReport::ok`](../../include/doclang.hpp#L1254)
 
 ### Inspect and maintain the archive
 
 | Task | API |
 | --- | --- |
-| List loaded paths and the recognized annotation names | [`DoclangXDocument::archive_paths`](../../include/doclang.hpp#L1368), [`DoclangXDocument::annotation_paths`](../../include/doclang.hpp#L1369) |
-| Check for source bytes, replace them or remove them | [`DoclangXDocument::has_source`](../../include/doclang.hpp#L1362), [`DoclangXDocument::set_source`](../../include/doclang.hpp#L1364), [`DoclangXDocument::clear_source`](../../include/doclang.hpp#L1365) |
-| Read, replace and remove a binary attachment | [`DoclangXDocument::get_part_bytes`](../../include/doclang.hpp#L1370), [`DoclangXDocument::set_part_bytes`](../../include/doclang.hpp#L1372), [`DoclangXDocument::remove_part`](../../include/doclang.hpp#L1375) |
-| Set archive read limits | [`ArchiveLimits`](../../include/doclang.hpp#L1219), [`DoclangXDocument::read`](../../include/doclang.hpp#L1351) |
-| Inspect counts and role presence | [`DoclangXDocument::overview`](../../include/doclang.hpp#L1387), [`DclxOverview`](../../include/doclang.hpp#L1253) |
-| Inspect DCLX issues | [`DoclangXDocument::validate_dclx`](../../include/doclang.hpp#L1383), [`DclxReport`](../../include/doclang.hpp#L1243) |
+| List loaded paths and the recognized annotation names | [`DoclangXDocument::archive_paths`](../../include/doclang.hpp#L1385), [`DoclangXDocument::annotation_paths`](../../include/doclang.hpp#L1386) |
+| Check for source bytes, replace them or remove them | [`DoclangXDocument::has_source`](../../include/doclang.hpp#L1371), [`DoclangXDocument::set_source`](../../include/doclang.hpp#L1373), [`DoclangXDocument::clear_source`](../../include/doclang.hpp#L1382) |
+| Read, replace and remove a binary attachment | [`DoclangXDocument::get_part_bytes`](../../include/doclang.hpp#L1387), [`DoclangXDocument::set_part_bytes`](../../include/doclang.hpp#L1389), [`DoclangXDocument::remove_part`](../../include/doclang.hpp#L1392) |
+| Set archive read limits | [`ArchiveLimits`](../../include/doclang.hpp#L1219), [`DoclangXDocument::read`](../../include/doclang.hpp#L1360) |
+| Inspect counts and role presence | [`DoclangXDocument::overview`](../../include/doclang.hpp#L1404), [`DclxOverview`](../../include/doclang.hpp#L1262) |
+| Inspect DCLX issues | [`DoclangXDocument::validate_dclx`](../../include/doclang.hpp#L1400), [`DclxReport`](../../include/doclang.hpp#L1252) |
 
-Use relative ZIP paths such as `assets/note.txt` with a content type. The [reserved parts](../../src/doclang/dclx_document.h#L318) are `document.xml`, `[Content_Types].xml`, `_rels/.rels`, `source/document`, `source/mimetype` and everything under `annotations/`. Use the source and role APIs for those managed values. The archive listing describes loaded parts. The annotation listing is a catalog of supported names, including absent parts.
+Use relative ZIP paths such as `assets/note.txt` with a content type. The [reserved parts](../../src/doclang/dclx_document.h#L325) are `document.xml`, `[Content_Types].xml`, `_rels/.rels`, the current source and descriptor targets, and everything under `annotations/`. Use the source and role APIs for those managed values. The archive listing describes loaded parts. The annotation listing is a catalog of supported names, including absent parts.
 
 For untrusted input, start with the native limits and lower the archive size, entry count, individual entry size, total decompressed size and compression ratio to fit your application. Pass the limits to the path or byte reader. Check DCLX diagnostics for missing resources and invalid metadata separately from XML validation. Each DCLX issue gives a code, path and message.
 
-Missing source bytes or custom parts yield an empty optional. [`DclxReport::ok`](../../include/doclang.hpp#L1245) tests whether the issue list is empty. Inspect the returned [`DclxIssue`](../../include/doclang.hpp#L1239) records to identify failing parts.
+Missing source bytes or custom parts yield an empty optional. [`DclxReport::ok`](../../include/doclang.hpp#L1254) tests whether the issue list is empty. Inspect the returned [`DclxIssue`](../../include/doclang.hpp#L1239) records to identify failing parts.
 
-The [file reader](../../src/doclang/io/reader.h#L55) selects the format by extension. To convert a plain file, read `note.dclg` into an empty DCLX document and write `note.dclx`. To preserve attachments when revising an existing archive, edit the loaded document directly.
+The [file reader](../../src/doclang/io/reader.h#L56) selects the format by extension. To convert a plain file, read `note.dclg` into an empty DCLX document and write `note.dclx`. To preserve attachments when revising an existing archive, edit the loaded document directly.
 
 ## Edit companion documents
 
@@ -240,7 +240,7 @@ int main() {
 }
 ```
 
-**API links** · [`Role`](../../include/doclang.hpp#L1232), [`DoclangXDocument::set`](../../include/doclang.hpp#L1380), [`DoclangXDocument::get`](../../include/doclang.hpp#L1381), [`DoclangDocument::append_child`](../../include/doclang.hpp#L625), [`DoclangXDocument::clear`](../../include/doclang.hpp#L1382), [`DoclangXDocument::write`](../../include/doclang.hpp#L1353)
+**API links** · [`Role`](../../include/doclang.hpp#L1232), [`DoclangXDocument::set`](../../include/doclang.hpp#L1397), [`DoclangXDocument::get`](../../include/doclang.hpp#L1398), [`DoclangDocument::append_child`](../../include/doclang.hpp#L625), [`DoclangXDocument::clear`](../../include/doclang.hpp#L1399), [`DoclangXDocument::write`](../../include/doclang.hpp#L1362)
 
 ### Generate a table of contents
 
@@ -263,7 +263,7 @@ int main() {
 }
 ```
 
-**API links** · [`DoclangXDocument::DoclangXDocument`](../../include/doclang.hpp#L1454), [`DoclangXDocument::create_toc`](../../include/doclang.hpp#L1588), [`DoclangXDocument::get`](../../include/doclang.hpp#L1601), [`DoclangXDocument::write`](../../include/doclang.hpp#L1470), [`DoclangDocument::xml`](../../include/doclang.hpp#L728), [`Role::table_of_contents`](../../include/doclang.hpp#L1235)
+**API links** · [`DoclangXDocument::DoclangXDocument`](../../include/doclang.hpp#L1471), [`DoclangXDocument::create_toc`](../../include/doclang.hpp#L1682), [`DoclangXDocument::get`](../../include/doclang.hpp#L1695), [`DoclangXDocument::write`](../../include/doclang.hpp#L1487), [`DoclangDocument::xml`](../../include/doclang.hpp#L728), [`Role::table_of_contents`](../../include/doclang.hpp#L1235)
 
 ## Edit annotation tables
 
@@ -271,10 +271,10 @@ Each table supports full replacement and individual row edits. Each operation co
 
 | Table | Create or replace all rows | Append | Replace one row | Delete one row |
 | --- | --- | --- | --- | --- |
-| Properties | [`DoclangXDocument::set_properties`](../../include/doclang.hpp#L1399) | [`DoclangXDocument::append_property`](../../include/doclang.hpp#L1400) | [`DoclangXDocument::update_property`](../../include/doclang.hpp#L1401) | [`DoclangXDocument::delete_property`](../../include/doclang.hpp#L1402) |
-| Instances | [`DoclangXDocument::set_instances`](../../include/doclang.hpp#L1403) | [`DoclangXDocument::append_instance`](../../include/doclang.hpp#L1404) | [`DoclangXDocument::update_instance`](../../include/doclang.hpp#L1405) | [`DoclangXDocument::delete_instance`](../../include/doclang.hpp#L1406) |
-| Entities | [`DoclangXDocument::set_entities`](../../include/doclang.hpp#L1407) | [`DoclangXDocument::append_entity`](../../include/doclang.hpp#L1408) | [`DoclangXDocument::update_entity`](../../include/doclang.hpp#L1409) | [`DoclangXDocument::delete_entity`](../../include/doclang.hpp#L1410) |
-| Relations | [`DoclangXDocument::set_relations`](../../include/doclang.hpp#L1411) | [`DoclangXDocument::append_relation`](../../include/doclang.hpp#L1412) | [`DoclangXDocument::update_relation`](../../include/doclang.hpp#L1413) | [`DoclangXDocument::delete_relation`](../../include/doclang.hpp#L1414) |
+| Properties | [`DoclangXDocument::set_properties`](../../include/doclang.hpp#L1416) | [`DoclangXDocument::append_property`](../../include/doclang.hpp#L1417) | [`DoclangXDocument::update_property`](../../include/doclang.hpp#L1418) | [`DoclangXDocument::delete_property`](../../include/doclang.hpp#L1419) |
+| Instances | [`DoclangXDocument::set_instances`](../../include/doclang.hpp#L1420) | [`DoclangXDocument::append_instance`](../../include/doclang.hpp#L1421) | [`DoclangXDocument::update_instance`](../../include/doclang.hpp#L1422) | [`DoclangXDocument::delete_instance`](../../include/doclang.hpp#L1423) |
+| Entities | [`DoclangXDocument::set_entities`](../../include/doclang.hpp#L1424) | [`DoclangXDocument::append_entity`](../../include/doclang.hpp#L1425) | [`DoclangXDocument::update_entity`](../../include/doclang.hpp#L1426) | [`DoclangXDocument::delete_entity`](../../include/doclang.hpp#L1427) |
+| Relations | [`DoclangXDocument::set_relations`](../../include/doclang.hpp#L1428) | [`DoclangXDocument::append_relation`](../../include/doclang.hpp#L1429) | [`DoclangXDocument::update_relation`](../../include/doclang.hpp#L1430) | [`DoclangXDocument::delete_relation`](../../include/doclang.hpp#L1431) |
 
 Pass a record by const reference for append or update. A setter accepts a vector of the corresponding records. Pass `{}` to clear the table. A bad index throws `OutOfRange`.
 
@@ -337,11 +337,11 @@ int main() {
 }
 ```
 
-Update related records together. Changing or deleting one row leaves other tables as supplied. When instances exist and the entity table is missing, the [writer can derive entities](../../src/doclang/io/writer.h#L78). Clearing the entity table explicitly or deleting its last row [preserves an empty table](../../src/doclang/dclx_model.h#L509), even across repeated saves.
+Update related records together. Changing or deleting one row leaves other tables as supplied. When instances exist and the entity table is missing, the [writer can derive entities](../../src/doclang/io/writer.h#L78). Clearing the entity table explicitly or deleting its last row [preserves an empty table](../../src/doclang/dclx_model.h#L617), even across repeated saves.
 
 ### Refresh annotations after changing the XML
 
-An XML edit can invalidate XPaths and character offsets. Review the full list for each affected table, correct it and use its whole-table setter. The [stale check](../../src/doclang/dclx_model.h#L517) tracks each nonempty table separately. Editing one row in a multi-row table leaves its previous review status in place. If you change an ID, update its references before saving. Companion documents have a [separate review step](#save-after-edits).
+An XML edit can invalidate XPaths and character offsets. Review the full list for each affected table, correct it and use its whole-table setter. The [stale check](../../src/doclang/dclx_model.h#L625) tracks each nonempty table separately. Editing one row in a multi-row table leaves its previous review status in place. If you change an ID, update its references before saving. Companion documents have a [separate review step](#save-after-edits).
 
 ## Query annotation tables
 
@@ -357,12 +357,12 @@ Each file lives under `annotations/`. Reads return independent snapshots. See th
 
 | Table and readers | Returned fields | Accepted filters |
 | --- | --- | --- |
-| [`properties.csv`](../../src/doclang/annotations.h#L25)<br>[`DoclangXDocument::properties`](../../include/doclang.hpp#L1390) / [`DoclangXDocument::query_properties`](../../include/doclang.hpp#L1391) | [`PropertyRecord`](../../include/doclang.hpp#L1268)<br>`type`, `xpath`, `label`, `confidence` | [`PropertyFilter`](../../include/doclang.hpp#L1276)<br>`type`, `label`, `xpath`, `min_conf` |
-| [`instances.csv`](../../src/doclang/annotations.h#L26)<br>[`DoclangXDocument::instances`](../../include/doclang.hpp#L1392) / [`DoclangXDocument::query_instances`](../../include/doclang.hpp#L1393) | [`InstanceRecord`](../../include/doclang.hpp#L1283)<br>`type`, `subtype`, `xpath`, `conf`, `ehash`, `ihash`, `char_i`, `char_j`, `name`, `original` | [`InstanceFilter`](../../include/doclang.hpp#L1297)<br>`type`, `subtype`, `name`, `name_contains`, `xpath`, `min_conf`, `entity_hash` |
-| [`entities.csv`](../../src/doclang/annotations.h#L27)<br>[`DoclangXDocument::entities`](../../include/doclang.hpp#L1394) / [`DoclangXDocument::query_entities`](../../include/doclang.hpp#L1395) | [`EntityRecord`](../../include/doclang.hpp#L1307)<br>`type`, `subtype`, `name`, `ehash`, `count` | [`EntityFilter`](../../include/doclang.hpp#L1316)<br>`type`, `subtype`, `name`, `name_contains`, `min_count` |
-| [`relations.csv`](../../src/doclang/annotations.h#L28)<br>[`DoclangXDocument::relations`](../../include/doclang.hpp#L1396) / [`DoclangXDocument::query_relations`](../../include/doclang.hpp#L1397) | [`RelationRecord`](../../include/doclang.hpp#L1324)<br>`name`, `conf`, `hash_i`, `hash_j` | [`RelationFilter`](../../include/doclang.hpp#L1332)<br>`name`, `name_contains`, `min_conf`, `hash_i`, `hash_j` |
+| [`properties.csv`](../../src/doclang/annotations.h#L25)<br>[`DoclangXDocument::properties`](../../include/doclang.hpp#L1407) / [`DoclangXDocument::query_properties`](../../include/doclang.hpp#L1408) | [`PropertyRecord`](../../include/doclang.hpp#L1277)<br>`type`, `xpath`, `label`, `confidence` | [`PropertyFilter`](../../include/doclang.hpp#L1285)<br>`type`, `label`, `xpath`, `min_conf` |
+| [`instances.csv`](../../src/doclang/annotations.h#L26)<br>[`DoclangXDocument::instances`](../../include/doclang.hpp#L1409) / [`DoclangXDocument::query_instances`](../../include/doclang.hpp#L1410) | [`InstanceRecord`](../../include/doclang.hpp#L1292)<br>`type`, `subtype`, `xpath`, `conf`, `ehash`, `ihash`, `char_i`, `char_j`, `name`, `original` | [`InstanceFilter`](../../include/doclang.hpp#L1306)<br>`type`, `subtype`, `name`, `name_contains`, `xpath`, `min_conf`, `entity_hash` |
+| [`entities.csv`](../../src/doclang/annotations.h#L27)<br>[`DoclangXDocument::entities`](../../include/doclang.hpp#L1411) / [`DoclangXDocument::query_entities`](../../include/doclang.hpp#L1412) | [`EntityRecord`](../../include/doclang.hpp#L1316)<br>`type`, `subtype`, `name`, `ehash`, `count` | [`EntityFilter`](../../include/doclang.hpp#L1325)<br>`type`, `subtype`, `name`, `name_contains`, `min_count` |
+| [`relations.csv`](../../src/doclang/annotations.h#L28)<br>[`DoclangXDocument::relations`](../../include/doclang.hpp#L1413) / [`DoclangXDocument::query_relations`](../../include/doclang.hpp#L1414) | [`RelationRecord`](../../include/doclang.hpp#L1333)<br>`name`, `conf`, `hash_i`, `hash_j` | [`RelationFilter`](../../include/doclang.hpp#L1341)<br>`name`, `name_contains`, `min_conf`, `hash_i`, `hash_j` |
 
-[Filters](../../src/doclang/dclx_queries.h#L366) combine with AND. Strings match exactly, except `name_contains` performs a case-sensitive substring search. Empty strings and zero hash filters disable those tests. Minimum confidence and count are inclusive. A property's `confidence` uses the filter `min_conf`. Other scores use `conf`.
+[Filters](../../src/doclang/dclx_queries.h#L232) combine with AND. Strings match exactly, except `name_contains` performs a case-sensitive substring search. Empty strings and zero hash filters disable those tests. Minimum confidence and count are inclusive. A property's `confidence` uses the filter `min_conf`. Other scores use `conf`.
 
 An instance records an occurrence at `xpath` with offsets `char_i` and `char_j`. Its `ehash` groups occurrences of the same entity, while `ihash` identifies the occurrence. Match relation endpoints `hash_i` and `hash_j` to the corresponding identifiers supplied by the producer. Preserve all 64 bits when exporting hashes. The fixture links an entity to its occurrence.
 
@@ -398,11 +398,11 @@ int main() {
 }
 ```
 
-**API links** · [`DoclangXDocument::read`](../../include/doclang.hpp#L1351), [`DoclangXDocument::overview`](../../include/doclang.hpp#L1387), [`DoclangDocument::at`](../../include/doclang.hpp#L640)
+**API links** · [`DoclangXDocument::read`](../../include/doclang.hpp#L1360), [`DoclangXDocument::overview`](../../include/doclang.hpp#L1404), [`DoclangDocument::at`](../../include/doclang.hpp#L640)
 
 Each reader returns a `std::vector` of value records. The strings belong to the records. Keep the vector alive while you hold references to its elements.
 
-Resolve a table text XPath to zero-based row and column with [`DoclangXDocument::table_coordinates`](../../include/doclang.hpp#L1389). The fixture maps `/doclang[1]/table[1]/text()[2]` to `(0, 1)`. For a stable hash of UTF-8 text use [`DoclangXDocument::hash`](../../include/doclang.hpp#L1386). Use the stored hashes when joining records.
+Resolve a table text XPath to zero-based row and column with [`DoclangXDocument::table_coordinates`](../../include/doclang.hpp#L1406). The fixture maps `/doclang[1]/table[1]/text()[2]` to `(0, 1)`. For a stable hash of UTF-8 text use [`DoclangXDocument::hash`](../../include/doclang.hpp#L1403). Use the stored hashes when joining records.
 
 ## Select a version and inspect issues
 
@@ -414,9 +414,45 @@ A failed load has `loaded` false. A loaded instance can fail checks. Inspect `co
 
 Text access folds XML whitespace across formatting boundaries. It preserves literal `content` and ignores comments, processing instructions and nested heads. Use XML access for raw inspection. Saving keeps adjacent formatting tight and escapes literal carriage returns so they survive reopening.
 
+## Inspect and extract the original
+
+An archive can have zero or one [original source](../../spec.md#original-source-optional). The [OPC resolver](../../src/doclang/opc.h) follows the source relationship and looks up its content type. It checks the part override before the extension default. Three names have different meanings.
+
+| Value | Meaning |
+| --- | --- |
+| [`DoclangXDocument::source_path`](../../include/doclang.hpp#L1368) | Filesystem path of the opened archive, empty after a load from bytes |
+| [`DoclangXDocument::source_info`](../../include/doclang.hpp#L1376) → [`PartInfo`](../../include/doclang.hpp#L1243) | Internal `part_path`, effective `mimetype` and uncompressed `size` in bytes, available without decompressing the source |
+| `name` | Optional display filename from the descriptor at `metadata_path`. Never use this value as an output path |
+
+A missing relationship yields no record. A zero-byte source yields a record with size zero. Records own their values, so they remain usable after closing the document.
+
+Use [`DoclangXDocument::set_source`](../../include/doclang.hpp#L1373) to supply bytes, MIME type and a display name. For an existing payload, [`DoclangXDocument::bind_source`](../../include/doclang.hpp#L1375) references that part directly. Choose a **new path** for [`DoclangXDocument::extract_source`](../../include/doclang.hpp#L1378). It streams the bytes, checks the CRC of stored data and publishes the result only after a successful close. Remove the example output before a second run.
+
+```cpp
+#include <doclang.hpp>
+#include <iostream>
+
+int main() {
+    doclang::DoclangXDocument doc("<doclang/>");
+    doc.set_source("Hello", "text/plain", "notes.txt");
+    if (auto original = doc.source_info()) {
+        std::cout << original->part_path << " has " << original->size << " bytes\n";
+        doc.extract_source("cpp-original.txt");
+    }
+}
+```
+
+**API links** · [`DoclangXDocument::DoclangXDocument`](../../include/doclang.hpp#L1356)
+
+Use [`DoclangXDocument::part_info`](../../include/doclang.hpp#L1377) for a single member. Compressed size, compression method and CRC are available for stored ZIP members. [`DoclangXDocument::page_images`](../../include/doclang.hpp#L1380) lists page images by page number. [`DoclangXDocument::resolve_src`](../../include/doclang.hpp#L1381) checks a relative IRI within the archive, including escaped characters. An external or missing resource yields no part. Neither network nor filesystem lookups are performed.
+
+[`DoclangXDocument::clear_source`](../../include/doclang.hpp#L1382) detaches the source. A shared asset or track recording survives. Reloading the main XML discards the auxiliary archive parts, so the original is copied into a standalone source part with its MIME type and display name. A malformed declared source is an error.
+
+**Migration.** Earlier experimental writers stored `source/document` and `source/mimetype`. These are ordinary attachments until you explicitly call [`DoclangXDocument::migrate_legacy_source`](../../include/doclang.hpp#L1379). Only do so on a known legacy archive. The operation requires both files and no existing source relationship. Save the converted archive under a new name.
+
 ## Save after edits
 
-A [main-document edit](../../src/doclang/dclx_model.h#L517) can make both the CSV tables and the companion documents stale. Default writes reject stale data. Review every affected companion and replace or clear it. Recompute annotations if text, offsets or paths changed. This example refreshes the sole summary after appending a paragraph.
+A [main-document edit](../../src/doclang/dclx_model.h#L625) can make both the CSV tables and the companion documents stale. Default writes reject stale data. Review every affected companion and replace or clear it. Recompute annotations if text, offsets or paths changed. This example refreshes the sole summary after appending a paragraph.
 
 ```cpp
 #include <doclang.hpp>
@@ -434,12 +470,12 @@ int main() {
 }
 ```
 
-**API links** · [`DoclangXDocument::set`](../../include/doclang.hpp#L1380), [`DoclangDocument::append_child`](../../include/doclang.hpp#L625), [`DoclangXDocument::sidecars_stale`](../../include/doclang.hpp#L1356), [`DoclangXDocument::write`](../../include/doclang.hpp#L1353)
+**API links** · [`DoclangXDocument::set`](../../include/doclang.hpp#L1397), [`DoclangDocument::append_child`](../../include/doclang.hpp#L625), [`DoclangXDocument::sidecars_stale`](../../include/doclang.hpp#L1365), [`DoclangXDocument::write`](../../include/doclang.hpp#L1362)
 
-Check [`DoclangXDocument::annotations_stale`](../../include/doclang.hpp#L1355), [`DoclangXDocument::sidecars_stale`](../../include/doclang.hpp#L1356) before saving. Set only the reviewed fields of [`WriteOptions`](../../include/doclang.hpp#L1227) and pass it to the writer. A blocked save throws [`StaleDclxDocument`](../../include/doclang.hpp#L79).
+Check [`DoclangXDocument::annotations_stale`](../../include/doclang.hpp#L1364), [`DoclangXDocument::sidecars_stale`](../../include/doclang.hpp#L1365) before saving. Set only the reviewed fields of [`WriteOptions`](../../include/doclang.hpp#L1227) and pass it to the writer. A blocked save throws [`StaleDclxDocument`](../../include/doclang.hpp#L79).
 
 `allow_stale_annotations` permits reuse of the CSV tables. `allow_stale_sidecars` permits reuse of the companion documents. Both default to false.
 
-An override keeps the existing offsets, hashes and links. A [successful write](../../src/doclang/dclx_document.h#L63) resets the stale flags. The [writer still checks TOC targets](../../src/doclang/dclx_document.h#L300). If a target moved, update the fragment or clear the TOC before saving.
+An override keeps the existing offsets, hashes and links. A [successful write](../../src/doclang/dclx_document.h#L64) resets the stale flags. The [writer still checks TOC targets](../../src/doclang/dclx_document.h#L307). If a target moved, update the fragment or clear the TOC before saving.
 
 To start over with plain XML, use [`DoclangDocument::read_xml`](../../include/doclang.hpp#L618) on the DCLX document. The [XML replacement path](../../src/doclang/dclx_document.h#L36) clears annotations, roles and custom parts while retaining the embedded source. Use a fresh DCLX document when the source should also change.

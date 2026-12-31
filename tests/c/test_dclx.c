@@ -36,7 +36,7 @@ int main(void)
   CHECK(dclx_document_has_source(dclx, &flag) == DCLG_OK && flag);
   CHECK(dclx_document_set_part(dclx, span("assets/note.txt"), span("OK"), span("text/plain"))
         == DCLG_OK);
-  CHECK(dclx_document_set_part(dclx, span("source/document"), data, span("application/pdf"))
+  CHECK(dclx_document_set_part(dclx, span("source.pdf"), data, span("application/pdf"))
         == DCLG_INVALID_ARGUMENT);
   CHECK(dclx_document_set_part(dclx, span("document.xml"), data, span("application/xml"))
         == DCLG_INVALID_ARGUMENT);

@@ -36,6 +36,7 @@ namespace doclang::native
   inline bool dclx_document::read_xml(std::string_view xml)
   {
     // A source view points into the archive that clear() is about to destroy.
+    const auto info = source_metadata();
     const auto source = get_source();
     archive::bytes_type preserved;
     if(source and not source->first.empty())
@@ -47,7 +48,7 @@ namespace doclang::native
     if(source)
       {
         const auto error = get_last_error();
-        if(!set_source(preserved, source->second))
+        if(!set_source(preserved, source->second, info->name))
           {
             throw std::invalid_argument(get_last_error());
           }
@@ -115,7 +116,12 @@ namespace doclang::native
       {
         return std::nullopt;
       }
-    return artifacts().bytes(path);
+    auto value = artifacts().bytes(path);
+    if(!value && artifacts().has(path))
+      {
+        throw std::runtime_error("cannot read part or verify CRC: " + path);
+      }
+    return value;
   }
 
   inline void dclx_document::set_part_bytes(const std::string& path,
@@ -127,18 +133,14 @@ namespace doclang::native
         throw std::invalid_argument("reserved or invalid dclx part path");
       }
 
-    archive created;
-    auto& updated = has_archive() ? artifacts() : created;
-    std::string error;
-    if(!set_part_content_type(updated, path, content_type, error))
-      {
-        throw std::invalid_argument(error);
-      }
+    auto updated = has_archive() ? artifacts() : archive{};
+    opc_model model(updated);
+    model.prepare_changes(updated);
+    model.ensure_document();
+    model.declare(path, content_type);
     updated.set_bytes(path, data);
-    if(!has_archive())
-      {
-        set_archive(std::move(created));
-      }
+    model.save(updated);
+    set_archive(std::move(updated));
   }
 
   inline void dclx_document::remove_part(const std::string& path)
@@ -149,8 +151,13 @@ namespace doclang::native
       }
     if(has_archive())
       {
-        artifacts().erase(path);
-        remove_part_content_type(artifacts(), path);
+        auto updated = artifacts();
+        opc_model model(updated);
+        model.prepare_changes(updated);
+        model.undeclare(path);
+        updated.erase(path);
+        model.save(updated);
+        set_archive(std::move(updated));
       }
   }
 
@@ -315,11 +322,23 @@ namespace doclang::native
     return true;
   }
 
-  inline bool dclx_document::protected_part(const std::string& path)
+  inline bool dclx_document::protected_part(const std::string& path) const
   {
-    return path == "document.xml" or path == "[Content_Types].xml" or path == "_rels/.rels"
-           or path.rfind("annotations/", 0) == 0 or path == SOURCE_MIMETYPE
-           or path == SOURCE_DOCUMENT;
+    if(path == "document.xml" || path == TYPES_PATH || path == RELS_PATH
+       || path.starts_with("annotations/"))
+      {
+        return true;
+      }
+    if(!has_archive())
+      {
+        return part_alias(archive{}, path);
+      }
+    if(part_alias(artifacts(), path))
+      {
+        return true;
+      }
+    opc_model model(artifacts());
+    return model.target(SOURCE_REL_TYPE) == path || model.target(METADATA_REL_TYPE) == path;
   }
 
 }

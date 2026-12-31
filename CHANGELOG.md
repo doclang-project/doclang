@@ -1,5 +1,6 @@
 ## Unreleased
 
+* DCLX originals now use [Annex B](spec.md#original-source-optional) relationships, content types and optional filename descriptors. Inspect source or part metadata without expanding the original, bind a shared part or stream to a new destination. Files at `source/document` and `source/mimetype` are ordinary attachments until [explicitly migrated](docs/api/native-py-api.md#inspect-and-extract-the-original).
 * Native XML producers default to 0.12. An omitted version now remains absent in C, C++, Python and Rust. Version-specific validation covers 0.7 through 0.12 and reports structured issues, warnings and coverage. The working schema covers the current minor, including redaction and corrected field and inline contexts.
 * Mixed text uses the specification’s XML whitespace rules. Compact XML and DCLX serialization preserve adjacent formatting, comments and processing instructions. Signed and quadrilateral locations now support derived bounds.
 

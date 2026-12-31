@@ -5,6 +5,17 @@ from __future__ import annotations
 from typing import TypedDict
 
 
+class PartInfo(TypedDict):
+    part_path: str
+    mimetype: str
+    name: str | None
+    metadata_path: str | None
+    size: int
+    compressed_size: int | None
+    compression_method: int | None
+    crc32: int | None
+
+
 class ValidationIssue(TypedDict):
     code: str
     severity: str

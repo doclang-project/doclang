@@ -404,6 +404,34 @@ extern "C"
   DCLG_API dclg_status dclx_document_source_path(const dclx_document* dclx, dclg_buffer** out);
   DCLG_API dclg_status dclx_document_has_archive(const dclx_document* dclx, uint8_t* out);
   DCLG_API dclg_status dclx_document_has_annotations(const dclx_document* dclx, uint8_t* out);
+  /* An absent relationship or member returns a null handle. The metadata
+     snapshot owns the spans in its view until dclx_part_info_release. */
+  typedef struct dclg_strings dclg_strings;
+  typedef struct dclx_part_info dclx_part_info;
+  typedef struct dclx_part_view
+  {
+    dclg_span part_path, mimetype, name, metadata_path;
+    size_t size, compressed_size;
+    uint32_t crc32;
+    uint16_t compression_method;
+    uint8_t has_name, has_metadata, stored;
+  } dclx_part_view;
+  DCLG_API dclg_status dclx_document_source_info(const dclx_document* dclx, dclx_part_info** out);
+  DCLG_API dclg_status dclx_document_part_info(const dclx_document* dclx, dclg_span part,
+                                               dclx_part_info** out);
+  DCLG_API dclg_status dclx_part_info_get(const dclx_part_info* info, dclx_part_view* out);
+  DCLG_API void dclx_part_info_release(dclx_part_info* info);
+  /* A null name pointer omits the descriptor. Destination must not exist. */
+  DCLG_API dclg_status dclx_document_set_named_source(dclx_document* dclx, dclg_span data,
+                                                      dclg_span mimetype, const dclg_span* name);
+  DCLG_API dclg_status dclx_document_bind_source(dclx_document* dclx, dclg_span part,
+                                                 const dclg_span* name);
+  DCLG_API dclg_status dclx_document_extract_source(const dclx_document* dclx,
+                                                    dclg_span destination);
+  DCLG_API dclg_status dclx_document_migrate_legacy_source(dclx_document* dclx);
+  DCLG_API dclg_status dclx_document_page_images(const dclx_document* dclx, dclg_strings** out);
+  DCLG_API dclg_status dclx_document_resolve_src(const dclx_document* dclx, dclg_span uri,
+                                                 dclg_buffer** out);
   DCLG_API dclg_status dclx_document_has_source(const dclx_document* dclx, uint8_t* out);
   DCLG_API dclg_status dclx_document_get_source(const dclx_document* dclx, dclg_buffer** data,
                                                 dclg_buffer** mimetype);
@@ -430,7 +458,6 @@ extern "C"
                                               dclg_document** out);
   DCLG_API dclg_status dclx_document_clear_role(dclx_document* dclx, uint32_t role);
 
-  typedef struct dclg_strings dclg_strings;
   DCLG_API dclg_status dclx_document_archive_paths(const dclx_document* dclx, dclg_strings** out);
   DCLG_API dclg_status dclx_document_annotation_paths(dclg_strings** out);
   DCLG_API size_t dclg_strings_size(const dclg_strings* strings);

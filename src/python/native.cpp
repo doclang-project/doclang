@@ -839,18 +839,37 @@ namespace
             "hash_j"_a = 0);
   }
 
+  nb::object part_info(const std::optional<PartInfo>& info)
+  {
+    if(!info)
+      {
+        return nb::none();
+      }
+    nb::dict row;
+    row["part_path"] = info->part_path;
+    row["name"] = info->name;
+    row["mimetype"] = info->mimetype;
+    row["metadata_path"] = info->metadata_path;
+    row["size"] = info->size;
+    row["compressed_size"] = info->compressed_size;
+    row["crc32"] = info->crc32;
+    row["compression_method"] = info->compression_method;
+    return row;
+  }
+
   using Source = std::optional<nb::bytes>;
   using Mime = std::optional<std::string>;
-  DoclangXDocument make_dclx(std::optional<std::string_view> xml, Source source, const Mime& mime)
+  DoclangXDocument make_dclx(std::optional<std::string_view> xml, Source source, const Mime& mime,
+                             const Mime& name)
   {
-    if(source.has_value() != mime.has_value())
+    if(source.has_value() != mime.has_value() || (name && !source))
       {
         throw nb::value_error("source and source_mimetype must be supplied together");
       }
     DoclangXDocument dclx;
     if(source)
       {
-        dclx.set_source(bytes(*source), *mime);
+        dclx.set_source(bytes(*source), *mime, name);
       }
     if(xml)
       {
@@ -871,23 +890,27 @@ namespace
     nb::class_<DoclangXDocument, DoclangDocument> cls(m, "DocLangXDocument");
     cls.def(
            "__init__",
-           [](DoclangXDocument* self, Source source, const Mime& mime) {
-             new(self) DoclangXDocument(make_dclx(std::nullopt, source, mime));
+           [](DoclangXDocument* self, Source source, const Mime& mime, const Mime& name) {
+             new(self) DoclangXDocument(make_dclx(std::nullopt, source, mime, name));
            },
-           nb::kw_only(), "source"_a = nb::none(), "source_mimetype"_a = nb::none())
+           nb::kw_only(), "source"_a = nb::none(), "source_mimetype"_a = nb::none(),
+           "source_name"_a = nb::none())
         .def(
             "__init__",
-            [](DoclangXDocument* self, std::string_view xml, Source source, const Mime& mime) {
-              new(self) DoclangXDocument(make_dclx(xml, source, mime));
+            [](DoclangXDocument* self, std::string_view xml, Source source, const Mime& mime,
+               const Mime& name) {
+              new(self) DoclangXDocument(make_dclx(xml, source, mime, name));
             },
-            "xml"_a, nb::kw_only(), "source"_a = nb::none(), "source_mimetype"_a = nb::none())
+            "xml"_a, nb::kw_only(), "source"_a = nb::none(), "source_mimetype"_a = nb::none(),
+            "source_name"_a = nb::none())
         .def(
             "__init__",
-            [](DoclangXDocument* self, const DoclangDocument& doc, Source source,
-               const Mime& mime) {
-              new(self) DoclangXDocument(make_dclx(doc.xml(), source, mime));
+            [](DoclangXDocument* self, const DoclangDocument& doc, Source source, const Mime& mime,
+               const Mime& name) {
+              new(self) DoclangXDocument(make_dclx(doc.xml(), source, mime, name));
             },
-            "dclg"_a, nb::kw_only(), "source"_a = nb::none(), "source_mimetype"_a = nb::none())
+            "dclg"_a, nb::kw_only(), "source"_a = nb::none(), "source_mimetype"_a = nb::none(),
+            "source_name"_a = nb::none())
         .def("has_source", &DoclangXDocument::has_source)
         .def("get_source",
              [](const DoclangXDocument& p) -> nb::object {
@@ -900,10 +923,23 @@ namespace
              })
         .def(
             "set_source",
-            [](DoclangXDocument& p, nb::bytes data, std::string_view mime) {
-              p.set_source(bytes(data), mime);
+            [](DoclangXDocument& p, nb::bytes data, std::string_view mime, const Mime& name) {
+              p.set_source(bytes(data), mime, name);
             },
-            "data"_a, "mimetype"_a)
+            "data"_a, "mimetype"_a, nb::kw_only(), "name"_a = nb::none())
+        .def("source_info", [](const DoclangXDocument& p) { return part_info(p.source_info()); })
+        .def(
+            "part_info",
+            [](const DoclangXDocument& p, std::string_view path) {
+              return part_info(p.part_info(path));
+            },
+            "path"_a)
+        .def("extract_source", &DoclangXDocument::extract_source, "destination"_a)
+        .def("bind_source", &DoclangXDocument::bind_source, "part"_a, nb::kw_only(),
+             "name"_a = nb::none())
+        .def("migrate_legacy_source", &DoclangXDocument::migrate_legacy_source)
+        .def("page_images", &DoclangXDocument::page_images)
+        .def("resolve_src", &DoclangXDocument::resolve_src, "uri"_a)
         .def("clear_source", &DoclangXDocument::clear_source)
         .def_static("hash", &DoclangXDocument::hash, "text"_a)
         .def(
