@@ -98,7 +98,13 @@ Pass spans by value as a pointer and byte count. A null pointer with a nonzero c
 
 Children preserve the list element. Item cursors expand list entries, optionally below an XPath or on a one-based page. A cursor retains the engine. A successful next transfers one item reference or null at exhaustion. Releasing the cursor or advancing it leaves previously returned items intact. Check for `DCLG_STALE_CURSOR` after changing the document. The SDK maps it to `StaleCursor`. Bounded nodes return an independent snapshot of 1–100000 requested records with a text budget of 1–1048576 Unicode code points per node. The default limits are 1000 and 65536. Record boxes retain floating-point coordinates. Item boxes are rounded. Spans in a view remain valid until its item or record set is released. Release cursors, items and node sets with their respective release calls. An out-of-range record index gives `DCLG_OUT_OF_RANGE`.
 
-The [C probe](../../tests/c/test_traversal.c) and [SDK probe](../../tests/cpp/test_sdk_traversal.cpp) exercise the public handles. The vocabulary check uses the current engine inventory. The schema coverage discrepancy remains tracked in the baseline.
+The [C probe](../../tests/c/test_traversal.c) and [SDK probe](../../tests/cpp/test_sdk_traversal.cpp) exercise the public handles. The [Annex A inventory](native-conformance.md#annex-a-vocabulary) checks every named element against independently authored examples.
+
+### Indexes and exact edits
+
+A [document index](native-cpp-api.md#read-a-semantic-index) owns the selected revision's element records, text runs, headings, threads and table views. A live cursor checks for edits on every advance. The positional prepass also supports a streamed visit without materializing every text run. A count or byte limit can leave the result incomplete. Check the completion flag before inferring that no match exists.
+
+Use [property batches](native-cpp-api.md#apply-and-undo-a-batch) for one atomic generation change. Exact mode retains the original UTF-8 spelling outside the requested spans. Request an inverse before applying the edits to recover original spellings. A [preserving archive copy](native-cpp-api.md#save-a-preserving-copy) retains clean compressed members and can verify their integrity separately.
 
 ## Detached nodes and document edits
 
@@ -108,7 +114,7 @@ Use `dclg_document_node_at` to copy a non-root element, including its attributes
 
 Append, prepend, relative insertion and replacement copy the supplied subtree. Later changes to the detached node leave the document intact. These operations return the new one-based XPath in an owned buffer. Changing the tag can renumber later siblings. Deletion returns only a status. Missing targets give an out-of-range error. Selecting a text run as an element, deleting or replacing the root, inserting beside it or using a node as its own child gives an argument error.
 
-Four XPath setters handle common edits directly. `set_heading_level` changes a positive level without altering inline content. `set_description` writes or removes the host description while preserving captions and cell metadata. `set_picture_classification` sets `chart` or `undefined` and optionally updates the label. `set_picture_tabular` copies the table body and selects `chart`. Clear the data before changing away from `chart`. The [C](native-c-api.md#update-element-properties), [C++](native-cpp-api.md#update-element-properties), [Rust](native-rust-api.md#update-element-properties) and [Python](native-py-api.md#update-element-properties) examples use the same document.
+Five XPath setters handle common edits directly. `set_label` changes or clears a host label. `set_heading_level` changes a positive level without altering inline content. `set_description` writes or removes the host description while preserving captions and cell metadata. `set_picture_classification` sets `chart` or `undefined` and optionally updates the label. `set_picture_tabular` copies the table body and selects `chart`. Clear the data before changing away from `chart`. The [C](native-c-api.md#update-element-properties), [C++](native-cpp-api.md#update-element-properties), [Rust](native-rust-api.md#update-element-properties) and [Python](native-py-api.md#update-element-properties) examples use the same document.
 
 Successful edits invalidate document cursors and mark populated DCLX annotation tables and companion documents stale. Even when the XPath stays the same, check instance character offsets and TOC titles and levels. Rebuilding the TOC leaves all other review flags intact. Failed replacements preserve the tree, cursors and review state.
 
@@ -120,6 +126,8 @@ List and grid indexes start at zero. Insertion at the current size appends. An o
 
 Zero flags enable both validators. The standard namespace may be omitted. The legacy empty-namespace flag remains accepted. Parsing and the DTD/entity rejection policy still apply with Schematron alone. XSD entries carry the line and diagnostic. Schematron entries carry the assertion ID, location and diagnostic. The first message uses the engine's XSD-first ordering. SDK reports own all fields after the C report and inputs have been released. The SDK's `ok()`, `first_error()` and `is_valid()` cover the boolean and diagnostic forms.
 
+For a DCLX use [`dclx_document_validate_with`](../../include/doclang.h#L703) or `validate_archive` with both XML phases. This returns the same structured issue format as XML validation. Each finding identifies its phase, severity and affected part. The report's version fields and separate XSD and Schematron lists describe the main document. Read the combined issue list for sidecars, missing assets, stale annotations and OPC findings. The [same example](native-cpp-api.md#check-an-archive-before-saving) runs through the public SDK.
+
 Local scope omits context-dependent checks. Contextual validation stages the node on a private document copy at append, prepend, before, after or replacement (`DCLG_REPLACE`). Use `InsertionSite::replace(path)` to validate a replacement before applying it. An unresolved target becomes a contextual issue. The operation leaves both originals and existing cursors intact. See [validation matrix](../../tests/conformance/validation.tsv), [C lifetime checks](../../tests/c/test_validation.c) and [SDK corpus tests](../../tests/cpp/test_sdk_validation.cpp).
 
 The engine implements the 30 assertions in the bundled Schematron. The [shared matrix](../../tests/conformance/validation.tsv) supplies a passing and failing input for each assertion. Coordinates may lie beyond the page. Each consecutive run of four coordinates describes a box, and eight describe a strictly convex clockwise quadrilateral. Coordinates use the effective resolution of each axis. Track turns restart at a block divider or voice change. Untimed audio is valid, and a timed audio clip needs both endpoints.
@@ -130,7 +138,7 @@ The C element codes for `redaction` and `surface` are 69 and 70. Python appends 
 
 Create a DCLX document with `dclx_document_create` using the same three version constants as document creation. The resulting handle accepts all document operations, including validation, edits, XML reload and traversal. Retain and release through the document API. A plain document passed to a DCLX operation is an argument error. In C++, `DoclangXDocument` shares the document through ordinary copies. `DoclangXDocument(original_document)` starts with an independent copy of its current XML.
 
-- `read` accepts a length-delimited file path and selects XML or DCLX by extension. `read_bytes` expects a DCLX archive. Both use the engine reader. Start with `dclg_archive_limits_init(sizeof(limits), &limits)` or pass null for native defaults. Set maximum archive bytes, entries, entry bytes, expanded total and compression ratio independently. An empty or malformed ZIP and a rejected limit produce `DCLG_INVALID_DCLX_DOCUMENT` for bytes. File reader failures produce `DCLG_IO_ERROR`. Query the document diagnostic before reusing it. A failed read can clear the previous state.
+- `read` accepts a length-delimited file path and selects XML or DCLX by extension. `read_bytes` expects a DCLX archive. Both use the engine reader. Start with `dclg_archive_limits_init(sizeof(limits), &limits)` or pass null for native defaults. Set maximum archive bytes, entries, entry bytes, expanded total and compression ratio independently. An empty or malformed ZIP and a rejected limit produce `DCLG_INVALID_DCLX_DOCUMENT` for bytes. File reader failures produce `DCLG_IO_ERROR`. Query the document diagnostic before reusing it. An unsuccessful archive load discards partial markup and annotation tables. A subsequent write requires a successful load.
 - Original source handling follows the [Annex B relationships](../../spec.md#original-source-optional). Inspect the owned [metadata snapshot](native-c-api.md#inspect-and-extract-the-original) before requesting bytes. Reuse an existing part by binding it to the source role. Legacy fixed paths require explicit migration.
 - A file-backed archive keeps a read-only stream open for lazy access. Keep the input unchanged until the document is released or reloaded. A bytes-based read takes a private copy. Confine each document and its cursors to one thread. Metadata and returned byte buffers are independent snapshots.
 - The SDK uses length-aware strings for opaque payloads including embedded zeros. A successful read of a missing source returns two null handles. A present source transfers two independent buffers for bytes and MIME type. Supply distinct outputs and release both. XML replacement snapshots and restores the original source, including a present zero-length payload, while clearing annotations and auxiliary parts.
@@ -177,7 +185,7 @@ The wheel installs the extension beside its matching shared library. Upgrade or 
 
 The [maintained stub](../../doclang/_native.pyi) preserves overloads and typed annotation rows. The [reviewed stub snapshot](nanobind.pyi.txt) comes from nanobind 3.1.0 stubgen on CPython 3.13 with private symbols enabled. Compare the installed module with both files using the command above. After reviewing a deliberate API change, run the same command with `--update` to regenerate the snapshot and inspect the diff.
 
-The [operation ledger](native-api.tsv) checks 482 names including registered members, enum values and package exports. The [binding tests](../../tests/test_binding_parity.py) also compare observable values against the [last matching snapshot](../../tests/conformance/python-api.json) captured with both binders. That fixture preserves dictionary order, Unicode, integer hashes and source bytes. Review changes against the shared [operation corpus](../../tests/conformance/cases.tsv) before updating it.
+The [operation ledger](native-api.tsv) checks 497 names including registered members, enum values and package exports. The [binding tests](../../tests/test_binding_parity.py) also compare observable values against the [last matching snapshot](../../tests/conformance/python-api.json) captured with both binders. That fixture preserves dictionary order, Unicode, integer hashes and source bytes. Review changes against the shared [operation corpus](../../tests/conformance/cases.tsv) before updating it.
 
 ### Rolling back a release
 
@@ -219,9 +227,9 @@ The baseline ran on macOS arm64 with CPython 3.13.18, pytest 8.4.2, AppleClang 2
 | Full pytest | 946 passed, 17 skipped, 12 failed. One duplicate ZIP member warning from the malformed archive test. |
 | Six native Python files with pandas blocked | 171 passed and the same 12 failed. All nine X-document tests passed. |
 | Pre-commit | After formatting the record change, Ruff formatting and lint, clang-format, mypy, reference sync and lock checks passed. Pytest ran separately against the rebuilt extension and reproduced all 12 failure IDs with 946 passes and 17 skips. All seven C++ tests passed again. |
-| Shared table | All 14 cases matched the current extension in direct Python probes. Consumers in steps 3–7 must implement the same cases. |
+| Shared table | All 14 cases matched the extension in direct Python probes at that revision. |
 
-### Failures to track before switching
+### Historical failures resolved during the switch
 
 These historical failures were resolved during the step 9 review. The native engine adopted the current location and track rules, added surface head validation and completed the XSD vocabulary. Keep the original IDs below for historical comparisons. The wheel checks require passing tests on both backends.
 
@@ -246,7 +254,7 @@ Single local sample for trend comparison. A fresh process took 44.3 ms to import
 
 ### Default switch measurements
 
-We rebuilt the step 1 commit and both current backends on the same macOS arm64 host with CPython 3.13, Release builds and delocate. Each column shows the median across five fresh processes, except for the compressed wheel size. Each process used the XML and archive fixture above and measured five batches of 100 operations. Construction includes parsing the XML string. Peak RSS covers the combined workload.
+We rebuilt the step 1 commit and the two backends available at the time on the same macOS arm64 host with CPython 3.13, Release builds and delocate. Each column shows the median across five fresh processes, except for the compressed wheel size. Each process used the XML and archive fixture above and measured five batches of 100 operations. Construction includes parsing the XML string. Peak RSS covers the combined workload.
 
 | Wheel | Import (ms) | Parse (µs) | Iterate (µs) | Validate (µs) | Archive (µs) | Peak RSS (bytes) | Wheel (bytes) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -258,9 +266,11 @@ Compared with the step 9 pybind11 build, nanobind reduced wheel size by 38% and 
 
 ## Reading the operation ledger
 
-[The TSV inventory](native-api.tsv) has 482 rows for the module's own functions, registered methods, constructors, properties, protocol helpers and enum members. Inherited operations use the defining class row. The package export column refers to the top-level symbol or owning class. The package additionally exports `DoclangXDocument` as an alias of `DocLangXDocument`. Preserve identity and Python inheritance. Exclude compiler internals, pickle plumbing and the pybind11 conduit from the SDK.
+[The TSV inventory](native-api.tsv) has 497 rows for the module's own functions, registered methods, constructors, properties, protocol helpers and enum members. Inherited operations use the defining class row. The package export column refers to the top-level symbol or owning class. The package additionally exports `DoclangXDocument` as an alias of `DocLangXDocument`. Preserve identity and Python inheritance. Exclude compiler internals, pickle plumbing and the pybind11 conduit from the SDK.
 
-Runtime signatures come from the built extension's registration docstrings and enum values. Stub entries come from the syntax tree of `doclang/_native.pyi`. Read the file as literal tab-separated text without CSV quoting. Overloads use a vertical bar with spaces. A candidate names the first matching test by attribute spelling or constructor call. Common names can match another type. Review the receiver and overload before counting a candidate as coverage. The 152 historical test-candidate gaps include individual enum values and generated protocol methods. They identify work for the shared suite. They do not imply the operation is broken.
+[The checker](../../utils/check_native_stubs.py) compares every runtime signature, including overloads and argument modes, to [the nanobind declarations](nanobind.pyi.txt) generated from the installed wheel. It compares the public type column to the [maintained Python stubs](../../doclang/_native.pyi). The table also records inherited enum operations and the runtime-only helpers. Read it as tab-separated text without CSV quoting. Overloads use a vertical bar with spaces.
+
+The final column identifies a concrete test as `module::function` in [tests](../../tests). [Binding parity](../../tests/test_binding_parity.py) checks for duplicate rows, missing test functions and mismatched exports or enum ordinals. The named test is a starting point for reviewing behavior. One row can represent several overloads. Run the [installed-wheel checks](#installed-wheel-checks) after changing a registration.
 
 ### Compatibility decisions
 
