@@ -1453,9 +1453,6 @@ unsafe extern "C" {
     ) -> dclg_status;
 }
 unsafe extern "C" {
-    pub fn dclx_document_migrate_legacy_source(dclx: *mut dclx_document) -> dclg_status;
-}
-unsafe extern "C" {
     pub fn dclx_document_page_images(
         dclx: *const dclx_document,
         out: *mut *mut dclg_strings,

@@ -5,6 +5,7 @@ Thanks for helping improve the DocLang standard and reference toolkit.
 ## Prerequisites
 
 - [Python](https://www.python.org/) 3.10 or newer
+- Git, a C++20 compiler and the LibXml2 development files for the [native build](docs/api/native.md#pin-a-native-python-source-build)
 - [uv](https://docs.astral.sh/uv/) for dependency management and running scripts
 
 ## Getting started
@@ -24,7 +25,10 @@ The `ci` group includes Typer for CLI tests and is inherited by `dev`. CI runs `
 - **`reference/`** — source data for Appendix A (Excel, examples)
 - **`exports/`** — generated Word exports from `spec.md`
 - **`utils/`** — maintenance scripts (version sync, reference generation, DOCX export, release preparation)
-- **`tests/`** — pytest suite and fixture DocLang XML under `tests/data/`
+- **`include/`** and **`src/`** — C and C++ interfaces, native implementation and Python bindings
+- **`rust/`** — generated C declarations and safe Rust API
+- **`docs/api/`** — [build instructions and language guides](docs/api/native.md), conformance and performance
+- **`tests/`** — Python, C and C++ tests and [shared fixtures](tests/conformance/)
 
 ## Changing the native API
 
@@ -34,17 +38,17 @@ For each public operation, review the C contract, C++ wrapper, Python implementa
 
 ## Checks and tests
 
-Run the full test suite:
+Run the Python test suite. For native changes, also run the [C and C++ tests](tests/cpp/README.md), [Rust tests and ABI checks](rust/README.md) and [installed-wheel checks](docs/api/native.md#building-the-python-extension).
 
 ```bash
 uv run pytest
 ```
 
-Run the same checks as CI (Ruff, MyPy, pytest, lockfile consistency):
+The CI pre-commit checks cover formatting, typing, Python tests, the generated reference and the lockfile.
 
 ```bash
 uv sync --frozen --no-default-groups --group ci
-pre-commit run --all-files
+uv run --no-sync pre-commit run --all-files
 ```
 
 Install pre-commit hooks locally (optional):
@@ -55,16 +59,16 @@ uv run pre-commit install
 
 ## Version syncing
 
-A release sync writes the full release number to `pyproject.toml` and the schema. The specification and the versioned example use `MAJOR.MINOR`. An explicit development version changes only the distribution metadata. `doclang --version` reads that metadata from the installed distribution.
+Choose one of the version sync commands below, then refresh the lockfile. A release sync writes the full release number to `pyproject.toml` and the schema. The specification and the versioned example use `MAJOR.MINOR`. An explicit development version changes only the distribution metadata. `doclang --version` reads that metadata from the installed distribution.
 
 ```bash
 uv run python utils/sync_version.py 0.4.0        # explicit release
 uv run python utils/sync_version.py              # latest release tag
-uv run python utils/sync_version.py 0.12.1.dev1  # development build
+uv run python utils/sync_version.py 0.12.1.dev2  # development build
 uv lock
 ```
 
-Give each new integration pin a fresh development number, for example `0.12.1.dev2` after `0.12.1.dev1`. Keep the full commit in the consumer lockfile. Development versions must never be passed to `prepare_release.py`. The release helper rejects them before changing files. CMake uses the numeric triple for the SDK and `MAJOR.MINOR` for library compatibility. Regenerate the [Rust bindings](rust/README.md) if that triple changes.
+Use a fresh development number for each published preview. Record the full commit in the consumer lockfile. Development versions must never be passed to `prepare_release.py`. The release helper rejects them before changing files. CMake uses the numeric triple for the SDK and `MAJOR.MINOR` for library compatibility. Regenerate the [Rust bindings](rust/README.md) if that triple changes.
 
 The reference generator needs Docling Core. Its temporary [CI source pin](pyproject.toml) selects a revision compatible with DocLang 0.12. Remove that pin and the direct CI dependency once a compatible release is available through `docling-slim`.
 

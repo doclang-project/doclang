@@ -195,7 +195,6 @@ namespace doclang::native
     void extract_source(const std::filesystem::path& destination) const;
     std::vector<std::string> page_images() const;
     std::optional<std::string> resolve_src(std::string_view uri) const;
-    void migrate_legacy_source();
     void clear_source();
 
     /* graph annotations */
@@ -425,34 +424,6 @@ namespace doclang::native
       }
     return result;
   }
-  inline void dclx_document::migrate_legacy_source()
-  {
-    if(!has_archive() || has_source())
-      {
-        throw std::invalid_argument("expected a legacy archive without a source relationship");
-      }
-    auto data = artifacts().bytes("source/document");
-    auto mime = artifacts().text("source/mimetype");
-    if(!data || !mime)
-      {
-        throw std::invalid_argument("expected both legacy source parts");
-      }
-    if(mime->ends_with("\r\n"))
-      {
-        mime->remove_suffix(2);
-      }
-    else if(mime->ends_with('\n') || mime->ends_with('\r'))
-      {
-        mime->remove_suffix(1);
-      }
-    if(!set_source(*data, *mime))
-      {
-        throw std::invalid_argument(get_last_error());
-      }
-    remove_part("source/document");
-    remove_part("source/mimetype");
-  }
-
   inline void dclx_document::set_source_path(std::filesystem::path path)
   {
     source_path = std::move(path);

@@ -1229,7 +1229,6 @@ namespace
         .def("extract_source", &DoclangXDocument::extract_source, "destination"_a)
         .def("bind_source", &DoclangXDocument::bind_source, "part"_a, nb::kw_only(),
              "name"_a = nb::none())
-        .def("migrate_legacy_source", &DoclangXDocument::migrate_legacy_source)
         .def("page_images", &DoclangXDocument::page_images)
         .def("resolve_src", &DoclangXDocument::resolve_src, "uri"_a)
         .def("clear_source", &DoclangXDocument::clear_source)

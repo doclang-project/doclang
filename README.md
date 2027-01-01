@@ -22,7 +22,7 @@ For additional background information see [MOTIVATION.md](https://github.com/doc
 
 ## Specification
 
-The source of the specification is available in [spec.md](https://github.com/doclang-project/doclang/blob/main/spec.md)
+The source of the specification is available in [spec.md](spec.md)
 and exports to different formats can be found in the [exports/](https://github.com/doclang-project/doclang/tree/main/exports)
 directory.
 
@@ -30,19 +30,26 @@ In case of discrepancies, the authoritative version of the specification is the 
 
 ## Reference Toolkit
 
-The commands below illustrate basic scenarios. For advanced installation and usage options
-(minimal install, platform notes, custom Schematron backends, Python API), see the
-[toolkit README](https://github.com/doclang-project/doclang/blob/main/doclang/README.md).
+The [toolkit guide](doclang/README.md) covers CLI commands, packaging, validation and Python APIs. The [native SDK guide](docs/api/native.md) explains how to build the library, install the Python extension and check the installation.
 
-The [native API guide](docs/api/native.md) includes installation checks and examples for Python, C99, C++20 and Rust.
+| Use the native API from | Guide |
+| --- | --- |
+| C99 | [Handles, ownership and document operations](docs/api/native-c-api.md) |
+| C++20 | [Documents, nodes and archive operations](docs/api/native-cpp-api.md) |
+| Python | [Editing, annotations and indexes](docs/api/native-py-api.md) |
+| Rust | [Safe wrappers and DCLX operations](docs/api/native-rust-api.md) |
+
+Each guide includes runnable examples for both [DCLG XML](spec.md) and [DCLX archives](spec.md#annex-b-normative-doclang-archive-format). The [conformance register](docs/api/native-conformance.md) maps specification requirements to implementation and tests.
 
 ### Installation
 
+For the native preview, run the following from this checkout in a fresh Python 3.10+ environment with a C++20 compiler and LibXml2 development files. To install from another project, [pin a Git revision](docs/api/native.md#pin-a-native-python-source-build).
+
 ```bash
-pip install 'doclang[cli,schematron-saxon]'
+python -m pip install '.[cli,schematron-saxon]'
 ```
 
-Starting with the next release, install `doclang[cli]` to use the `doclang` command. The command above includes both the CLI and SaxonC for Schematron validation. For the Python library alone, run `pip install doclang`.
+The `cli` extra adds the console commands. The `schematron-saxon` extra adds SaxonC for file validation. For the library alone, run `python -m pip install .`. Native document validation is built into the extension.
 
 ### Validation
 
@@ -72,7 +79,7 @@ If you use DocLang in academic or technical work, please cite the specification:
 
 ## Development
 
-To work on this repository — setup, tests, reference generation, releases — see [CONTRIBUTING.md](https://github.com/doclang-project/doclang/blob/main/CONTRIBUTING.md).
+To work on this repository — setup, tests, reference generation, releases — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## We ❤️ Open Source AI
 

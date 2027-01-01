@@ -42,7 +42,7 @@ The original 12 cases and the two geometry cases each use three fresh processes.
 
 The `located` cases add four locations to each sibling text and omit `<head>`. The [reader](../../src/doclang/traversal.h) resolves each axis once per traversal. An explicit coordinate resolution overrides the document default for that axis. An absent default is 512. The [regression test](../../tests/cpp/test_reading.cpp) counts lookups so the check is independent of CPU speed.
 
-These additional measurements use the same machine and Release settings after the lookup change. Each pass edits 100 labels and checks the bounds and resolutions. Both iterator times include consuming the full cursor. The JSON fields `iter_elements` and `iterate_items` are zero for cases that skip those timings.
+The following measurements use the same machine and Release settings with the [coordinate lookup change](https://github.com/doclang-project/doclang/commit/de8d90f0c3ba61de4ba352dae373e5cd93a25868). Each pass edits 100 labels and checks the bounds and resolutions. Both iterator times include consuming the full cursor. The JSON fields `iter_elements` and `iterate_items` are zero for cases that skip those timings.
 
 | Texts | Pass | Index (ms) | Validate (ms) | `iter_elements` (ms) | `iterate_items` (ms) | Peak MiB |
 | --- | --- | --- | --- | --- | --- | --- |

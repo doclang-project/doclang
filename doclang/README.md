@@ -2,34 +2,20 @@
 
 Official Python toolkit for working with DocLang — CLI commands and library APIs.
 
-This toolkit and associated schemas are meant to enable validation of DocLang documents in line with the DocLang specification. In case of discrepancies, the authoritative source is the specification.
+The [DocLang specification](../spec.md) defines the document format. For editing and retrieval, start with the [native Python guide](../docs/api/native-py-api.md). It covers [DCLG XML](../docs/api/native-py-api.md#create-and-edit-xml), [DCLX archives](#native-dclx-editing-and-archive-access), [annotation tables](../docs/api/native-py-api.md#edit-annotation-tables) and [document indexes](../docs/api/native-py-api.md#read-a-semantic-index).
 
 ## Installation
 
-Recommended — full validation (XSD + Schematron):
+For the native preview, run one of the following from the repository root in a fresh environment. See the [build prerequisites and Git installation instructions](../docs/api/native.md#pin-a-native-python-source-build) for a separate project.
 
-```bash
-pip install 'doclang[cli,schematron-saxon]'
-```
+| Use case | Command from this checkout |
+| --- | --- |
+| Python library with native validation | `python -m pip install .` |
+| CLI with XSD validation | `python -m pip install '.[cli]'` |
+| Python file validation with SaxonC | `python -m pip install '.[schematron-saxon]'` |
+| CLI with full file validation | `python -m pip install '.[cli,schematron-saxon]'` |
 
-Minimal install without Schematron (packaging, XSD-only validation, or platforms where
-`saxonche` has no wheel — e.g. Windows on ARM64, ppc64le, s390x):
-
-```bash
-pip install doclang
-```
-
-On a minimal install, pass `xsd_only=True` for XSD-only validation, or supply a custom
-`schematron=` backend. Default `validate()` expects a Schematron backend and raises
-`SchematronBackendNotFound` when none is available.
-
-Typer is optional. To add the CLI to an existing installation, run:
-
-```bash
-pip install 'doclang[cli]'
-```
-
-For full validation from Python alone, install `doclang[schematron-saxon]`. The CLI alone supports `doclang validate --xsd-only`.
+The native [document validator](_native.pyi#L559) and [archive validator](_native.pyi#L657) are available in the base installation. Both return reports. The Python [file validator](validation.py#L93) and the CLI use a separate Schematron backend for full validation. Without one, `validate(path)` raises `SchematronBackendNotFound`. Use `validate(path, xsd_only=True)`, `doclang validate --xsd-only` or a [custom backend](#custom-schematron-backends). Typer is required only for the CLI.
 
 ## CLI
 
@@ -49,8 +35,7 @@ The schema is chosen as follows:
    declare no version, and (with a warning naming the version) documents whose declared version has no bundled
    schema. Pass `--strict-declared-version` (Python: `strict_declared_version=True`) to fail in the latter case.
 
-The latest released schema of each spec minor version is bundled in `doclang/schemas/<MAJOR.MINOR>/`.
-The schema directly in `doclang/` is the development head.
+The [Python selector](_schemas.py#L154-L185) and the [native build](../CMakeLists.txt#L61-L66) use the working [XSD](doclang.xsd) and [Schematron](doclang.sch) for the current minor, 0.12. For 0.7 through 0.11 they use the corresponding [release snapshots](schemas/).
 
 > **Note on 0.7:** the 0.7 XSD only accepts `0.7` in the root `version` attribute (later versions only
 > require the `MAJOR.MINOR` format). So that a document declaring another version (e.g. `0.8`) can be
@@ -155,6 +140,8 @@ of `doclang validate`. As there, Schematron needs a backend (see [Installation](
 
 ### Validation
 
+The file examples use the `schematron-saxon` extra and an existing input file. Run them outside the source checkout to use the installed wheel.
+
 ```python
 from doclang import validate, ValidationError
 
@@ -168,6 +155,8 @@ except ValidationError as exc:
 ```
 
 ### Writing and editing documents
+
+Create a [document](_native.pyi#L499), append two paragraphs and add a table. This example works entirely in memory. The picture URI names an external payload to supply when [building the archive](../docs/api/native-py-api.md#round-trip-an-archive).
 
 ```python
 from doclang import (
@@ -199,25 +188,20 @@ node later does not change the document. Validation runs only when requested.
 Named nodes also provide `is_valid()` for local checks and
 `is_valid_in(document, InsertionSite.append_child(...))` for a proposed edit.
 
-`DocLangXDocument` inherits these edits. After editing an archive with
-annotations, `write()` reports that annotation XPath values may be stale.
-Review them before calling `write(path, allow_stale_annotations=True)`.
+[`DoclangXDocument`](__init__.py#L62) inherits these edits. Editing the main XML can invalidate both annotation tables and companion documents. [Review each affected part](../docs/api/native-py-api.md#save-after-edits) before saving.
 
-Both `DoclangDocument` and `DoclangXDocument` expose the root specification
-version as a comparable `DoclangVersion`:
+[`version()`](_native.pyi#L576) returns the declared major and minor as a `DoclangVersion`. An unloaded document or an existing root without a version yields `None`. The [empty factory](_native.pyi#L502) explicitly sets `0.12` by default. When the declaration is missing, [native validation](../docs/api/native-py-api.md#select-a-version-and-inspect-issues) uses the latest supported schema and reports a warning.
 
 ```python
-from doclang import DoclangVersion, ElementTag, OtslToken, xml_name
+from doclang import DoclangDocument, DoclangVersion, ElementTag, OtslToken, xml_name
 
-assert doc.version() >= DoclangVersion.parse("0.6")
+assert DoclangDocument.empty().version() == DoclangVersion.parse("0.12")
+assert DoclangDocument("<doclang/>").version() is None
 assert xml_name(ElementTag.table) == "table"
 assert xml_name(OtslToken.fc) == "fcel"
 ```
 
-The version comes from the root `version` attribute, with the schema default
-of `0.7` when it is absent. A document without a parsed root returns `None`.
-Ordering compares the numeric major and minor components; it does not claim
-schema compatibility between `0.x` versions.
+Numeric ordering compares major and minor components. Select each pre-1.0 schema independently.
 
 ### Custom Schematron backends
 
@@ -225,16 +209,16 @@ DocLang does not bundle a single Schematron runtime in the core package. Instead
 `validate()` accepts an optional Schematron engine via the `schematron` parameter.
 When omitted, the default Saxon/C backend is used (requires `doclang[schematron-saxon]`).
 
-To plug in your own engine, implement the `SchematronValidator` protocol and return
-`SchematronViolation` objects — one per failed rule:
+Implement the [`SchematronValidator`](schematron.py#L21) protocol to plug in a different engine. Return one [`SchematronViolation`](schematron.py#L11) per failed rule. This example logs each schema selection and delegates to the [SaxonC backend](backends/saxonche.py#L125). It requires the `schematron-saxon` extra.
 
 ```python
 from pathlib import Path
 
 from doclang import SchematronViolation, validate
+from doclang.backends.saxonche import SaxoncheValidator
 
 
-class MySchematronValidator:
+class LoggingValidator:
     def validate(
         self,
         xml_path: Path,
@@ -242,11 +226,15 @@ class MySchematronValidator:
         schema_path: Path,
         allow_empty_namespace: bool = False,
     ) -> list[SchematronViolation]:
-        # Run your engine against schema_path (bundled doclang.sch) and xml_path.
-        # Map failures to SchematronViolation(location=..., message=...).
-        ...
+        print(f"Checking {xml_path.name} against {schema_path}")
+        return SaxoncheValidator().validate(
+            xml_path,
+            schema_path=schema_path,
+            allow_empty_namespace=allow_empty_namespace,
+        )
 
-validate("my_document.dclg", schematron=MySchematronValidator())
+
+validate("my_document.dclg", schematron=LoggingValidator())
 ```
 
 Notes for implementers:
@@ -300,6 +288,8 @@ archive (or, for an XML file, the migrated document). The archive files renamed,
 after the element changes, with the kind `"renamed"`, `"removed"` or `"orphaned"`, the file name as location and no line:
 
 ```python
+from doclang import migrate
+
 result = migrate("document.dclx", to="0.7", output="document_0.7.dclx")
 ```
 
@@ -341,7 +331,7 @@ before requesting a validation report.
 
 In VS Code you can use [Red Hat's XML extension](https://open-vsx.org/vscode/item?itemName=redhat.vscode-xml) and enable IDE-native XSD validation by adding the following to your `settings.json` (ℹ️ replacing the actual XSD path):
 
-```xml
+```jsonc
     "xml.fileAssociations": [
         {
             "pattern": "**/*.dclg",
@@ -360,93 +350,70 @@ For this to work, the DocLang XML document must include the relevant namespace:
 
 Note that this approach does not cover Schematron validation rules.
 
-## References
+## Native DCLX editing and archive access
 
-- [XSD 1.0 Specification](https://www.w3.org/TR/xmlschema-1/)
-- [ISO Schematron](http://schematron.com/)
-- [XPath 3.1 Specification](https://www.w3.org/TR/xpath-31/)
+The [native Python API](../docs/api/native-py-api.md) provides [`DoclangDocument`](_native.pyi#L499) for XML and [`DoclangXDocument`](__init__.py#L62) for archives. `DocLangXDocument` is another spelling of the same archive class. The wheel bundles the extension and its matching shared library.
 
-# Native DCLX editing and archive access
+### Open an archive and edit a sidecar
 
-The wheel bundles a nanobind module and the matching DocLang shared runtime.
-The [native build guide](../docs/api/native.md#building-the-python-extension) covers source builds and installed wheel checks.
+[`read`](_native.pyi#L635) selects DCLG or DCLX by filename extension. A file-backed archive keeps the input open for lazy access. Keep it unchanged while using the document. [`read_bytes`](_native.pyi#L636) takes a private copy of a complete DCLX archive. Check the boolean result and [`last_error()`](_native.pyi#L579) after a failure.
 
-The Python API exposes `DoclangDocument` for DocLang XML and
-`DoclangXDocument` (also exported as `DocLangXDocument`) for DCLX documents.
-`DoclangXDocument.read_bytes()` and `write_bytes()` operate on complete DCLX
-archives in memory; `read()` and `write()` operate on files. Both read methods
-accept optional `ArchiveLimits`. The default limits are 256 MiB compressed,
-10,000 entries, 256 MiB per uncompressed entry, 1 GiB total uncompressed,
-and a compression ratio of 200. ZIP entries are checked before extraction;
-parts are decompressed when requested. The compressed archive is retained in
-memory while the document is open.
+Both readers accept [`ArchiveLimits`](_native.pyi#L597). Defaults are 256 MiB of archive data, 10,000 entries, 256 MiB per expanded entry, 1 GiB expanded in total and a compression ratio of 200.
 
 ```python
-from doclang import ArchiveLimits, DocLangXDocumentRole, DoclangDocument, DoclangXDocument
+from doclang import DoclangDocument, DoclangXDocument, DocLangXDocumentRole as Role
 
-doc = DoclangXDocument()
-assert doc.read_xml('<doclang version="0.7"><text>Hello</text></doclang>')
-summary = DoclangDocument('<doclang><text>Short summary</text></doclang>')
-assert doc.set(DocLangXDocumentRole.SUMMARY, summary)
-doc.set_part_text("context/source.json", '{"kind":"example"}', "application/json")
-payload = doc.write_bytes()
+doc = DoclangXDocument('<doclang version="0.12"><heading>Report</heading></doclang>')
+summary = DoclangDocument('<doclang version="0.12"><text>Short summary</text></doclang>')
+assert doc.set(Role.SUMMARY, summary)
+assert doc.create_toc()
+doc.set_part_text("my-app/context.json", '{"kind":"example"}', "application/json")
 
 copy = DoclangXDocument()
-limits = ArchiveLimits()
-assert copy.read_bytes(payload, limits)
-assert copy.get_part_text("context/source.json") == '{"kind":"example"}'
-assert copy.get(DocLangXDocumentRole.SUMMARY).at(xpath="/doclang[1]/text[1]") == "Short summary"
-assert copy.validate_dclx()["ok"]
+assert copy.read_bytes(doc.write_bytes()), copy.last_error()
+stored = copy.get(Role.SUMMARY)
+assert stored is not None
+assert stored.at(xpath="/doclang[1]/text[1]") == "Short summary"
+assert copy.get_part_text("my-app/context.json") == '{"kind":"example"}'
+assert copy.validate_archive().ok()
 ```
 
-`DocLangXDocumentRole` also provides `TABLE_OF_CONTENTS`, `CONCEPTS`, and
-`REFERENCES`. These are all DCLG documents, and `set(role, document)` validates
-their XML against DocLang's bundled XSD and Schematron rules. Use
-`get(role)` and `clear(role)` for the same roles. The main document stays on
-`read_xml()` and the inherited `DoclangDocument` API because replacing it
-affects the archive and its annotations. Table of contents entries are
-DocLang headings with percent-encoded source XPaths in `href` fragments.
+[`get`](_native.pyi#L664) returns an independent copy. After editing, call [`set`](_native.pyi#L663) to replace a companion or [`clear`](_native.pyi#L665) to remove it. [Summary, TOC, concepts and references](../docs/api/native-py-api.md#edit-companion-documents) each have a reserved path. [`create_toc`](_native.pyi#L659) builds the TOC from the body outline. Use `force=True` to refresh it and [`with_nested=True`](../docs/api/native-py-api.md#include-nested-headings) to include embedded headings as leaves.
 
-Original source documents belong exclusively to `DocLangXDocument`:
+[Properties, instances, entities and relations](../docs/api/native-py-api.md#edit-annotation-tables) support table replacement, append, indexed update and deletion. [Queries](../docs/api/native-py-api.md#query-annotation-tables) return lists of typed dictionaries. An empty result is `[]`.
+
+### Identify the original source
+
+[Annex B](../spec.md#original-source-optional) defines the `source` relationship in `_rels/.rels`. Its target identifies the original. `[Content_Types].xml` supplies the MIME type. An optional `source-metadata` relationship identifies a descriptor containing the display name.
 
 ```python
 from doclang import DoclangXDocument
 
-xml = '<doclang><text>Converted content</text></doclang>'
-dclx = DoclangXDocument(xml, source=b"original bytes", source_mimetype="application/pdf")
-assert dclx.get_source() == (b"original bytes", "application/pdf")
-dclx.set_source(b"replacement bytes", mimetype="application/pdf")
-assert dclx.has_source()
-dclx.clear_source()
+doc = DoclangXDocument('<doclang version="0.12"><track/></doclang>')
+doc.set_part_bytes("audio/1.mp3", b"audio", "audio/mpeg")
+assert doc.source_info() is None
+doc.bind_source("audio/1.mp3", name="episode.mp3")
+info = doc.source_info()
+assert info is not None and info["part_path"] == "audio/1.mp3"
+assert info["name"] == "episode.mp3"
+assert doc.get_source() == (b"audio", "audio/mpeg")
+doc.clear_source()
+assert doc.get_part_bytes("audio/1.mp3") == b"audio"
 ```
 
-The constructor accepts an XML string or a `DoclangDocument`, with optional
-keyword-only `source` and `source_mimetype` arguments supplied together.
-Constructing from a `DoclangDocument` copies its current XML into an independent
-DCLX document. Empty and source-only construction are also supported.
-`get_source()` returns
-`(bytes, mimetype)` or `None`; an empty byte string is a valid source.
-Source data survives XML edits and `read_xml()`. Reading another file or
-archive replaces the source and other archive contents. DCLX writes store
-`source/document` and `source/mimetype` with explicit OPC content types;
-`clear_source()` removes both parts and their declarations. Generic part
-setters and removal cannot modify these two managed paths.
+Use [`set_source`](_native.pyi#L623) for new bytes or [`bind_source`](_native.pyi#L627) to reuse an existing part. [`source_info`](_native.pyi#L624) reads metadata without expanding the original. [`get_source`](_native.pyi#L630) returns `(bytes, mimetype)` or `None`. A zero-length source is valid. [`clear_source`](_native.pyi#L632) detaches the original while preserving a shared payload. See [inspection and extraction](../docs/api/native-py-api.md#inspect-and-extract-the-original) for a streaming example.
 
-`get_part_bytes`, `get_part_text`, `set_part_bytes`, `set_part_text`, and
-`remove_part` use archive-relative paths. Generic setters reject the main
-document, OPC metadata, and DocLang-managed `annotations/` paths. Setters
-require an explicit content type and update `[Content_Types].xml`; `write`
-also supplies declarations for parts carried over from an existing archive.
-Unknown parts survive read/write unless removed. `validate_dclx()` returns
-`{"ok": bool, "errors": [{"code", "path", "message"}, ...]}` and checks
-the document, TOC targets, staleness, OPC metadata, and part declarations.
-Legacy DCLX files without OPC metadata can still be read; writing them adds
-the missing declarations and document relationship.
+### Validate and save
 
-The XML-side `iter_nodes(xpath=None, limit=1000)` returns bounded records with
-`xpath`, `parent_xpath`, `name`, `text`, `page`, and `bbox`. XPaths address a
-particular document revision: structural edits can shift them. A document edit
-marks existing annotations and sidecars stale. Writes refuse stale data by
-default; repair or clear it first. The explicit `allow_stale_annotations` and
-`allow_stale_sidecars` flags permit a reviewed override, though unresolved TOC
-targets always block a write.
+Use [`validate_archive`](_native.pyi#L657) for structured issues or [`validate_dclx`](_native.pyi#L658) for a compact result with `ok`, `errors` and `warnings`. Generic [part operations](../docs/api/native-py-api.md#inspect-and-maintain-the-archive) use archive-relative names. Declare the content type of each new part and keep application data outside [reserved paths](../spec.md#reserved-paths).
+
+A main-document edit can affect paths, offsets and derived text. Check [`annotations_stale`](_native.pyi#L646) and [`sidecars_stale`](_native.pyi#L647) before saving. The writer checks TOC targets even when the caller explicitly allows stale data. Use [`write_updated`](_native.pyi#L642) for a preserving copy at a new path, or [`write_bytes`](_native.pyi#L640) for a complete archive in memory.
+
+[`read_xml`](_native.pyi#L637) replaces the main XML, retains the original source and discards the other archive parts. To retain those parts, [edit the loaded document](../docs/api/native-py-api.md#replace-an-element).
+
+## References
+
+- [DocLang specification](../spec.md)
+- [XSD 1.0 Specification](https://www.w3.org/TR/xmlschema-1/)
+- [ISO Schematron](http://schematron.com/)
+- [XPath 3.1 Specification](https://www.w3.org/TR/xpath-31/)

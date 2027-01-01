@@ -351,7 +351,7 @@ wheels = [
 
 [[package]]
 name = "doclang"
-version = "0.12.1.dev1"
+version = "0.12.1.dev2"
 source = { editable = "." }
 dependencies = [
     { name = "lxml" },

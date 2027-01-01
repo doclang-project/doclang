@@ -2193,7 +2193,6 @@ namespace doclang
     std::optional<PartInfo> source_info() const;
     std::optional<PartInfo> part_info(std::string_view path) const;
     void extract_source(std::string_view destination) const;
-    void migrate_legacy_source();
     std::vector<std::string> page_images() const;
     std::optional<std::string> resolve_src(std::string_view uri) const;
     void clear_source();
@@ -2443,10 +2442,6 @@ namespace doclang
   inline void DoclangXDocument::extract_source(std::string_view path) const
   {
     detail::check(dclx_document_extract_source(get(), detail::span(path)));
-  }
-  inline void DoclangXDocument::migrate_legacy_source()
-  {
-    detail::check(dclx_document_migrate_legacy_source(get()));
   }
   inline std::vector<std::string> DoclangXDocument::page_images() const
   {

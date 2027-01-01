@@ -12,10 +12,12 @@ The [installation check](#verify-the-installation) builds the C and C++ examples
 
 | Language | Entry point | Example |
 | --- | --- | --- |
-| Python | `pip install doclang` | [Edit an archive](../../doclang/README.md#native-dclx-editing-and-archive-access) |
+| Python | [Install a Git revision](#pin-a-native-python-source-build) or [build a wheel](#building-the-python-extension) | [Edit an archive](native-py-api.md#round-trip-an-archive) |
 | C99 | `find_package(Doclang CONFIG REQUIRED)` and `Doclang::c` | [Read XML and release the owned snapshot](../../tests/install/document.c) |
 | C++20 | `Doclang::sdk` and `<doclang.hpp>` | [Load a document and compare its XML](../../tests/install/document.cpp) |
 | Rust | `doclang` path dependency plus the installed library | [Read and write a DCLX document](../../rust/README.md) |
+
+The [specification](../../spec.md) defines the document format. The XML declaration and the `version` attribute answer different questions. The former identifies the encoding. The latter selects a DocLang schema, such as `0.12`. A library build such as `0.12.1.dev2` can process several schema versions.
 
 ## Pin a native Python source build
 
@@ -36,12 +38,12 @@ Lock once and commit both files in the consumer. If the project also uses Doclin
 ```sh
 uv lock --upgrade-package doclang
 uv sync --locked --cache-dir "$(mktemp -d)"
-.venv/bin/python -I /path/to/doclang/utils/check_native_pin.py '<full-commit>' 0.12.1.dev1
+.venv/bin/python -I /path/to/doclang/utils/check_native_pin.py '<full-commit>' 0.12.1.dev2
 ```
 
-Replace `<full-commit>` in both places. On Windows, use the interpreter in `.venv/Scripts`. The [installation check](../../utils/check_native_pin.py) verifies the Git origin, requested and installed revisions, distribution version and loaded extension. It exercises [index construction](../../doclang/_native.pyi#L532), [cell readings](../../doclang/_native.pyi#L470), [heading selection](../../doclang/_native.pyi#L488) and [quad lookup](../../doclang/_native.pyi#L584). A successful second `uv sync --locked` reuses the environment.
+Replace `<full-commit>` in both places. Use the distribution version from the selected revision’s [project metadata](../../pyproject.toml). On Windows, use the interpreter in `.venv/Scripts`. The [installation check](../../utils/check_native_pin.py) verifies the Git origin, requested and installed revisions, distribution version and loaded extension. It exercises [index construction](../../doclang/_native.pyi#L532), [cell readings](../../doclang/_native.pyi#L470), [heading selection](../../doclang/_native.pyi#L488) and [quad lookup](../../doclang/_native.pyi#L584). A successful second `uv sync --locked` reuses the environment.
 
-For maintainers, keep each tested commit reachable with a dedicated branch after CI passes on Linux, macOS and Windows. Leave that branch in place and use a new branch and development number for the next pin. Keep release tags for releases. When a suitable wheel is published, remove the Git source and refresh the consumer lockfile.
+Use a commit that is available to everyone who will install the project. Record the same revision in the source declaration and lockfile. When a suitable release is available, remove the Git source and refresh the lockfile.
 
 ## Experimental C API
 
@@ -68,13 +70,20 @@ A status call returns a signed 32-bit integer. On failure, copy the string retur
 | `DCLG_INVALID_XML` | Parsing failed or the required DocLang root was missing. |
 | `DCLG_OUT_OF_MEMORY` | The C++ implementation raised an allocation failure. |
 | `DCLG_INTERNAL_ERROR` | An unexpected exception or exhausted reference count prevented the operation. |
+| `DCLG_OUT_OF_RANGE` | A requested index or target was outside the operation’s range. |
+| `DCLG_STALE_CURSOR` | A document edit invalidated a live cursor. Open a new cursor on the current revision. |
+| `DCLG_INVALID_DCLX_DOCUMENT` | The archive bytes or a DCLX operation failed validation. |
+| `DCLG_IO_ERROR` | A file operation failed. |
+| `DCLG_STALE_DCLX_DOCUMENT` | Pending annotation or sidecar review prevents saving. |
+
+See the [status declarations](../../include/doclang.h#L26-L37). A successful validation call can return a report containing errors. Inspect the report before using the document.
 
 ## C++20 SDK
 
-The [public wrapper](../../include/doclang.hpp) uses the C ABI for every operation. Build once with Python disabled to install the shared library, C and C++ headers, release constants, CMake targets and pkg-config file.
+The [public wrapper](../../include/doclang.hpp) calls the C ABI. Use CMake 3.21 or later with the [compiler and XML prerequisites](#pin-a-native-python-source-build). Build once with Python disabled to install the shared library, C and C++ headers, release constants, CMake targets and pkg-config file.
 
 ```sh
-cmake -S . -B build/native -DDOCLANG_BUILD_PYTHON=OFF -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build/native -DDOCLANG_BUILD_PYTHON=OFF -DDOCLANG_BUILD_CPP_TESTS=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build build/native --config Release --parallel
 cmake --install build/native --config Release --prefix "$PWD/build/sdk"
 ```
@@ -130,7 +139,7 @@ The [C probe](../../tests/c/test_traversal.c) and [SDK probe](../../tests/cpp/te
 
 ### Indexes and exact edits
 
-A [document index](native-cpp-api.md#read-a-semantic-index) owns the selected revision's element records, text runs, headings, threads and table views. A live cursor checks for edits on every advance. The positional prepass also supports a streamed visit without materializing every text run. A count or byte limit can leave the result incomplete. Check the completion flag before inferring that no match exists.
+A [document index](native-cpp-api.md#read-a-semantic-index) owns the selected revision's element records, text runs, headings, threads and table views. A live cursor checks for edits on every advance. The positional prepass also supports a streamed visit without materializing every text run. An index build fails if it exceeds its record or byte limit. A bounded cursor can pause or clip text. Inspect its status and resume on the same revision. Check index diagnostics for incomplete semantic coverage.
 
 Use [property batches](native-cpp-api.md#apply-and-undo-a-batch) for one atomic generation change. Exact mode retains the original UTF-8 spelling outside the requested spans. Request an inverse before applying the edits to recover original spellings. A [preserving archive copy](native-cpp-api.md#save-a-preserving-copy) retains clean compressed members and can verify their integrity separately.
 
@@ -142,7 +151,7 @@ Use `dclg_document_node_at` to copy a non-root element, including its attributes
 
 Append, prepend, relative insertion and replacement copy the supplied subtree. Later changes to the detached node leave the document intact. These operations return the new one-based XPath in an owned buffer. Changing the tag can renumber later siblings. Deletion returns only a status. Missing targets give an out-of-range error. Selecting a text run as an element, deleting or replacing the root, inserting beside it or using a node as its own child gives an argument error.
 
-Six XPath setters handle common edits directly. `set_label` changes or clears a host label. `set_heading_level` changes a positive level without altering inline content. `set_description` writes or removes the host description while preserving captions and cell metadata. `set_picture_classification` sets `chart` or `undefined` and optionally updates the label. `set_picture_tabular` copies the table body and selects `chart`. Clear the data before changing away from `chart`. The [C](native-c-api.md#update-element-properties), [C++](native-cpp-api.md#update-element-properties), [Rust](native-rust-api.md#update-element-properties) and [Python](native-py-api.md#update-element-properties) examples use the same document.
+The document setters take an element XPath. `set_label` changes or clears a host label. `set_heading_level` changes a positive level without altering inline content. `set_description` writes or removes the host description while preserving captions and cell metadata. `set_picture_classification` sets `chart` or `undefined` and optionally updates the label. `set_picture_tabular` copies the table body and selects `chart`. Clear the data before changing away from `chart`. The [C](native-c-api.md#update-element-properties), [C++](native-cpp-api.md#update-element-properties), [Rust](native-rust-api.md#update-element-properties) and [Python](native-py-api.md#update-element-properties) examples use the same document.
 
 For rotated or skewed content use `quad` and `set_quad`. They read and write the four ordered [corners](../../spec.md#location) as raw integers. The axis-aligned `bounding_box` is a separate calculation. See the examples in [C](native-c-api.md#read-and-edit-rotated-text), [C++](native-cpp-api.md#read-and-edit-rotated-text), [Python](native-py-api.md#read-and-edit-rotated-text) and [Rust](native-rust-api.md#read-and-edit-rotated-text).
 
@@ -154,9 +163,9 @@ List and grid indexes start at zero. Insertion at the current size appends. An o
 
 `dclg_validate_xml`, `dclg_document_validate`, `dclg_node_validate_local` and `dclg_node_validate_in` each produce one owned, immutable report. Inspect `dclg_report_get` and each zero-based XSD or Schematron entry before `dclg_report_release`. An invalid document returns a successful call with a negative report. A missing required handle, an unknown option bit, both exclusive modes or an invalid site discriminator produce an argument error.
 
-Zero flags enable both validators. The standard namespace may be omitted. The legacy empty-namespace flag remains accepted. Parsing and the DTD/entity rejection policy still apply with Schematron alone. XSD entries carry the line and diagnostic. Schematron entries carry the assertion ID, location and diagnostic. The first message uses the engine's XSD-first ordering. SDK reports own all fields after the C report and inputs have been released. The SDK's `ok()`, `first_error()` and `is_valid()` cover the boolean and diagnostic forms.
+Zero flags enable both validators. Native validation accepts the [standard namespace or its omission](../../spec.md#doclang). The empty-namespace flag is accepted for callers that pass it explicitly. Parsing and the DTD/entity rejection policy still apply with Schematron alone. XSD entries carry the line and diagnostic. Schematron entries carry the assertion ID, location and diagnostic. The first message uses the engine's XSD-first ordering. SDK reports own all fields after the C report and inputs have been released. The SDK's `ok()`, `first_error()` and `is_valid()` cover the boolean and diagnostic forms.
 
-For a DCLX use [`dclx_document_validate_with`](../../include/doclang.h#L731) or `validate_archive` with both XML phases. This returns the same structured issue format as XML validation. Each finding identifies its phase, severity and affected part. The report's version fields and separate XSD and Schematron lists describe the main document. Read the combined issue list for sidecars, missing assets, stale annotations and OPC findings. The [same example](native-cpp-api.md#check-an-archive-before-saving) runs through the public SDK.
+For a DCLX use [`dclx_document_validate_with`](../../include/doclang.h#L730) or `validate_archive` with both XML phases. This returns the same structured issue format as XML validation. Each finding identifies its phase, severity and affected part. The report's version fields and separate XSD and Schematron lists describe the main document. Read the combined issue list for sidecars, missing assets, stale annotations and OPC findings. The [same example](native-cpp-api.md#check-an-archive-before-saving) runs through the public SDK.
 
 Local scope omits context-dependent checks. Contextual validation stages the node on a private document copy at append, prepend, before, after or replacement (`DCLG_REPLACE`). Use `InsertionSite::replace(path)` to validate a replacement before applying it. An unresolved target becomes a contextual issue. The operation leaves both originals and existing cursors intact. See [validation matrix](../../tests/conformance/validation.tsv), [C lifetime checks](../../tests/c/test_validation.c) and [SDK corpus tests](../../tests/cpp/test_sdk_validation.cpp).
 
@@ -169,16 +178,16 @@ The C element codes for `redaction` and `surface` are 69 and 70. Python appends 
 Create a DCLX document with `dclx_document_create` using the same three version constants as document creation. The resulting handle accepts all document operations, including validation, edits, XML reload and traversal. Retain and release through the document API. A plain document passed to a DCLX operation is an argument error. In C++, `DoclangXDocument` shares the document through ordinary copies. `DoclangXDocument(original_document)` starts with an independent copy of its current XML.
 
 - `read` accepts a length-delimited file path and selects XML or DCLX by extension. `read_bytes` expects a DCLX archive. Both use the engine reader. Start with `dclg_archive_limits_init(sizeof(limits), &limits)` or pass null for native defaults. Set maximum archive bytes, entries, entry bytes, expanded total and compression ratio independently. An empty or malformed ZIP and a rejected limit produce `DCLG_INVALID_DCLX_DOCUMENT` for bytes. File reader failures produce `DCLG_IO_ERROR`. Query the document diagnostic before reusing it. An unsuccessful archive load discards partial markup and annotation tables. A subsequent write requires a successful load.
-- Original source handling follows the [Annex B relationships](../../spec.md#original-source-optional). Inspect the owned [metadata snapshot](native-c-api.md#inspect-and-extract-the-original) before requesting bytes. Reuse an existing part by binding it to the source role. Legacy fixed paths require explicit migration.
+- Original source handling follows the [Annex B relationships](../../spec.md#original-source-optional). Inspect the owned [metadata snapshot](native-c-api.md#inspect-and-extract-the-original) before requesting bytes. Reuse an existing part by binding it to the source role. The `source` relationship in `_rels/.rels` identifies the payload. Its content type comes from `[Content_Types].xml`. A filename alone has no source semantics.
 - A file-backed archive keeps a read-only stream open for lazy access. Keep the input unchanged until the document is released or reloaded. A bytes-based read takes a private copy. Confine each document and its cursors to one thread. Metadata and returned byte buffers are independent snapshots.
 - The SDK uses length-aware strings for opaque payloads including embedded zeros. A successful read of a missing source returns two null handles. A present source transfers two independent buffers for bytes and MIME type. Supply distinct outputs and release both. XML replacement snapshots and restores the original source, including a present zero-length payload, while clearing annotations and auxiliary parts.
-- Read raw parts with `dclx_document_part` or ask for checked UTF-8 using `dclx_document_part_text`. Absence returns null. An empty part returns a real buffer of size zero. All outputs survive owner disposal. Both setters in the SDK use the binary-safe part writer with an explicit content type. Use dedicated APIs for XML, annotation tables, ZIP metadata and original source. Removing a custom part also removes its content-type override. Archive paths describe the stored parts. Annotation paths are the supported reserved names. Both calls return string snapshots whose spans live until `dclg_strings_release`.
+- Read raw parts with `dclx_document_part` or ask for checked UTF-8 using `dclx_document_part_text`. Absence returns null. An empty part returns a real buffer of size zero. All outputs survive owner disposal. Both setters in the SDK use the binary-safe part writer with an explicit content type. Use dedicated APIs to write XML, annotation tables, ZIP metadata and the original source. [Remove an entire CSV table](../../src/doclang/dclx_document.h#L149) by its managed path. Removing a custom part also removes its content-type override. Archive paths describe the stored parts. Annotation paths are the supported reserved names. Both calls return string snapshots whose spans live until `dclg_strings_release`.
 - Companion roles are summary, table of contents, concepts and references. The four role constants are stable across C and C++. Set stores a parsed snapshot. Get returns a separate editable document or null when absent. Release each detached document independently. A failed table-of-contents target check preserves the previous role.
 - `dclx_document_stale` returns independent annotation and sidecar bits. Default writes refuse unresolved stale state with `DCLG_STALE_DCLX_DOCUMENT`. Supply only the reviewed overrides. A successful write records the current generation. Editing through a base document alias has the same effect as editing through a DCLX handle. The two write overrides leave TOC target checks active.
 - Generate `annotations/toc.dclg` from the main document with `dclx_document_create_toc`. An existing TOC is kept unless you request a rebuild. Body headings include those in groups and surfaces. Select `DCLG_TOC_WITH_NESTED` to include headings inside other blocks as leaves. See the examples for [C](native-c-api.md#generate-a-table-of-contents), [C++](native-cpp-api.md#generate-a-table-of-contents), [Rust](native-rust-api.md#generate-a-table-of-contents) and [Python](native-py-api.md#generate-a-table-of-contents).
 - DCLX validation returns an owned issue collection. Each issue borrows its code, part path and message from that collection. Zero errors means success. Advisory warnings have separate accessors. The SDK copies the issues into a `DclxReport`. The status call itself can succeed for a structurally invalid DCLX document. See [binary ownership tests](../../tests/c/test_dclx.c) and [archive and role tests](../../tests/cpp/test_sdk_dclx.cpp).
 
-The [DCLX engine](../../src/doclang/dclx_document.h) is shared by both adapters. The conformance ZIPs exercise parent traversal, repeated document names, embedded zeros in entry names, 10000 expanded bytes in 28 compressed bytes and broken package metadata. The compression limit compares the exact ratio, including the fractional part.
+The [DCLX engine](../../src/doclang/dclx_document.h) serves the C, C++, Python and Rust APIs. The conformance ZIPs exercise parent traversal, repeated document names, embedded zeros in entry names, 10,000 expanded bytes in 28 compressed bytes and broken package metadata. The compression limit compares the exact ratio, including the fractional part.
 
 ## Annotation snapshots and table coordinates
 
@@ -197,7 +206,7 @@ Cloning a DCLG document, DCLX document or detached node retains a shared referen
 
 ## Building the Python extension
 
-Build with Python 3.10 or newer and a C++20 toolchain. The isolated build installs scikit-build-core and the pinned nanobind package. CMake resolves LibXml2 and uses installed targets or fetches the pinned pugixml and miniz sources. For SDK-only builds, set `DOCLANG_BUILD_PYTHON=OFF` to skip Python discovery.
+Use a clean checkout without stale `.egg-info` or `.dist-info` directories so the tests see the installed version. Build with Python 3.10 or newer and a C++20 toolchain. The isolated build installs scikit-build-core and the pinned nanobind package. CMake resolves LibXml2 and uses installed targets or fetches the pinned pugixml and miniz sources. For SDK-only builds, set `DOCLANG_BUILD_PYTHON=OFF` to skip Python discovery.
 
 ```sh
 work=$(mktemp -d)
@@ -215,11 +224,7 @@ The wheel installs the extension beside its matching shared library. Upgrade or 
 
 The [maintained stub](../../doclang/_native.pyi) preserves overloads and typed annotation rows. The [reviewed stub snapshot](nanobind.pyi.txt) comes from nanobind 3.1.0 stubgen on CPython 3.13 with private symbols enabled. Compare the installed module with both files using the command above. After reviewing a deliberate API change, run the same command with `--update` to regenerate the snapshot and inspect the diff.
 
-The [operation ledger](native-api.tsv) checks 500 names including registered members, enum values and package exports. The [binding tests](../../tests/test_binding_parity.py) also compare observable values against the [last matching snapshot](../../tests/conformance/python-api.json) captured with both binders. That fixture preserves dictionary order, Unicode, integer hashes and source bytes. Review changes against the shared [operation corpus](../../tests/conformance/cases.tsv) before updating it.
-
-### Rolling back a release
-
-Reinstall the last verified wheel as a unit. The final dual-binding source revision was [the passing CI revision](https://github.com/doclang-project/doclang/actions/runs/52254519100). To rebuild that version, use a separate checkout of its exact commit and the matching build requirements. Verify the module and library together with the wheel checks below.
+The [operation ledger](native-api.tsv) records the Python API. The [binding tests](../../tests/test_binding_parity.py) also compare observable values against a [reviewed fixture](../../tests/conformance/python-api.json), including dictionary order, Unicode, integer hashes and source bytes.
 
 ## Installed wheel checks
 
@@ -231,72 +236,20 @@ python utils/check_wheel.py --wheel "$wheel" --report wheel-results.json
 
 The [wheel test](../../utils/check_wheel.py) requires uv, CMake and either nm or dumpbin. It creates four isolated environments and tests the installed library, annotation queries, UTF-8 edits, validation and archive round trips. The export check compares the installed runtime with the public C declarations. The SDK headers and build configuration ship separately. CI stores the dependency inspection and test output in each wheel's JSON report.
 
-The [last two-binding CI run](https://github.com/doclang-project/doclang/actions/runs/52254519100) passed every combination of CPython 3.10–3.14, operating system and adapter. Each of the 30 wheels passed four clean installations. The 15 nanobind jobs retain the same dependency, loader and round-trip checks.
+CI checks Python 3.10 through 3.14 on Linux, macOS and Windows. Each wheel runs in four fresh environments.
 
-Pre-removal results on macOS arm64 with CPython 3.13, using two repaired wheels built from the same source archive:
+| Installation | Console commands | File validation |
+| --- | --- | --- |
+| `doclang` | Install guidance | XSD or a supplied backend |
+| `doclang[cli]` | Available | XSD or a supplied backend |
+| `doclang[schematron-saxon]` | Install guidance | XSD and SaxonC |
+| `doclang[cli,schematron-saxon]` | Available | XSD and SaxonC |
 
-| Install | pybind11 | nanobind | CLI | Schematron |
-| --- | --- | --- | --- | --- |
-| `doclang` | Passed | Passed | Install guidance | Missing-backend diagnostic |
-| `doclang[cli]` | Passed | Passed | Help and XSD | Missing-backend diagnostic |
-| `doclang[schematron-saxon]` | Passed | Passed | Install guidance | Passed |
-| `doclang[cli,schematron-saxon]` | Passed | Passed | Help, XSD and full validation | Passed |
-
-Each historical wheel contained a single ABI-versioned runtime beside the extension. The nanobind extension loaded it through `@loader_path`. The historical extension embedded the engine. Both builds used system LibXml2 and statically linked pugixml and miniz. The step 8 suites reproduced the [historical failures](#historical-failures-resolved-during-the-switch). The final two-backend run resolved all 12 failures.
-
-## Historical baseline
-
-The isolated build used a Git archive of `ee15c2f` with the already approved annotation changes from the working tree overlaid before building. Those changes affect the extension, stubs, record types, DCLX tests and changelog. A plain checkout of this commit returns DataFrames. Use the modified baseline when comparing backends. The temporary checkout excluded the developer environment and reference repositories.
-
-The baseline ran on macOS arm64 with CPython 3.13.18, pytest 8.4.2, AppleClang 21 and LibXml2 2.9.13. Run the first command block in the plan, then run `uv run --no-sync python -m pytest -q --tb=no` independently because the hook chain stops at the first formatting failure. Run formatting hooks in a disposable copy because Ruff can edit files.
-
-| Check | Observed outcome |
-| --- | --- |
-| Frozen CI group and editable extension | Installed successfully. The CI group pulls pandas transitively. An additional Python 3.12 native test run blocked pandas imports. |
-| CMake, Python disabled, both test switches enabled | Build succeeded. Six core tests and one validation test passed. |
-| Full pytest | 946 passed, 17 skipped, 12 failed. One duplicate ZIP member warning from the malformed archive test. |
-| Six native Python files with pandas blocked | 171 passed and the same 12 failed. All nine X-document tests passed. |
-| Pre-commit | After formatting the record change, Ruff formatting and lint, clang-format, mypy, reference sync and lock checks passed. Pytest ran separately against the rebuilt extension and reproduced all 12 failure IDs with 946 passes and 17 skips. All seven C++ tests passed again. |
-| Shared table | All 14 cases matched the extension in direct Python probes at that revision. |
-
-### Historical failures resolved during the switch
-
-These historical failures were resolved during the step 9 review. The native engine adopted the current location and track rules, added surface head validation and completed the XSD vocabulary. Keep the original IDs below for historical comparisons. The wheel checks require passing tests on both backends.
-
-```text
-tests/test_native_validation.py::test_native_matrix_covers_every_schema_assertion
-tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_location_off_page]
-tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_location_quad]
-tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_surface]
-tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_track_blocks_out_of_order]
-tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_track_chapters_same_start]
-tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_track_cue_block_empty]
-tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_track_cue_block_without_timestamp]
-tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_track_mixed]
-tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_track_semantic_transcript]
-tests/test_native_validation.py::test_existing_valid_fixtures_pass_native_rules[ok_track_turn_element_head]
-tests/test_native_vocabulary_version.py::test_vocabulary_covers_schema_elements_and_attributes
-```
-
-### Performance reference
-
-Single local sample for trend comparison. A fresh process took 44.3 ms to import doclang. With `tests/data/valid/ok_caption_multiple.dclg` read into memory as XML, the median of five batches of 100 operations was 1.02 µs per document construction, 15.31 µs per `list(d)`, 33.10 µs per `d.validate()` and 2565 µs per `x.read_bytes(b) and x.write_bytes()` where `x = DocLangXDocument(d)` and `b = x.write_bytes()`. Process peak RSS was 37,126,144 bytes for the combined run. These measurements are descriptive and carry no CI thresholds.
-
-### Default switch measurements
-
-We rebuilt the step 1 commit and the two backends available at the time on the same macOS arm64 host with CPython 3.13, Release builds and delocate. Each column shows the median across five fresh processes, except for the compressed wheel size. Each process used the XML and archive fixture above and measured five batches of 100 operations. Construction includes parsing the XML string. Peak RSS covers the combined workload.
-
-| Wheel | Import (ms) | Parse (µs) | Iterate (µs) | Validate (µs) | Archive (µs) | Peak RSS (bytes) | Wheel (bytes) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Step 1 `b720b5b` | 34.83 | 0.886 | 13.59 | 30.18 | 1449.5 | 36,405,248 | 567,721 |
-| Step 9 pybind11 | 35.48 | 0.864 | 13.63 | 28.50 | 1473.9 | 36,732,928 | 841,644 |
-| Step 9 nanobind | 36.42 | 0.689 | 11.84 | 31.23 | 1468.2 | 36,651,008 | 523,109 |
-
-Compared with the step 9 pybind11 build, nanobind reduced wheel size by 38% and sped up parsing and iteration. Validation took 2.73 µs longer per call. Import took about 1 ms longer and archive time varied by less than 1%. We accepted the validation cost for this switch given the smaller distribution and faster traversal.
+Native [document validation](native-py-api.md#select-a-version-and-inspect-issues) and [archive validation](native-py-api.md#check-an-archive-before-saving) work in all four environments. The optional backend applies to the Python [file validator](../../doclang/validation.py#L93).
 
 ## Reading the operation ledger
 
-[The TSV inventory](native-api.tsv) has 500 rows for the module's own functions, registered methods, constructors, properties, protocol helpers and enum members. Inherited operations use the defining class row. The package export column refers to the top-level symbol or owning class. The package additionally exports `DoclangXDocument` as an alias of `DocLangXDocument`. Preserve identity and Python inheritance. Exclude compiler internals, pickle plumbing and the pybind11 conduit from the SDK.
+[The TSV inventory](native-api.tsv) has 499 rows for the module's own functions, registered methods, constructors, properties, protocol helpers and enum members. Inherited operations use the defining class row. The package export column refers to the top-level symbol or owning class. The package additionally exports `DoclangXDocument` as an alias of `DocLangXDocument`. Both spellings refer to the same class and inherit the XML operations of `DoclangDocument`.
 
 [The checker](../../utils/check_native_stubs.py) compares every runtime signature, including overloads and argument modes, to [the nanobind declarations](nanobind.pyi.txt) generated from the installed wheel. It compares the public type column to the [maintained Python stubs](../../doclang/_native.pyi). The table also records inherited enum operations and the runtime-only helpers. Read it as tab-separated text without CSV quoting. Overloads use a vertical bar with spaces.
 
@@ -305,20 +258,20 @@ The final column identifies a concrete test as `module::function` in [tests](../
 ### Compatibility decisions
 
 - The module keeps the private hash helper and the public `DocLangXDocument.hash` method. The iterator follows Python's iterator protocol.
-- Preserve Python enum ordinals independently of C vocabulary codes. The two new XSD element names append to both lists. Keep the Python escape for `class_`.
+- Preserve Python enum ordinals independently of C vocabulary codes. Keep the Python escape for `class_`.
 - Call `xml_name` with one positional value. Pass `xpath` by keyword to `at`. Test integer range errors and archive byte limits alongside ordinary calls.
 - The XML validation helper accepts strings and bytes. The maintained Python overlay gives traversal records, DCLX diagnostics and annotation rows their typed dictionary fields. An empty query returns `[]`.
 
 ## Ownership and observable behavior
 
-| Operation | Baseline and wrapper obligation | Shared case or Python evidence |
+| Operation | Observable behavior | Shared case or Python evidence |
 | --- | --- | --- |
-| Create and load | A default document can be invalid. The empty factory creates a valid version 0.12 root by default. The declared version of an existing unversioned document is absent. Malformed XML reload returns false, clears XML, invalidates the document and records a parse diagnostic. A successful subsequent read clears the diagnostic. | doc.empty, doc.reload and test_parse_errors_and_recovery |
+| Create and load | A default constructor creates an unloaded handle. The empty factory creates a valid version 0.12 root by default. The declared version of an existing unversioned document is absent. Malformed XML reload returns false, clears XML, invalidates the document and records a parse diagnostic. A successful subsequent read clears the diagnostic. | doc.empty, doc.reload and test_parse_errors_and_recovery |
 | Lookup | A missing path yields an empty string and sets last_error. A successful text lookup yields decoded content. Retain the distinction from invalid call arguments. | doc.lookup, doc.missing |
 | Edit | Insertion and replacement copy the detached node, return a one-based XPath and permit reuse of the input. Later edits of the input leave the inserted content intact. Rejected edits preserve the tree. | edit.copy, test_empty_parent_and_failed_edits and test_replace_detached_element |
 | Traverse | A live cursor keeps the owner alive. An edit after cursor creation must be detected before the next dereference. Python raises RuntimeError containing the change diagnostic. Normal exhaustion raises StopIteration. Bounded traversal rejects a zero limit with ValueError. | cursor.owner, cursor.changed, doc.bounds |
 | Validate | A well-formed document may still fail schema checks. Return a report with scope, separate XSD and Schematron issues and first error. The invalid fixture parses successfully. Compare structured line numbers and issue identifiers across libraries. Localized XML diagnostic prose may differ. | validation.good, validation.bad |
-| DCLX | Constructing an archive from a document snapshots its XML. Getting a role returns a detached document. Clearing a role yields None on a subsequent get. Loading plain XML resets DCLX state. Distinguish missing source, empty bytes and arbitrary binary bytes. | archive.copy, archive.source and test_sidecars_clear_and_plain_xml_replaces_dclx_state |
+| DCLX | Constructing an archive from a document snapshots its XML. Getting a role returns a detached document. Clearing a role yields None on a subsequent get. Calling `read_xml` preserves the original source and clears the other archive parts. Reading a new file replaces the archive state. Distinguish missing source, empty bytes and arbitrary binary bytes. | archive.copy, archive.source and test_sidecars_clear_and_plain_xml_replaces_dclx_state |
 | Write and query | Preserve stale-write rejection, per-category override flags, filters and exact hash values. Compare archive entries by path and decompressed bytes, excluding variable ZIP timestamps. | archive.empty, archive.hash and test_dclx_tables_queries_and_round_trip |
 
 ## Shared case format

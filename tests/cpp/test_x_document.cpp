@@ -45,14 +45,15 @@ namespace
     restored.clear();
     CHECK(not restored.has_source());
 
-    archive incomplete;
-    incomplete.set_text("document.xml", document.raw());
-    incomplete.set_text("source/mimetype", "application/pdf");
-    document.set_archive(incomplete);
+    // Annex B identifies the source by relationship, never by filename.
+    archive attachments;
+    attachments.set_text("document.xml", document.raw());
+    attachments.set_text("source.pdf", "ordinary attachment");
+    document.set_archive(std::move(attachments));
     CHECK(writer::write_dclx_buffer(document, bytes));
     CHECK(reader::read_dclx_buffer(bytes, restored));
     CHECK(!restored.has_source());
-    CHECK_THROWS_AS(restored.migrate_legacy_source(), std::invalid_argument);
+    CHECK(restored.artifacts().text("source.pdf") == "ordinary attachment");
   }
 
   void archive_and_annotation_round_trip()

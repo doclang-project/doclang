@@ -314,7 +314,7 @@ def test_extraction_error_discards_staging(tmp_path):
 
 def test_explicit_source_binding_and_sparse_pages():
     doc = DoclangXDocument(XML)
-    for path in ("pages/10.png", "pages/2.jpg", "assets/é.txt", "source/document"):
+    for path in ("pages/10.png", "pages/2.jpg", "assets/é.txt", "source.txt"):
         doc.set_part_bytes(path, b"data", "image/png" if path.endswith("png") else "text/plain")
     assert doc.page_images() == ["pages/2.jpg", "pages/10.png"]
     assert doc.source_info() is None

@@ -1,5 +1,5 @@
 operation	runtime	stub	package_export	test
-ArchiveLimits.__init__	__init__(self) -> None	__init__(self) -> None	yes	test_native_source::test_source_line_ending_metadata_validation_and_archive_limits
+ArchiveLimits.__init__	__init__(self) -> None	__init__(self) -> None	yes	test_native_source::test_source_archive_limits
 ArchiveLimits.max_archive_bytes	property max_archive_bytes(self) -> int | max_archive_bytes(self, arg: int, /) -> None	int	yes	test_native_opc::test_limits
 ArchiveLimits.max_compression_ratio	property max_compression_ratio(self) -> int | max_compression_ratio(self, arg: int, /) -> None	int	yes	test_native_opc::test_limits
 ArchiveLimits.max_entries	property max_entries(self) -> int | max_entries(self, arg: int, /) -> None	int	yes	test_native_opc::test_limits
@@ -72,7 +72,6 @@ DocLangXDocument.has_archive	has_archive(self) -> bool	has_archive(self) -> bool
 DocLangXDocument.has_source	has_source(self) -> bool	has_source(self) -> bool	yes	test_native_source::test_source_round_trip_and_clear
 DocLangXDocument.hash	hash(text: str) -> int	hash(text: str) -> int	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
 DocLangXDocument.instances	instances(self) -> list	instances(self) -> list[InstanceRecord]	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
-DocLangXDocument.migrate_legacy_source	migrate_legacy_source(self) -> None	migrate_legacy_source(self) -> None	yes	test_native_source::test_source_line_ending_metadata_validation_and_archive_limits
 DocLangXDocument.overview	overview(self) -> dict	overview(self) -> dict[str, Any]	yes	test_native_x_document::test_dclx_tables_queries_and_round_trip
 DocLangXDocument.page_images	page_images(self) -> list[str]	page_images(self) -> list[str]	yes	test_native_opc::test_explicit_source_binding_and_sparse_pages
 DocLangXDocument.part_info	part_info(self, path: str) -> object	part_info(self, path: str) -> PartInfo | None	yes	test_native_opc::test_original

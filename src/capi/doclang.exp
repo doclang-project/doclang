@@ -188,7 +188,6 @@ _dclx_document_get_source
 _dclx_document_has_annotations
 _dclx_document_has_archive
 _dclx_document_has_source
-_dclx_document_migrate_legacy_source
 _dclx_document_overview
 _dclx_document_page_images
 _dclx_document_part

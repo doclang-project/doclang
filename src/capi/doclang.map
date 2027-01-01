@@ -190,7 +190,6 @@
     dclx_document_has_annotations;
     dclx_document_has_archive;
     dclx_document_has_source;
-    dclx_document_migrate_legacy_source;
     dclx_document_overview;
     dclx_document_page_images;
     dclx_document_part;

@@ -54,15 +54,6 @@ def test_xml_keyword_constructor_and_invalid_xml():
         DocLangXDocument(XML, PAYLOAD, "application/pdf")
 
 
-def _archive(parts):
-    buffer = io.BytesIO()
-    with ZipFile(buffer, "w") as archive:
-        archive.writestr("document.xml", XML)
-        for path, value in parts.items():
-            archive.writestr(path, value)
-    return buffer.getvalue()
-
-
 def _overrides(data):
     with ZipFile(io.BytesIO(data)) as archive:
         types = ElementTree.fromstring(archive.read("[Content_Types].xml"))
@@ -82,7 +73,10 @@ def test_source_round_trip_and_clear(tmp_path, payload):
     data = doc.write_bytes()
     overrides = _overrides(data)
     assert overrides["/source.pdf"] == "application/pdf"
-    assert "/source/mimetype" not in overrides
+    with ZipFile(io.BytesIO(data)) as archive:
+        relationships = ElementTree.fromstring(archive.read("_rels/.rels"))
+        role = "http://doclang.ai/ns/package/2026/relationships/source"
+        assert [rel.attrib["Target"] for rel in relationships if rel.attrib["Type"] == role] == ["source.pdf"]
     restored = DocLangXDocument()
     assert restored.read_bytes(data)
     assert restored.get_source() == (payload, "application/pdf")
@@ -120,7 +114,7 @@ def test_source_lifecycle_and_xml_only_boundary(tmp_path):
     assert not doc.read_xml("invalid XML")
     assert doc.get_source() == (PAYLOAD, "application/pdf")
     assert doc.last_error()
-    assert doc.read_bytes(_archive({}))
+    assert doc.read_bytes(DocLangXDocument(XML).write_bytes())
     assert doc.get_source() is None
     doc.set_source(PAYLOAD, "application/pdf")
     path = tmp_path / "other.dclg"
@@ -161,39 +155,40 @@ def test_invalid_source_update_is_atomic(mimetype):
     assert doc.get_source() == (PAYLOAD, "application/pdf")
 
 
-@pytest.mark.parametrize(
-    "parts",
-    [
-        {"source/mimetype": b"application/pdf"},
-        {"source/document": PAYLOAD},
-        {"source/mimetype": b"invalid", "source/document": PAYLOAD},
-        {"source/mimetype": b"application/pdf\n\n", "source/document": PAYLOAD},
-    ],
-)
-def test_legacy_attachments_are_opaque_until_explicit_migration(parts):
+@pytest.mark.parametrize("path", ["source", "source.pdf", "source.tar.gz", "assets/report.pdf"])
+def test_source_requires_relationship(path):
+    original = DocLangXDocument(XML)
+    original.set_part_bytes(path, PAYLOAD, "application/pdf")
     doc = DocLangXDocument()
-    assert doc.read_bytes(_archive(parts))
+    assert doc.read_bytes(original.write_bytes())
+    assert doc.source_info() is None
     assert doc.get_source() is None
-    with pytest.raises(ValueError):
-        doc.migrate_legacy_source()
-    for part, value in parts.items():
-        assert doc.get_part_bytes(part) == value
+    assert doc.get_part_bytes(path) == PAYLOAD
 
-
-def test_source_line_ending_metadata_validation_and_archive_limits():
-    data = _archive({"source/mimetype": b"application/pdf\r\n", "source/document": PAYLOAD})
-    doc = DocLangXDocument()
+    doc.bind_source(path)
+    data = doc.write_bytes()
     assert doc.read_bytes(data)
-    assert doc.get_source() is None
-    doc.migrate_legacy_source()
+    info = doc.source_info()
+    assert info is not None and info["part_path"] == path
     assert doc.get_source() == (PAYLOAD, "application/pdf")
-    assert doc.get_part_bytes("source/document") is None
-    repaired = doc.write_bytes()
-    assert doc.read_bytes(repaired)
     assert doc.validate_dclx()["ok"]
+    with ZipFile(io.BytesIO(data)) as archive:
+        assert [name for name in archive.namelist() if archive.read(name) == PAYLOAD] == [path]
+
+
+def test_source_archive_limits():
+    payload = PAYLOAD * 32
+    data = DocLangXDocument(XML, source=payload, source_mimetype="application/pdf").write_bytes()
+    doc = DocLangXDocument()
     limits = ArchiveLimits()
-    limits.max_entry_bytes = 10
+    limits.max_entry_bytes = len(payload)
+    assert doc.read_bytes(data, limits)
+    assert doc.get_source() == (payload, "application/pdf")
+
+    limits.max_entry_bytes -= 1
     assert not doc.read_bytes(data, limits)
+    assert "source.pdf" in doc.last_error()
+    assert not doc.has_source()
 
 
 @pytest.mark.parametrize("path", ["source.pdf", "source-metadata.xml"])

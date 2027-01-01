@@ -296,9 +296,6 @@ impl DoclangXDocument {
             ))
         }
     }
-    pub fn migrate_legacy_source(&mut self) -> Result<()> {
-        unsafe { check(sys::dclx_document_migrate_legacy_source(self.ptr())) }
-    }
     pub fn page_images(&self) -> Result<Vec<String>> {
         paths(owned!(
             dclg_strings_release,

@@ -1,6 +1,6 @@
 # DocLang for Rust
 
-The workspace consumes an installed shared DocLang library. `doclang-sys` provides the generated C declarations. `doclang` provides safe DCLG and DCLX document types, traversal, detached nodes, validation and annotation queries. Both crates are experimental path dependencies.
+The workspace consumes an installed shared DocLang library. `doclang-sys` provides the generated C declarations. `doclang` provides safe DCLG and DCLX document types, traversal, detached nodes, validation, annotation editing and queries. The [Rust API guide](../docs/api/native-rust-api.md) includes runnable examples for [source parts](../docs/api/native-rust-api.md#inspect-and-extract-the-original), [sidecars](../docs/api/native-rust-api.md#edit-companion-documents), [annotation tables](../docs/api/native-rust-api.md#edit-annotation-tables) and [document indexes](../docs/api/native-rust-api.md#read-a-semantic-index). Both crates are experimental path dependencies.
 
 Use the same SDK release for the [C99 program](../tests/install/document.c), [C++20 program](../tests/install/document.cpp) and Rust clients. The [Python wheel](../docs/api/native.md#building-the-python-extension) ships its own paired runtime.
 
@@ -34,6 +34,8 @@ cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets --locked 
 ```
 
 ## Safe API
+
+For a standalone program, follow the [Cargo project setup](../docs/api/native-rust-api.md#run-the-examples) and save this example as `src/main.rs`.
 
 ```rust
 use doclang::{DoclangDocument, DoclangXDocument, Node, Result, WriteOptions};

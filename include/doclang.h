@@ -683,7 +683,6 @@ extern "C"
                                                  const dclg_span* name);
   DCLG_API dclg_status dclx_document_extract_source(const dclx_document* dclx,
                                                     dclg_span destination);
-  DCLG_API dclg_status dclx_document_migrate_legacy_source(dclx_document* dclx);
   DCLG_API dclg_status dclx_document_page_images(const dclx_document* dclx, dclg_strings** out);
   DCLG_API dclg_status dclx_document_resolve_src(const dclx_document* dclx, dclg_span uri,
                                                  dclg_buffer** out);

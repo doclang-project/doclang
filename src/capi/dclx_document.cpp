@@ -384,10 +384,6 @@ extern "C"
   {
     return call([&] { dclx_of(dclx).extract_source(file_path(path)); });
   }
-  dclg_status dclx_document_migrate_legacy_source(dclx_document* dclx)
-  {
-    return call([&] { dclx_of(dclx).migrate_legacy_source(); });
-  }
   dclg_status dclx_document_page_images(const dclx_document* dclx, dclg_strings** out)
   {
     return result(out, [&] { return new dclg_strings{ dclx_of(dclx).page_images() }; });
