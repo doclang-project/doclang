@@ -1927,3 +1927,73 @@ unsafe extern "C" {
 unsafe extern "C" {
     pub fn dclg_relations_release(records: *mut dclg_relations);
 }
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_thread_ids {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_thread_info {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_thread_target {
+    pub xpath: dclg_span,
+    pub is_virtual: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_thread_info_view {
+    pub thread_id: dclg_span,
+    pub host: dclg_span,
+    pub diagnostic: dclg_span,
+    pub first_page: usize,
+    pub last_page: usize,
+    pub member_count: usize,
+    pub incoming_count: usize,
+}
+unsafe extern "C" {
+    pub fn dclg_document_thread_ids(
+        doc: *const dclg_document,
+        out: *mut *mut dclg_thread_ids,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_thread_ids_size(ids: *const dclg_thread_ids) -> usize;
+}
+unsafe extern "C" {
+    pub fn dclg_thread_ids_get(
+        ids: *const dclg_thread_ids,
+        index: usize,
+        out: *mut dclg_span,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_thread_ids_release(ids: *mut dclg_thread_ids);
+}
+unsafe extern "C" {
+    pub fn dclg_document_thread_info(
+        doc: *const dclg_document,
+        id: dclg_span,
+        out: *mut *mut dclg_thread_info,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_thread_info_get(
+        info: *const dclg_thread_info,
+        out: *mut dclg_thread_info_view,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_thread_info_target(
+        info: *const dclg_thread_info,
+        incoming: u8,
+        index: usize,
+        out: *mut dclg_thread_target,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_thread_info_release(info: *mut dclg_thread_info);
+}

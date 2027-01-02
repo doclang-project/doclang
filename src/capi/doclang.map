@@ -45,6 +45,8 @@
     dclg_document_set_picture_classification;
     dclg_document_set_picture_tabular;
     dclg_document_set_quad;
+    dclg_document_thread_ids;
+    dclg_document_thread_info;
     dclg_document_undo;
     dclg_document_valid;
     dclg_document_validate;
@@ -163,6 +165,12 @@
     dclg_table_set_caption;
     dclg_table_set_cell;
     dclg_text_create;
+    dclg_thread_ids_get;
+    dclg_thread_ids_release;
+    dclg_thread_ids_size;
+    dclg_thread_info_get;
+    dclg_thread_info_release;
+    dclg_thread_info_target;
     dclg_validate_xml;
     dclg_validate_xml_with;
     dclg_version_format;

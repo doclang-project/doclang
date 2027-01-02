@@ -103,6 +103,7 @@ add_library(doclang_c SHARED
   src/capi/index.cpp
   src/capi/grid.cpp
   src/capi/editing.cpp
+  src/capi/structure.cpp
   src/capi/validation.cpp
   src/capi/dclx_document.cpp
   src/capi/queries.cpp)

@@ -43,6 +43,8 @@ _dclg_document_set_label
 _dclg_document_set_picture_classification
 _dclg_document_set_picture_tabular
 _dclg_document_set_quad
+_dclg_document_thread_ids
+_dclg_document_thread_info
 _dclg_document_undo
 _dclg_document_valid
 _dclg_document_validate
@@ -161,6 +163,12 @@ _dclg_table_row_count
 _dclg_table_set_caption
 _dclg_table_set_cell
 _dclg_text_create
+_dclg_thread_ids_get
+_dclg_thread_ids_release
+_dclg_thread_ids_size
+_dclg_thread_info_get
+_dclg_thread_info_release
+_dclg_thread_info_target
 _dclg_validate_xml
 _dclg_validate_xml_with
 _dclg_version_format

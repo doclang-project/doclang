@@ -41,7 +41,7 @@ uv sync --locked --cache-dir "$(mktemp -d)"
 .venv/bin/python -I /path/to/doclang/utils/check_native_pin.py '<full-commit>' 0.12.1.dev2
 ```
 
-Replace `<full-commit>` in both places. Use the distribution version from the selected revision’s [project metadata](../../pyproject.toml). On Windows, use the interpreter in `.venv/Scripts`. The [installation check](../../utils/check_native_pin.py) verifies the Git origin, requested and installed revisions, distribution version and loaded extension. It exercises [index construction](../../doclang/_native.pyi#L532), [cell readings](../../doclang/_native.pyi#L470), [heading selection](../../doclang/_native.pyi#L488) and [quad lookup](../../doclang/_native.pyi#L584). A successful second `uv sync --locked` reuses the environment.
+Replace `<full-commit>` in both places. Use the distribution version from the selected revision’s [project metadata](../../pyproject.toml). On Windows, use the interpreter in `.venv/Scripts`. The [installation check](../../utils/check_native_pin.py) verifies the Git origin, requested and installed revisions, distribution version and loaded extension. It exercises [index construction](../../doclang/_native.pyi#L556), [cell readings](../../doclang/_native.pyi#L470), [heading selection](../../doclang/_native.pyi#L488) and [quad lookup](../../doclang/_native.pyi#L610). A successful second `uv sync --locked` reuses the environment.
 
 Use a commit that is available to everyone who will install the project. Record the same revision in the source declaration and lockfile. When a suitable release is available, remove the Git source and refresh the lockfile.
 
@@ -249,7 +249,7 @@ Native [document validation](native-py-api.md#select-a-version-and-inspect-issue
 
 ## Reading the operation ledger
 
-[The TSV inventory](native-api.tsv) has 499 rows for the module's own functions, registered methods, constructors, properties, protocol helpers and enum members. Inherited operations use the defining class row. The package export column refers to the top-level symbol or owning class. The package additionally exports `DoclangXDocument` as an alias of `DocLangXDocument`. Both spellings refer to the same class and inherit the XML operations of `DoclangDocument`.
+[The TSV inventory](native-api.tsv) has 512 rows for the module's own functions, registered methods, constructors, properties, protocol helpers and enum members. Inherited operations use the defining class row. The package export column refers to the top-level symbol or owning class. The package additionally exports `DoclangXDocument` as an alias of `DocLangXDocument`. Both spellings refer to the same class and inherit the XML operations of `DoclangDocument`.
 
 [The checker](../../utils/check_native_stubs.py) compares every runtime signature, including overloads and argument modes, to [the nanobind declarations](nanobind.pyi.txt) generated from the installed wheel. It compares the public type column to the [maintained Python stubs](../../doclang/_native.pyi). The table also records inherited enum operations and the runtime-only helpers. Read it as tab-separated text without CSV quoting. Overloads use a vertical bar with spaces.
 

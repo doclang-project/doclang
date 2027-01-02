@@ -35,8 +35,32 @@ static int document_setters(void)
   return 0;
 }
 
+static int thread_inventory(void)
+{
+  const char* xml = "<doclang><list><ldiv/><thread thread_id='8'/>Item</list></doclang>";
+  dclg_document* doc = NULL;
+  dclg_thread_ids* ids = NULL;
+  dclg_thread_info* info = NULL;
+  dclg_thread_info_view entry;
+  dclg_thread_target target;
+  dclg_span id;
+  CHECK(dclg_document_empty(&doc) == DCLG_OK);
+  CHECK(dclg_document_read_xml(doc, xml, strlen(xml)) == DCLG_OK);
+  CHECK(dclg_document_thread_ids(doc, &ids) == DCLG_OK && dclg_thread_ids_size(ids) == 1);
+  CHECK(dclg_thread_ids_get(ids, 0, &id) == DCLG_OK);
+  CHECK(dclg_document_thread_info(doc, id, &info) == DCLG_OK);
+  dclg_thread_ids_release(ids);
+  dclg_document_release(doc);
+  CHECK(dclg_thread_info_get(info, &entry) == DCLG_OK && entry.member_count == 1);
+  CHECK(dclg_thread_info_target(info, 0, 0, &target) == DCLG_OK && target.is_virtual);
+  CHECK(dclg_thread_info_target(info, 1, 0, &target) == DCLG_OUT_OF_RANGE && !target.xpath.data);
+  CHECK(dclg_thread_info_target(info, 2, 0, &target) == DCLG_INVALID_ARGUMENT);
+  dclg_thread_info_release(info);
+  return 0;
+}
 int main(void)
 {
+  CHECK(thread_inventory() == 0);
   CHECK(document_setters() == 0);
   dclg_document* doc = NULL;
   dclg_node* a = NULL;

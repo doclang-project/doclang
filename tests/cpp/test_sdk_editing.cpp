@@ -3,6 +3,16 @@
 using namespace doclang;
 namespace
 {
+  void thread_inventory()
+  {
+    DoclangDocument doc("<doclang><text><thread thread_id='8'/>A</text><text><xref "
+                        "thread_id='8'/>B</text></doclang>");
+    CHECK(doc.thread_ids() == std::vector<std::string>{ "8" });
+    auto info = doc.thread_info(8);
+    CHECK(info.members.front() == ThreadTarget("/doclang[1]/text[1]"));
+    CHECK(info.incoming.front().xpath == "/doclang[1]/text[2]");
+    CHECK_THROWS_AS(doc.thread_info("7"), OutOfRange);
+  }
   void generic_nodes()
   {
     auto parent = Node::element(ElementTag::group);
@@ -163,7 +173,8 @@ namespace
 }
 int main()
 {
-  return test_support::run({ { "generic", generic_nodes },
+  return test_support::run({ { "threads", thread_inventory },
+                             { "generic", generic_nodes },
                              { "edits", paths },
                              { "replacement", replacement },
                              { "setters", document_setters },

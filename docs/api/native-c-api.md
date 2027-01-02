@@ -7,7 +7,7 @@ Use a [`dclg_document`](../../include/doclang.h#L39) for a **DCLG** file, a sing
 | Task | Examples |
 | --- | --- |
 | Work with DCLG | [Create and edit XML](#create-and-edit-xml) · [XML encodings](#xml-encodings) · [Replace an element](#replace-an-element) · [Set properties](#update-element-properties) · [Edit quads](#read-and-edit-rotated-text) · [Batch and undo](#apply-and-undo-a-batch) |
-| Read a revision | [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
+| Read a revision | [Threads](#inspect-threads-and-references) · [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
 | Work with DCLX | [Round trip](#round-trip-an-archive) · [Original source](#inspect-and-extract-the-original) · [Preserving save](#save-a-preserving-copy) · [Review after edits](#save-after-edits) |
 | Maintain sidecars | [Summary, TOC, concepts and references](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Nested headings](#include-nested-headings) |
 | Work with annotations | [Edit tables](#edit-annotation-tables) · [Refresh after edits](#refresh-annotations-after-changing-the-xml) · [Query and filter](#query-annotation-tables) · [Follow relations](#follow-an-entity-to-its-occurrences-and-relations) |
@@ -981,6 +981,43 @@ The [edit planner](../../src/doclang/properties.h) preserves the UTF-8 bytes out
 The report lists changed properties in request order, canonical paths, prior and new strings (decimal for levels), both revisions and the two DCLX review flags. Capturing an inverse costs an extra copy of the original XML. Undo requires the same document at the exact resulting revision and creates a new revision. Review attached tables and sidecars again before saving. The head and report handles own independent snapshots. Their spans stay valid until release. Check the presence bits before reading a view. A zero heading level or thread ID denotes absence. Set `check_revision` to enforce the supplied revision. The C array and all input spans need to live only through the call.
 
 **API links** · [`dclg_document_empty`](../../include/doclang.h#L179), [`dclg_document_read_xml`](../../include/doclang.h#L55), [`dclg_document_revision`](../../include/doclang.h#L474), [`dclg_canonical_path`](../../include/doclang.h#L473), [`dclg_document_element_head`](../../include/doclang.h#L467), [`dclg_head_get`](../../include/doclang.h#L469), [`dclg_head_release`](../../include/doclang.h#L470), [`dclg_document_set_label`](../../include/doclang.h#L471), [`dclg_document_apply_edits`](../../include/doclang.h#L504), [`dclg_changes_info`](../../include/doclang.h#L508), [`dclg_changes_get`](../../include/doclang.h#L509), [`dclg_changes_release`](../../include/doclang.h#L512), [`dclg_document_undo`](../../include/doclang.h#L511), [`dclg_document_release`](../../include/doclang.h#L52), [`dclg_edit`](../../include/doclang.h#L481), [`dclg_edit_options`](../../include/doclang.h#L487), [`dclg_head_view`](../../include/doclang.h#L292), [`dclg_edit_summary`](../../include/doclang.h#L498), [`dclg_change_view`](../../include/doclang.h#L492)
+
+## Inspect threads and references
+
+A [thread](../../spec.md#thread) joins fragments of one host type. An [xref](../../spec.md#xref) points to that thread. In this example, thread 8 has one text member and one incoming reference. The inventory reports definitions in numeric order across all pages of the current document. Each sidecar has its own ID space.
+
+```c
+#include <doclang.h>
+#include <stdio.h>
+
+int main(void) {
+    const char xml[] = "<doclang version='0.12'><text><thread thread_id='8'/>A</text>"
+                       "<text><xref thread_id='8'/>See A</text></doclang>";
+    dclg_document *doc = NULL;
+    dclg_thread_ids *ids = NULL;
+    dclg_thread_info *info = NULL;
+    dclg_thread_info_view row;
+    dclg_thread_target source;
+    dclg_span id;
+    int rc = 1;
+    if (dclg_document_empty(&doc) || dclg_document_read_xml(doc, xml, sizeof xml - 1)
+        || dclg_document_thread_ids(doc, &ids) || dclg_thread_ids_size(ids) != 1
+        || dclg_thread_ids_get(ids, 0, &id) || dclg_document_thread_info(doc, id, &info)
+        || dclg_thread_info_get(info, &row) || row.member_count != 1
+        || dclg_thread_info_target(info, 1, 0, &source)) goto done;
+    fwrite(source.xpath.data, 1, source.xpath.size, stdout);
+    rc = 0;
+done:
+    dclg_thread_info_release(info);
+    dclg_thread_ids_release(ids);
+    dclg_document_release(doc);
+    return rc;
+}
+```
+
+Thread IDs are decimal spans. Pass 0 to the target selector for members or 1 for incoming references. Each result owns its views until release. Read `first_page`, `last_page` and `diagnostic` on the info view.
+
+**API links** · [`dclg_document_empty`](../../include/doclang.h#L179) · [`dclg_document_read_xml`](../../include/doclang.h#L55) · [`dclg_document_thread_ids`](../../include/doclang.h#L932) · [`dclg_thread_ids_size`](../../include/doclang.h#L933) · [`dclg_thread_ids_get`](../../include/doclang.h#L934) · [`dclg_document_thread_info`](../../include/doclang.h#L937) · [`dclg_thread_info_get`](../../include/doclang.h#L939) · [`dclg_thread_info_target`](../../include/doclang.h#L942) · [`dclg_thread_info_release`](../../include/doclang.h#L944) · [`dclg_thread_ids_release`](../../include/doclang.h#L936) · [`dclg_document_release`](../../include/doclang.h#L52)
 
 ## Read a semantic index
 

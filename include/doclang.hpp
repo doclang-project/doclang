@@ -1217,6 +1217,26 @@ namespace doclang
     return result;
   }
 
+  struct ThreadTarget
+  {
+    std::string xpath;
+    bool is_virtual = false;
+    ThreadTarget() = default;
+    ThreadTarget(std::string path, bool item = false) : xpath(std::move(path)), is_virtual(item)
+    {
+    }
+    ThreadTarget(const char* path) : xpath(path)
+    {
+    }
+    bool operator==(const ThreadTarget&) const = default;
+  };
+  struct ThreadInfo
+  {
+    std::string thread_id, host, diagnostic;
+    std::size_t first_page = 0, last_page = 0;
+    std::vector<ThreadTarget> members, incoming;
+  };
+
   // Copies retain the same mutable document. Serialize calls across all aliases.
   class DoclangDocument
   {
@@ -1259,6 +1279,9 @@ namespace doclang
     std::optional<std::string> source_uri(std::string_view xpath) const;
     std::string content_layer(std::string_view xpath) const;
     std::optional<std::size_t> thread_id(std::string_view xpath) const;
+    std::vector<std::string> thread_ids() const;
+    ThreadInfo thread_info(std::string_view id) const;
+    ThreadInfo thread_info(std::size_t id) const;
     void set_label(std::string_view xpath, std::optional<std::string_view> value);
     EditReport apply_edits(const std::vector<Edit>& edits, EditOptions options = {});
     void undo(const EditReport& report);
@@ -1701,6 +1724,52 @@ namespace doclang
   inline std::optional<std::size_t> DoclangDocument::thread_id(std::string_view xpath) const
   {
     return element_head(xpath).thread_id;
+  }
+  inline std::vector<std::string> DoclangDocument::thread_ids() const
+  {
+    dclg_thread_ids* raw = nullptr;
+    detail::check(dclg_document_thread_ids(get(), &raw));
+    detail::Owner<dclg_thread_ids, dclg_thread_ids_release> owner(raw);
+    const auto count = dclg_thread_ids_size(raw);
+    std::vector<std::string> ids;
+    ids.reserve(count);
+    for(std::size_t i = 0; i < count; ++i)
+      {
+        dclg_span id{};
+        detail::check(dclg_thread_ids_get(raw, i, &id));
+        ids.push_back(detail::copy(id));
+      }
+    return ids;
+  }
+  inline ThreadInfo DoclangDocument::thread_info(std::string_view id) const
+  {
+    dclg_thread_info* raw = nullptr;
+    detail::check(dclg_document_thread_info(get(), detail::span(id), &raw));
+    detail::Owner<dclg_thread_info, dclg_thread_info_release> owner(raw);
+    dclg_thread_info_view info{};
+    detail::check(dclg_thread_info_get(raw, &info));
+    ThreadInfo result;
+    result.thread_id = detail::copy(info.thread_id);
+    result.host = detail::copy(info.host);
+    result.diagnostic = detail::copy(info.diagnostic);
+    result.first_page = info.first_page;
+    result.last_page = info.last_page;
+    auto read = [&](auto& output, bool incoming, std::size_t count) {
+      output.reserve(count);
+      for(std::size_t i = 0; i < count; ++i)
+        {
+          dclg_thread_target t{};
+          detail::check(dclg_thread_info_target(raw, incoming, i, &t));
+          output.emplace_back(detail::copy(t.xpath), t.is_virtual != 0);
+        }
+    };
+    read(result.members, false, info.member_count);
+    read(result.incoming, true, info.incoming_count);
+    return result;
+  }
+  inline ThreadInfo DoclangDocument::thread_info(std::size_t id) const
+  {
+    return thread_info(std::to_string(id));
   }
   inline void DoclangDocument::set_label(std::string_view xpath,
                                          std::optional<std::string_view> value)

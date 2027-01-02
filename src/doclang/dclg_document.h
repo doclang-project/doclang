@@ -30,6 +30,10 @@
 namespace doclang::native
 {
 
+  namespace structure
+  {
+    class inventory;
+  }
   struct source_positions;
   class document_index;
   struct index_limits;
@@ -89,6 +93,7 @@ namespace doclang::native
     void erase(std::string_view element_path);
 
     /* element properties */
+    const structure::inventory& threads() const;
     std::uint64_t identity() const;
     head_values element_head(std::string_view xpath) const;
     std::optional<quad_type> quad(std::string_view xpath) const;
@@ -133,6 +138,7 @@ namespace doclang::native
     std::string last_error;
     bool dirty = false;
     std::size_t edit_generation = 0;
+    mutable std::shared_ptr<const structure::inventory> cached_threads;
     mutable std::shared_ptr<const source_positions> cached_positions;
     mutable std::shared_ptr<const document_index> cached_index;
   };
@@ -245,6 +251,7 @@ namespace doclang::native
 
   inline void dclg_document::advance_revision() noexcept
   {
+    cached_threads.reset();
     cached_positions.reset();
     cached_index.reset();
     ++edit_generation;

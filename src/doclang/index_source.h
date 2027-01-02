@@ -225,6 +225,7 @@ namespace doclang::native
     {
       pugi::xml_node container, surface;
       bool virtual_parent = false;
+      bool opaque = false;
     };
     struct frame
     {
@@ -377,7 +378,7 @@ namespace doclang::native
         {
           row.tag = name;
           row.kind = kind(name, version);
-          if(has_element_head(name, version))
+          if(!scope.opaque && has_element_head(name, version))
             {
               head(row, node, node.first_child(), {});
             }
@@ -425,13 +426,14 @@ namespace doclang::native
           scope.container = node;
           scope.virtual_parent = false;
         }
+      scope.opaque = scope.opaque || row.tag == "custom";
       stack.push_back({ node, node.first_child(), scope });
       return row;
     }
     inline void reader::start_item(frame& parent, pugi::xml_node marker)
     {
       std::string_view name = marker.name(), host = parent.node.name();
-      if(!virtual_boundary(host, name))
+      if(parent.scope.opaque || !virtual_boundary(host, name))
         {
           return;
         }

@@ -163,6 +163,8 @@ DoclangDocument.set_picture_tabular	set_picture_tabular(self, xpath: str, table:
 DoclangDocument.set_quad	set_quad(self, xpath: str, points: Sequence[tuple[int, int]] | None, *, resolutions: Sequence[tuple[int, int]] | None=None) -> None	set_quad(self, xpath: str, points: Quad | None, *, resolutions: Quad | None=None) -> None	yes	test_native_quad::test_quad_normalizes_each_coordinate_and_keeps_resolutions
 DoclangDocument.source_uri	source_uri(self, xpath: str) -> str | None	source_uri(self, xpath: str) -> str | None	yes	test_native_properties::test_exact_batch
 DoclangDocument.thread_id	thread_id(self, xpath: str) -> int | None	thread_id(self, xpath: str) -> int | None	yes	test_native_properties::test_head_defaults_and_scope
+DoclangDocument.thread_ids	thread_ids(self) -> list	thread_ids(self) -> list[int]	yes	test_native_structure::test_thread_inventory
+DoclangDocument.thread_info	thread_info(self, id: object) -> ThreadInfo	thread_info(self, id: int | str) -> ThreadInfo	yes	test_native_structure::test_thread_inventory
 DoclangDocument.undo	undo(self, report: EditReport) -> None	undo(self, report: EditReport) -> None	yes	test_native_properties::test_exact_batch
 DoclangDocument.valid	valid(self) -> bool	valid(self) -> bool	yes	test_native_document::test_parse_and_lookup
 DoclangDocument.validate	validate(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False, spec_version: str | None=None, strict: bool=True) -> ValidationReport	validate(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False, spec_version: str | None=None, strict: bool=True) -> ValidationReport	yes	test_native_conformance::test_version_reports
@@ -475,6 +477,17 @@ TextRun.__eq__	__eq__(self, arg: TextRun, /) -> bool	runtime only	yes	test_bindi
 TextRun.end	property end(self) -> int	property end(self) -> int	yes	test_native_index::test_owner_round_trip
 TextRun.start	property start(self) -> int	property start(self) -> int	yes	test_native_index::test_owner_round_trip
 TextRun.xpath	property xpath(self) -> str	property xpath(self) -> str	yes	test_native_index::test_owner_round_trip
+ThreadInfo.diagnostic	property diagnostic(self) -> str	property diagnostic(self) -> str	yes	test_native_structure::test_thread_inventory
+ThreadInfo.first_page	property first_page(self) -> int	property first_page(self) -> int	yes	test_native_structure::test_thread_inventory
+ThreadInfo.host	property host(self) -> str	property host(self) -> str	yes	test_native_structure::test_thread_inventory
+ThreadInfo.incoming	property incoming(self) -> list[ThreadTarget]	property incoming(self) -> list[ThreadTarget]	yes	test_native_structure::test_thread_inventory
+ThreadInfo.last_page	property last_page(self) -> int	property last_page(self) -> int	yes	test_native_structure::test_thread_inventory
+ThreadInfo.members	property members(self) -> list[ThreadTarget]	property members(self) -> list[ThreadTarget]	yes	test_native_structure::test_thread_inventory
+ThreadInfo.thread_id	property thread_id(self) -> int	property thread_id(self) -> int	yes	test_native_structure::test_thread_inventory
+ThreadTarget.__eq__	__eq__(self, arg: ThreadTarget, /) -> bool	__eq__(self, other: object) -> bool	yes	test_native_structure::test_thread_inventory
+ThreadTarget.__init__	__init__(self, xpath: str, is_virtual: bool=False) -> None	__init__(self, xpath: str, is_virtual: bool=False) -> None	yes	test_native_structure::test_thread_inventory
+ThreadTarget.is_virtual	property is_virtual(self) -> bool	property is_virtual(self) -> bool	yes	test_native_structure::test_thread_inventory
+ThreadTarget.xpath	property xpath(self) -> str	property xpath(self) -> str	yes	test_native_structure::test_thread_inventory
 ValidationReport.complete	property complete(self) -> bool	property complete(self) -> bool	yes	test_native_conformance::test_version_reports
 ValidationReport.declared_version	property declared_version(self) -> str | None	property declared_version(self) -> str | None	yes	test_native_conformance::test_version_reports
 ValidationReport.effective_version	property effective_version(self) -> str | None	property effective_version(self) -> str | None	yes	test_native_conformance::test_version_reports

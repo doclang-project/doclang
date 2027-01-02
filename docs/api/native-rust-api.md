@@ -7,7 +7,7 @@ Use a [`DoclangDocument`](../../rust/doclang/src/document.rs#L4) for a **DCLG** 
 | Task | Examples |
 | --- | --- |
 | Work with DCLG | [Create and edit XML](#create-and-edit-xml) · [XML encodings](#xml-encodings) · [Replace an element](#replace-an-element) · [Set properties](#update-element-properties) · [Edit quads](#read-and-edit-rotated-text) · [Batch and undo](#apply-and-undo-a-batch) |
-| Read a revision | [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
+| Read a revision | [Threads](#inspect-threads-and-references) · [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
 | Work with DCLX | [Round trip](#round-trip-an-archive) · [Original source](#inspect-and-extract-the-original) · [Preserving save](#save-a-preserving-copy) · [Review after edits](#save-after-edits) |
 | Maintain sidecars | [Summary, TOC, concepts and references](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Nested headings](#include-nested-headings) |
 | Work with annotations | [Edit tables](#edit-annotation-tables) · [Refresh after edits](#refresh-annotations-after-changing-the-xml) · [Query and filter](#query-annotation-tables) · [Follow relations](#follow-an-entity-to-its-occurrences-and-relations) |
@@ -625,6 +625,30 @@ The [edit planner](../../src/doclang/properties.h) preserves the UTF-8 bytes out
 The report lists changed properties in request order, canonical paths, prior and new strings (decimal for levels), both revisions and the two DCLX review flags. Capturing an inverse costs an extra copy of the original XML. Undo requires the same document at the exact resulting revision and creates a new revision. Review attached tables and sidecars again before saving.
 
 **API links** · [`DoclangDocument::element_head`](../../rust/doclang/src/properties.rs#L83), [`DoclangDocument::heading_level`](../../rust/doclang/src/properties.rs#L92), [`DoclangDocument::description`](../../rust/doclang/src/properties.rs#L106), [`DoclangDocument::label`](../../rust/doclang/src/properties.rs#L100), [`DoclangDocument::has_label`](../../rust/doclang/src/properties.rs#L103), [`DoclangDocument::source_uri`](../../rust/doclang/src/properties.rs#L115), [`DoclangDocument::thread_id`](../../rust/doclang/src/properties.rs#L112), [`DoclangDocument::content_layer`](../../rust/doclang/src/properties.rs#L109), [`DoclangDocument::set_label`](../../rust/doclang/src/properties.rs#L118), [`DoclangDocument::revision`](../../rust/doclang/src/properties.rs#L80), [`DoclangDocument::apply_edits`](../../rust/doclang/src/properties.rs#L129), [`DoclangDocument::undo`](../../rust/doclang/src/properties.rs#L197), [`canonical_path`](../../rust/doclang/src/properties.rs#L5), [`DoclangDocument::from_xml`](../../rust/doclang/src/document.rs#L117), [`DoclangDocument::xml`](../../rust/doclang/src/document.rs#L144), [`EditReport`](../../rust/doclang/src/properties.rs#L50), [`EditOptions`](../../rust/doclang/src/properties.rs#L29), [`ElementHead`](../../rust/doclang/src/properties.rs#L10), [`Edit`](../../rust/doclang/src/properties.rs#L23)
+
+## Inspect threads and references
+
+A [thread](../../spec.md#thread) joins fragments of one host type. An [xref](../../spec.md#xref) points to that thread. In this example, thread 8 has one text member and one incoming reference. The inventory reports definitions in numeric order across all pages of the current document. Each sidecar has its own ID space.
+
+```rust
+use doclang::{DoclangDocument, Result};
+
+fn main() -> Result<()> {
+    let doc = DoclangDocument::from_xml(
+        "<doclang version='0.12'><text><thread thread_id='8'/>A</text>\
+         <text><xref thread_id='8'/>See A</text></doclang>",
+    )?;
+    assert_eq!(doc.thread_ids()?, ["8"]);
+    let info = doc.thread_info(8)?;
+    assert_eq!(info.members.len(), 1);
+    assert_eq!(info.incoming[0].xpath, "/doclang[1]/text[2]");
+    Ok(())
+}
+```
+
+IDs are decimal strings so large XML integers round-trip. The snapshot includes the member page span and a diagnostic string. For an archive, call these methods through `archive.document()`.
+
+**API links** · [`DoclangDocument.from_xml`](../../rust/doclang/src/document.rs#L117) · [`DoclangXDocument.document`](../../rust/doclang/src/dclx_document.rs#L159) · [`DoclangDocument.thread_ids`](../../rust/doclang/src/structure.rs#L39) · [`DoclangDocument.thread_info`](../../rust/doclang/src/structure.rs#L53) · [`ThreadInfo`](../../rust/doclang/src/structure.rs#L27) · [`ThreadTarget`](../../rust/doclang/src/structure.rs#L5)
 
 ## Read a semantic index
 

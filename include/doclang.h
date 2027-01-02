@@ -916,6 +916,33 @@ extern "C"
                                           dclg_relation_view* out);
   DCLG_API void dclg_relations_release(dclg_relations* records);
 
+  /* Thread IDs are positive decimal strings. Each result owns its spans until release. */
+  typedef struct dclg_thread_ids dclg_thread_ids;
+  typedef struct dclg_thread_info dclg_thread_info;
+  typedef struct dclg_thread_target
+  {
+    dclg_span xpath;
+    uint8_t is_virtual;
+  } dclg_thread_target;
+  typedef struct dclg_thread_info_view
+  {
+    dclg_span thread_id, host, diagnostic;
+    size_t first_page, last_page, member_count, incoming_count;
+  } dclg_thread_info_view;
+  DCLG_API dclg_status dclg_document_thread_ids(const dclg_document* doc, dclg_thread_ids** out);
+  DCLG_API size_t dclg_thread_ids_size(const dclg_thread_ids* ids);
+  DCLG_API dclg_status dclg_thread_ids_get(const dclg_thread_ids* ids, size_t index,
+                                           dclg_span* out);
+  DCLG_API void dclg_thread_ids_release(dclg_thread_ids* ids);
+  DCLG_API dclg_status dclg_document_thread_info(const dclg_document* doc, dclg_span id,
+                                                 dclg_thread_info** out);
+  DCLG_API dclg_status dclg_thread_info_get(const dclg_thread_info* info,
+                                            dclg_thread_info_view* out);
+  /* incoming selects the ordered xref sources (1) or members (0). */
+  DCLG_API dclg_status dclg_thread_info_target(const dclg_thread_info* info, uint8_t incoming,
+                                               size_t index, dclg_thread_target* out);
+  DCLG_API void dclg_thread_info_release(dclg_thread_info* info);
+
 #ifdef __cplusplus
 }
 #endif

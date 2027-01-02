@@ -17,6 +17,19 @@ using namespace doclang;
 
 namespace
 {
+  std::string thread_key(nb::handle value)
+  {
+    if(!PyLong_CheckExact(value.ptr()) && !PyUnicode_Check(value.ptr()))
+      {
+        throw nb::type_error("expected an integer or decimal thread ID");
+      }
+    return nb::cast<std::string>(nb::str(value));
+  }
+  nb::int_ thread_number(const std::string& id)
+  {
+    return nb::int_(nb::str(id.c_str()));
+  }
+
   void translate(const std::exception_ptr& error, void*)
   {
     try
@@ -472,6 +485,20 @@ namespace
         .def_ro("order", &Fragment::order)
         .def_ro("page", &Fragment::page)
         .def_ro("is_virtual", &Fragment::is_virtual);
+    nb::class_<ThreadTarget>(m, "ThreadTarget")
+        .def(nb::init<std::string, bool>(), "xpath"_a, "is_virtual"_a = false)
+        .def_ro("xpath", &ThreadTarget::xpath)
+        .def_ro("is_virtual", &ThreadTarget::is_virtual)
+        .def(nb::self == nb::self);
+    nb::class_<ThreadInfo>(m, "ThreadInfo")
+        .def_prop_ro("thread_id",
+                     [](const ThreadInfo& info) { return thread_number(info.thread_id); })
+        .def_ro("host", &ThreadInfo::host)
+        .def_ro("first_page", &ThreadInfo::first_page)
+        .def_ro("last_page", &ThreadInfo::last_page)
+        .def_ro("members", &ThreadInfo::members)
+        .def_ro("incoming", &ThreadInfo::incoming)
+        .def_ro("diagnostic", &ThreadInfo::diagnostic);
     nb::class_<LogicalThread>(m, "LogicalThread")
         .def(nb::self == nb::self)
         .def_ro("host", &LogicalThread::host)
@@ -669,6 +696,21 @@ namespace
         .def("content_layer", &DoclangDocument::content_layer, "xpath"_a)
         .def("source_uri", &DoclangDocument::source_uri, "xpath"_a)
         .def("thread_id", &DoclangDocument::thread_id, "xpath"_a)
+        .def("thread_ids",
+             [](const DoclangDocument& doc) {
+               nb::list ids;
+               for(auto& id : doc.thread_ids())
+                 {
+                   ids.append(thread_number(id));
+                 }
+               return ids;
+             })
+        .def(
+            "thread_info",
+            [](const DoclangDocument& doc, nb::handle id) {
+              return doc.thread_info(thread_key(id));
+            },
+            "id"_a)
         .def("set_label", &DoclangDocument::set_label, "xpath"_a, "value"_a.none())
         .def(
             "apply_edits",
