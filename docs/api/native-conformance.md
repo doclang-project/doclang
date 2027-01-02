@@ -17,6 +17,8 @@ P means producer, R processor and V validator. Required includes constraints tha
 
 The four bindings read the same [69 element pairs](../../tests/conformance/language.tsv), [24 context pairs](../../tests/conformance/contexts.tsv) and [30 semantic assertion pairs](../../tests/conformance/validation.tsv). For each ID the two bodies give a positive and a negative witness. The assertion matrix checks the named rule, including separate rows for both occurrences of `element-head-placement` and `track-structure`. The [14 readings](../../tests/conformance/readings.tsv) specify decoded text and the owner of each half-open interval. The [five virtual hosts](../../tests/conformance/virtual.tsv) each contain two adjacent blocks with separate descriptions. These expected values were written independently of the SDK.
 
+[Structural editing fixtures](../../tests/conformance/structure.tsv) cover whole and partial thread selections, virtual hosts, page continuations, flat and nested sections, protected containers and ambiguous archive targets. The [Python tests](../../tests/test_native_structure.py) validate them against both the native engine and the file validator. The [native tests](../../tests/cpp/test_structure.cpp) also count work on progressively larger inputs.
+
 ## Language rules
 
 | Section and rule | Role | Strength | Implementation | Witnesses | Key |
