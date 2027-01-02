@@ -520,6 +520,38 @@ class ThreadInfo:
     @property
     def diagnostic(self) -> str: ...
 
+class StructureEdit:
+    @property
+    def revision_before(self) -> int: ...
+    @property
+    def revision_after(self) -> int: ...
+    @property
+    def changed(self) -> bool: ...
+    @property
+    def preview(self) -> bool: ...
+    @property
+    def has_inverse(self) -> bool: ...
+    @property
+    def thread_id(self) -> int | None: ...
+    @property
+    def conflict(self) -> str: ...
+    @property
+    def affected_ids(self) -> list[int]: ...
+    @property
+    def group_paths(self) -> list[str]: ...
+    @property
+    def affected_parts(self) -> list[str]: ...
+    @property
+    def inserted_paths(self) -> list[str]: ...
+    @property
+    def removed_paths(self) -> list[str]: ...
+    @property
+    def members(self) -> list[ThreadTarget]: ...
+    @property
+    def incoming(self) -> list[ThreadTarget]: ...
+    def translate(self, xpath: str | ThreadTarget) -> str | None: ...
+
+
 class DoclangDocument:
     def __init__(self, dclg: str = ...) -> None: ...
     @staticmethod
@@ -565,6 +597,73 @@ class DoclangDocument:
     def source_uri(self, xpath: str) -> str | None: ...
     def content_layer(self, xpath: str) -> str: ...
     def thread_id(self, xpath: str) -> int | None: ...
+    def set_thread_id(
+        self,
+        xpath: str | ThreadTarget,
+        id: int | str,
+        *,
+        expected_revision: int | None = None,
+        keep_inverse: bool = False,
+        exact: bool = True,
+        preview: bool = False,
+    ) -> StructureEdit: ...
+    def clear_thread(
+        self,
+        xpath: str | ThreadTarget,
+        *,
+        expected_revision: int | None = None,
+        keep_inverse: bool = False,
+        exact: bool = True,
+        preview: bool = False,
+    ) -> StructureEdit: ...
+    def set_xref(
+        self,
+        xpath: str | ThreadTarget,
+        id: int | str,
+        *,
+        expected_revision: int | None = None,
+        keep_inverse: bool = False,
+        exact: bool = True,
+        preview: bool = False,
+    ) -> StructureEdit: ...
+    def clear_xref(
+        self,
+        xpath: str | ThreadTarget,
+        *,
+        expected_revision: int | None = None,
+        keep_inverse: bool = False,
+        exact: bool = True,
+        preview: bool = False,
+    ) -> StructureEdit: ...
+    def rename_thread(
+        self,
+        old_id: int | str,
+        new_id: int | str,
+        *,
+        expected_revision: int | None = None,
+        keep_inverse: bool = False,
+        exact: bool = True,
+        preview: bool = False,
+    ) -> StructureEdit: ...
+    def delete_thread(
+        self,
+        id: int | str,
+        *,
+        expected_revision: int | None = None,
+        keep_inverse: bool = False,
+        exact: bool = True,
+        preview: bool = False,
+    ) -> StructureEdit: ...
+    def connect(
+        self,
+        xpaths: Sequence[str | ThreadTarget],
+        *,
+        merge_into: int | str | None = None,
+        expected_revision: int | None = None,
+        keep_inverse: bool = False,
+        exact: bool = True,
+        preview: bool = False,
+    ) -> StructureEdit: ...
     def thread_ids(self) -> list[int]: ...
     def thread_info(self, id: int | str) -> ThreadInfo: ...
     def set_label(self, xpath: str, value: str | None) -> None: ...
@@ -576,7 +675,7 @@ class DoclangDocument:
         keep_inverse: bool = False,
         exact: bool = True,
     ) -> EditReport: ...
-    def undo(self, report: EditReport) -> None: ...
+    def undo(self, report: EditReport | StructureEdit) -> None: ...
     def set_heading_level(self, xpath: str, level: int) -> None: ...
     def set_description(self, xpath: str, text: str | None) -> None: ...
     def set_picture_tabular(self, xpath: str, table: DoclangNode | None) -> None: ...

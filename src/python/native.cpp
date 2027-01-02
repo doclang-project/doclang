@@ -17,6 +17,18 @@ using namespace doclang;
 
 namespace
 {
+  ThreadTarget thread_target(nb::handle value)
+  {
+    if(PyUnicode_Check(value.ptr()))
+      {
+        return ThreadTarget(nb::cast<std::string>(value));
+      }
+    if(!nb::isinstance<ThreadTarget>(value))
+      {
+        throw nb::type_error("expected an XPath or ThreadTarget");
+      }
+    return nb::cast<ThreadTarget>(value);
+  }
   std::string thread_key(nb::handle value)
   {
     if(!PyLong_CheckExact(value.ptr()) && !PyUnicode_Check(value.ptr()))
@@ -499,6 +511,42 @@ namespace
         .def_ro("members", &ThreadInfo::members)
         .def_ro("incoming", &ThreadInfo::incoming)
         .def_ro("diagnostic", &ThreadInfo::diagnostic);
+    nb::class_<StructureEdit>(m, "StructureEdit")
+        .def_ro("revision_before", &StructureEdit::revision_before)
+        .def_ro("revision_after", &StructureEdit::revision_after)
+        .def_ro("changed", &StructureEdit::changed)
+        .def_ro("preview", &StructureEdit::preview)
+        .def_ro("has_inverse", &StructureEdit::has_inverse)
+        .def_ro("conflict", &StructureEdit::conflict)
+        .def_prop_ro("thread_id",
+                     [](const StructureEdit& report) -> nb::object {
+                       if(report.thread_id.empty())
+                         {
+                           return nb::none();
+                         }
+                       return thread_number(report.thread_id);
+                     })
+        .def_prop_ro("affected_ids",
+                     [](const StructureEdit& report) {
+                       nb::list ids;
+                       for(auto& id : report.affected_ids())
+                         {
+                           ids.append(thread_number(id));
+                         }
+                       return ids;
+                     })
+        .def_prop_ro("group_paths", &StructureEdit::group_paths)
+        .def_prop_ro("affected_parts", &StructureEdit::affected_parts)
+        .def_prop_ro("inserted_paths", &StructureEdit::inserted_paths)
+        .def_prop_ro("removed_paths", &StructureEdit::removed_paths)
+        .def_prop_ro("members", &StructureEdit::members)
+        .def_prop_ro("incoming", &StructureEdit::incoming)
+        .def(
+            "translate",
+            [](const StructureEdit& report, nb::handle xpath) {
+              return report.translate(thread_target(xpath));
+            },
+            "xpath"_a);
     nb::class_<LogicalThread>(m, "LogicalThread")
         .def(nb::self == nb::self)
         .def_ro("host", &LogicalThread::host)
@@ -720,7 +768,90 @@ namespace
             },
             "edits"_a, nb::kw_only(), "expected_revision"_a = nb::none(), "keep_inverse"_a = false,
             "exact"_a = true)
-        .def("undo", &DoclangDocument::undo, "report"_a)
+        .def(
+            "set_thread_id",
+            [](DoclangDocument& doc, nb::handle xpath, nb::handle id,
+               std::optional<std::size_t> expected_revision, bool keep_inverse, bool exact,
+               bool preview) {
+              return doc.set_thread_id(
+                  thread_target(xpath), thread_key(id),
+                  StructureOptions{ expected_revision, keep_inverse, exact, preview });
+            },
+            "xpath"_a, "id"_a, nb::kw_only(), "expected_revision"_a = nb::none(),
+            "keep_inverse"_a = false, "exact"_a = true, "preview"_a = false)
+        .def(
+            "clear_thread",
+            [](DoclangDocument& doc, nb::handle xpath, std::optional<std::size_t> expected_revision,
+               bool keep_inverse, bool exact, bool preview) {
+              return doc.clear_thread(
+                  thread_target(xpath),
+                  StructureOptions{ expected_revision, keep_inverse, exact, preview });
+            },
+            "xpath"_a, nb::kw_only(), "expected_revision"_a = nb::none(), "keep_inverse"_a = false,
+            "exact"_a = true, "preview"_a = false)
+        .def(
+            "set_xref",
+            [](DoclangDocument& doc, nb::handle xpath, nb::handle id,
+               std::optional<std::size_t> expected_revision, bool keep_inverse, bool exact,
+               bool preview) {
+              return doc.set_xref(
+                  thread_target(xpath), thread_key(id),
+                  StructureOptions{ expected_revision, keep_inverse, exact, preview });
+            },
+            "xpath"_a, "id"_a, nb::kw_only(), "expected_revision"_a = nb::none(),
+            "keep_inverse"_a = false, "exact"_a = true, "preview"_a = false)
+        .def(
+            "clear_xref",
+            [](DoclangDocument& doc, nb::handle xpath, std::optional<std::size_t> expected_revision,
+               bool keep_inverse, bool exact, bool preview) {
+              return doc.clear_xref(
+                  thread_target(xpath),
+                  StructureOptions{ expected_revision, keep_inverse, exact, preview });
+            },
+            "xpath"_a, nb::kw_only(), "expected_revision"_a = nb::none(), "keep_inverse"_a = false,
+            "exact"_a = true, "preview"_a = false)
+        .def(
+            "rename_thread",
+            [](DoclangDocument& doc, nb::handle old_id, nb::handle new_id,
+               std::optional<std::size_t> expected_revision, bool keep_inverse, bool exact,
+               bool preview) {
+              return doc.rename_thread(
+                  thread_key(old_id), thread_key(new_id),
+                  StructureOptions{ expected_revision, keep_inverse, exact, preview });
+            },
+            "old_id"_a, "new_id"_a, nb::kw_only(), "expected_revision"_a = nb::none(),
+            "keep_inverse"_a = false, "exact"_a = true, "preview"_a = false)
+        .def(
+            "delete_thread",
+            [](DoclangDocument& doc, nb::handle id, std::optional<std::size_t> expected_revision,
+               bool keep_inverse, bool exact, bool preview) {
+              return doc.delete_thread(
+                  thread_key(id),
+                  StructureOptions{ expected_revision, keep_inverse, exact, preview });
+            },
+            "id"_a, nb::kw_only(), "expected_revision"_a = nb::none(), "keep_inverse"_a = false,
+            "exact"_a = true, "preview"_a = false)
+        .def(
+            "connect",
+            [](DoclangDocument& doc, nb::iterable xpaths, nb::handle merge_into,
+               std::optional<std::size_t> expected_revision, bool keep_inverse, bool exact,
+               bool preview) {
+              std::vector<ThreadTarget> targets;
+              for(auto part : xpaths)
+                {
+                  targets.push_back(thread_target(part));
+                }
+              auto key = merge_into.is_none() ? std::string{} : thread_key(merge_into);
+              return doc.connect(
+                  targets,
+                  merge_into.is_none() ? std::nullopt : std::optional<std::string_view>(key),
+                  StructureOptions{ expected_revision, keep_inverse, exact, preview });
+            },
+            "xpaths"_a, nb::kw_only(), "merge_into"_a = nb::none(),
+            "expected_revision"_a = nb::none(), "keep_inverse"_a = false, "exact"_a = true,
+            "preview"_a = false)
+        .def("undo", nb::overload_cast<const EditReport&>(&DoclangDocument::undo), "report"_a)
+        .def("undo", nb::overload_cast<const StructureEdit&>(&DoclangDocument::undo), "report"_a)
         .def("set_heading_level", &DoclangDocument::set_heading_level, "xpath"_a, "level"_a)
         .def("set_description", &DoclangDocument::set_description, "xpath"_a, "text"_a.none())
         .def("set_picture_tabular", &DoclangDocument::set_picture_tabular, "xpath"_a,

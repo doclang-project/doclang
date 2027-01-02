@@ -13,6 +13,27 @@ namespace
     CHECK(info.incoming.front().xpath == "/doclang[1]/text[2]");
     CHECK_THROWS_AS(doc.thread_info("7"), OutOfRange);
   }
+  void thread_edits()
+  {
+    DoclangDocument doc(
+        "<doclang version='0.12'><text>A</text><text>B</text><text>C</text></doclang>");
+    auto a = "/doclang[1]/text[1]", b = "/doclang[1]/text[2]", c = "/doclang[1]/text[3]";
+    auto edit = doc.connect({ a, b }, std::nullopt, { .keep_inverse = true });
+    CHECK(edit.changed && edit.has_inverse && edit.thread_id == "1");
+    CHECK(edit.inserted_paths().size() == 2 && edit.translate(a) == a);
+    doc.undo(edit);
+    doc.set_thread_id(a, 8);
+    doc.set_thread_id(b, 12);
+    auto conflict = doc.connect({ a, b });
+    CHECK(!conflict.changed && conflict.members().size() == 2);
+    doc.set_xref(c, 12);
+    CHECK(doc.connect({ a, b }, 8).changed);
+    CHECK(doc.rename_thread(8, 9).changed && doc.thread_info(9).incoming.size() == 1);
+    CHECK(!doc.delete_thread(9).conflict.empty());
+    doc.clear_xref(c);
+    doc.clear_thread(a);
+    CHECK(doc.delete_thread(9).removed_paths().size() == 1);
+  }
   void generic_nodes()
   {
     auto parent = Node::element(ElementTag::group);
@@ -174,6 +195,7 @@ namespace
 int main()
 {
   return test_support::run({ { "threads", thread_inventory },
+                             { "structural edits", thread_edits },
                              { "generic", generic_nodes },
                              { "edits", paths },
                              { "replacement", replacement },

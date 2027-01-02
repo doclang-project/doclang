@@ -7,7 +7,7 @@ Use a [`DoclangDocument`](../../rust/doclang/src/document.rs#L4) for a **DCLG** 
 | Task | Examples |
 | --- | --- |
 | Work with DCLG | [Create and edit XML](#create-and-edit-xml) · [XML encodings](#xml-encodings) · [Replace an element](#replace-an-element) · [Set properties](#update-element-properties) · [Edit quads](#read-and-edit-rotated-text) · [Batch and undo](#apply-and-undo-a-batch) |
-| Read a revision | [Threads](#inspect-threads-and-references) · [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
+| Read a revision | [Threads](#inspect-threads-and-references) · [Thread edits](#edit-thread-membership) · [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
 | Work with DCLX | [Round trip](#round-trip-an-archive) · [Original source](#inspect-and-extract-the-original) · [Preserving save](#save-a-preserving-copy) · [Review after edits](#save-after-edits) |
 | Maintain sidecars | [Summary, TOC, concepts and references](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Nested headings](#include-nested-headings) |
 | Work with annotations | [Edit tables](#edit-annotation-tables) · [Refresh after edits](#refresh-annotations-after-changing-the-xml) · [Query and filter](#query-annotation-tables) · [Follow relations](#follow-an-entity-to-its-occurrences-and-relations) |
@@ -649,6 +649,33 @@ fn main() -> Result<()> {
 IDs are decimal strings so large XML integers round-trip. The snapshot includes the member page span and a diagnostic string. For an archive, call these methods through `archive.document()`.
 
 **API links** · [`DoclangDocument.from_xml`](../../rust/doclang/src/document.rs#L117) · [`DoclangXDocument.document`](../../rust/doclang/src/dclx_document.rs#L159) · [`DoclangDocument.thread_ids`](../../rust/doclang/src/structure.rs#L39) · [`DoclangDocument.thread_info`](../../rust/doclang/src/structure.rs#L53) · [`ThreadInfo`](../../rust/doclang/src/structure.rs#L27) · [`ThreadTarget`](../../rust/doclang/src/structure.rs#L5)
+
+## Edit thread membership
+
+A and B already share thread 8. Connecting C reuses 8 and changes only C. With no existing thread, the editor takes the lowest unused positive ID across the document. Members must have the same host type. Pass a virtual target for a list item, table cell or transcript turn.
+
+```rust
+use doclang::{DoclangDocument, Result, StructureOptions};
+
+fn main() -> Result<()> {
+    let doc = DoclangDocument::from_xml("<doclang version='0.12'><text><thread thread_id='8'/>A</text><text><thread thread_id='8'/>B</text><text>C</text></doclang>")?;
+    let targets = ["/doclang[1]/text[1]".into(), "/doclang[1]/text[2]".into(),
+                   "/doclang[1]/text[3]".into()];
+    let opts = StructureOptions { keep_inverse: true, ..Default::default() };
+    let edit = doc.connect(&targets, None, opts)?;
+    assert_eq!(edit.thread_id.as_deref(), Some("8"));
+    doc.undo_structure(&edit)?;
+    Ok(())
+}
+```
+
+The report identifies the affected IDs and changed revision. Repeating the connection is a no-op. Selecting multiple threads returns a conflict with all members and incoming xrefs. Choose a selected ID as `merge_into` to move **whole threads**, including unselected members and their incoming references. Clearing or deleting the last definition of a referenced thread returns a conflict. Clear or retarget those xrefs first. Setting an xref never replaces an href.
+
+Use `expected_revision` to reject stale requests and `preview` to inspect the result without publishing it. Exact edits preserve surrounding UTF-8 bytes. Other encodings require explicit reserialization. The XML validator must accept the result, including the decimal precision of new IDs. Only a committed change can have an inverse.
+
+Pass `Some("8")` as the second argument for an explicit merge. Set `reserialize: true` to allow UTF-8 reserialization.
+
+**API links** · [`DoclangDocument.from_xml`](../../rust/doclang/src/document.rs#L117) · [`DoclangDocument.set_thread_id`](../../rust/doclang/src/structure.rs#L237) · [`DoclangDocument.clear_thread`](../../rust/doclang/src/structure.rs#L251) · [`DoclangDocument.connect`](../../rust/doclang/src/structure.rs#L315) · [`DoclangDocument.rename_thread`](../../rust/doclang/src/structure.rs#L289) · [`DoclangDocument.delete_thread`](../../rust/doclang/src/structure.rs#L303) · [`DoclangDocument.set_xref`](../../rust/doclang/src/structure.rs#L263) · [`DoclangDocument.clear_xref`](../../rust/doclang/src/structure.rs#L277) · [`StructureOptions`](../../rust/doclang/src/structure.rs#L106) · [`StructureEdit`](../../rust/doclang/src/structure.rs#L131) · [`DoclangDocument.undo_structure`](../../rust/doclang/src/structure.rs#L335)
 
 ## Read a semantic index
 

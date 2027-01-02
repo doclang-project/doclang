@@ -7,7 +7,7 @@ Use a [`dclg_document`](../../include/doclang.h#L39) for a **DCLG** file, a sing
 | Task | Examples |
 | --- | --- |
 | Work with DCLG | [Create and edit XML](#create-and-edit-xml) · [XML encodings](#xml-encodings) · [Replace an element](#replace-an-element) · [Set properties](#update-element-properties) · [Edit quads](#read-and-edit-rotated-text) · [Batch and undo](#apply-and-undo-a-batch) |
-| Read a revision | [Threads](#inspect-threads-and-references) · [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
+| Read a revision | [Threads](#inspect-threads-and-references) · [Thread edits](#edit-thread-membership) · [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
 | Work with DCLX | [Round trip](#round-trip-an-archive) · [Original source](#inspect-and-extract-the-original) · [Preserving save](#save-a-preserving-copy) · [Review after edits](#save-after-edits) |
 | Maintain sidecars | [Summary, TOC, concepts and references](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Nested headings](#include-nested-headings) |
 | Work with annotations | [Edit tables](#edit-annotation-tables) · [Refresh after edits](#refresh-annotations-after-changing-the-xml) · [Query and filter](#query-annotation-tables) · [Follow relations](#follow-an-entity-to-its-occurrences-and-relations) |
@@ -1018,6 +1018,53 @@ done:
 Thread IDs are decimal spans. Pass 0 to the target selector for members or 1 for incoming references. Each result owns its views until release. Read `first_page`, `last_page` and `diagnostic` on the info view.
 
 **API links** · [`dclg_document_empty`](../../include/doclang.h#L179) · [`dclg_document_read_xml`](../../include/doclang.h#L55) · [`dclg_document_thread_ids`](../../include/doclang.h#L932) · [`dclg_thread_ids_size`](../../include/doclang.h#L933) · [`dclg_thread_ids_get`](../../include/doclang.h#L934) · [`dclg_document_thread_info`](../../include/doclang.h#L937) · [`dclg_thread_info_get`](../../include/doclang.h#L939) · [`dclg_thread_info_target`](../../include/doclang.h#L942) · [`dclg_thread_info_release`](../../include/doclang.h#L944) · [`dclg_thread_ids_release`](../../include/doclang.h#L936) · [`dclg_document_release`](../../include/doclang.h#L52)
+
+## Edit thread membership
+
+A and B already share thread 8. Connecting C reuses 8 and changes only C. With no existing thread, the editor takes the lowest unused positive ID across the document. Members must have the same host type. Pass a virtual target for a list item, table cell or transcript turn.
+
+```c
+#include <doclang.h>
+#include <stdio.h>
+
+#define S(lit) ((dclg_span){(lit), sizeof(lit) - 1})
+#define TRY(call) do { if ((call) != DCLG_OK) goto done; } while (0)
+
+int main(void) {
+    const char xml[] = "<doclang version='0.12'><text><thread thread_id='8'/>A</text><text><thread thread_id='8'/>B</text><text>C</text></doclang>";
+    dclg_document *doc = NULL;
+    dclg_structure_edit *edit = NULL;
+    dclg_structure_edit_view report;
+    int rc = 1;
+    TRY(dclg_document_empty(&doc));
+    TRY(dclg_document_read_xml(doc, xml, sizeof xml - 1));
+    dclg_structure_options opts = {0};
+    opts.struct_size = sizeof opts;
+    opts.keep_inverse = 1;
+    dclg_thread_target items[] = {
+        {S("/doclang[1]/text[1]"), 0}, {S("/doclang[1]/text[2]"), 0},
+        {S("/doclang[1]/text[3]"), 0}
+    };
+    TRY(dclg_document_connect(doc, items, 3, NULL, &opts, &edit));
+    TRY(dclg_structure_edit_get(edit, &report));
+    if (report.conflict.size || !report.changed) goto done;
+    fwrite(report.thread_id.data, 1, report.thread_id.size, stdout);
+    TRY(dclg_document_undo_structure(doc, edit));
+    rc = 0;
+done:
+    dclg_structure_edit_release(edit);
+    dclg_document_release(doc);
+    return rc;
+}
+```
+
+The report identifies the affected IDs and changed revision. Repeating the connection is a no-op. Selecting multiple threads returns a conflict with all members and incoming xrefs. Choose a selected ID as `merge_into` to move **whole threads**, including unselected members and their incoming references. Clearing or deleting the last definition of a referenced thread returns a conflict. Clear or retarget those xrefs first. Setting an xref never replaces an href.
+
+Use `expected_revision` to reject stale requests and `preview` to inspect the result without publishing it. Exact edits preserve surrounding UTF-8 bytes. Other encodings require explicit reserialization. The XML validator must accept the result, including the decimal precision of new IDs. Only a committed change can have an inverse.
+
+Pass a decimal span by address for an explicit merge. Set `has_expected_revision` when supplying a revision. Use `reserialize = 1` to allow UTF-8 reserialization. Inspect report lists with `dclg_structure_edit_at` and release each returned buffer.
+
+**API links** · [`dclg_document_empty`](../../include/doclang.h#L179) · [`dclg_document_read_xml`](../../include/doclang.h#L55) · [`dclg_document_set_thread_id`](../../include/doclang.h#L982) · [`dclg_document_clear_thread`](../../include/doclang.h#L986) · [`dclg_document_connect`](../../include/doclang.h#L995) · [`dclg_document_rename_thread`](../../include/doclang.h#L999) · [`dclg_document_delete_thread`](../../include/doclang.h#L1003) · [`dclg_document_set_xref`](../../include/doclang.h#L989) · [`dclg_document_clear_xref`](../../include/doclang.h#L992) · [`dclg_structure_edit_get`](../../include/doclang.h#L971) · [`dclg_structure_edit_at`](../../include/doclang.h#L974) · [`dclg_document_undo_structure`](../../include/doclang.h#L980) · [`dclg_structure_edit_release`](../../include/doclang.h#L979)
 
 ## Read a semantic index
 

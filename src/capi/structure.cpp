@@ -1,5 +1,5 @@
 #include "internal.h"
-#include <doclang/structure/inventory.h>
+#include <doclang/structure/threads.h>
 using namespace doclang::capi;
 namespace structure = doclang::native::structure;
 struct dclg_thread_ids
@@ -97,5 +97,225 @@ extern "C"
   void dclg_thread_info_release(dclg_thread_info* info)
   {
     delete info;
+  }
+}
+
+struct dclg_structure_edit
+{
+  structure::edit_result data;
+};
+namespace
+{
+  structure::options settings(const dclg_structure_options* opts)
+  {
+    if(!opts)
+      {
+        return {};
+      }
+    if(opts->struct_size < sizeof(*opts) || opts->has_expected_revision > 1
+       || opts->keep_inverse > 1 || opts->reserialize > 1 || opts->preview > 1 || opts->strict > 1
+       || opts->repair > 1)
+      {
+        throw std::invalid_argument("invalid structure options");
+      }
+    structure::options result;
+    if(opts->has_expected_revision)
+      {
+        result.expected_revision = opts->expected_revision;
+      }
+    result.keep_inverse = opts->keep_inverse;
+    result.exact = !opts->reserialize;
+    result.preview = opts->preview;
+    result.strict = opts->strict;
+    result.repair = opts->repair;
+    return result;
+  }
+  template <class Plan>
+  dclg_status perform(dclg_document* doc, const dclg_structure_options* opts,
+                      dclg_structure_edit** out, Plan plan)
+  {
+    return guarded([&] {
+      auto& slot = output(out);
+      auto report = std::make_unique<dclg_structure_edit>();
+      structure::transaction tx(*required(doc).value, settings(opts));
+      plan(tx);
+      report->data = tx.finish();
+      slot = report.release();
+      return DCLG_OK;
+    });
+  }
+  structure::target locate(const structure::transaction& tx, dclg_thread_target target)
+  {
+    if(target.is_virtual > 1)
+      {
+        throw std::invalid_argument("invalid virtual target flag");
+      }
+    return { tx.tree.paths->resolve(text(target.xpath), tx.settings.stats),
+             target.is_virtual != 0 };
+  }
+}
+extern "C"
+{
+  dclg_status dclg_structure_edit_get(const dclg_structure_edit* edit,
+                                      dclg_structure_edit_view* out)
+  {
+    return guarded([&] {
+      auto& slot = output(out);
+      const auto& r = required(edit).data;
+      slot = { r.before,
+               r.after,
+               r.changed,
+               r.preview,
+               r.inverse.has_value(),
+               view(r.thread_id),
+               view(r.conflict),
+               r.affected.size(),
+               r.groups.size(),
+               r.parts.size(),
+               r.inserted.size(),
+               r.removed.size(),
+               r.members.size(),
+               r.incoming.size() };
+      return DCLG_OK;
+    });
+  }
+  dclg_status dclg_structure_edit_at(const dclg_structure_edit* edit, uint32_t field, size_t index,
+                                     uint8_t* is_virtual, dclg_buffer** out)
+  {
+    return guarded([&] {
+      auto& slot = output(out);
+      if(is_virtual)
+        {
+          *is_virtual = 0;
+        }
+      auto& r = required(edit).data;
+      auto result = std::make_unique<dclg_buffer>();
+      switch(field)
+        {
+        case DCLG_EDIT_THREAD_IDS:
+          result->bytes = r.affected.at(index);
+          break;
+        case DCLG_EDIT_GROUP_PATHS:
+          result->bytes = r.groups.at(index);
+          break;
+        case DCLG_EDIT_ARCHIVE_PARTS:
+          result->bytes = r.parts.at(index);
+          break;
+        case DCLG_EDIT_INSERTED:
+          result->bytes = r.final_paths->path(r.inserted.at(index));
+          break;
+        case DCLG_EDIT_REMOVED:
+          result->bytes = r.original_paths->path(r.removed.at(index));
+          break;
+        case DCLG_EDIT_CONFLICT_MEMBERS:
+        case DCLG_EDIT_CONFLICT_XREFS:
+          {
+            auto target = (field == DCLG_EDIT_CONFLICT_MEMBERS ? r.members : r.incoming).at(index);
+            result->bytes = r.original_paths->path(target.id);
+            if(is_virtual)
+              {
+                *is_virtual = target.item;
+              }
+            break;
+          }
+        default:
+          throw std::invalid_argument("unknown structure report field");
+        }
+      slot = result.release();
+      return DCLG_OK;
+    });
+  }
+  dclg_status dclg_structure_edit_translate(const dclg_structure_edit* edit,
+                                            dclg_thread_target target, dclg_buffer** out)
+  {
+    return guarded([&] {
+      auto& slot = output(out);
+      if(target.is_virtual > 1)
+        {
+          throw std::invalid_argument("invalid virtual target flag");
+        }
+      auto path = required(edit).data.translate(text(target.xpath), target.is_virtual != 0);
+      if(path)
+        {
+          slot = new dclg_buffer{ std::move(*path) };
+        }
+      return DCLG_OK;
+    });
+  }
+  void dclg_structure_edit_release(dclg_structure_edit* edit)
+  {
+    delete edit;
+  }
+  dclg_status dclg_document_undo_structure(dclg_document* doc, const dclg_structure_edit* edit)
+  {
+    return guarded([&] {
+      structure::transaction::undo(*required(doc).value, required(edit).data);
+      return DCLG_OK;
+    });
+  }
+  dclg_status dclg_document_set_thread_id(dclg_document* doc, dclg_thread_target target,
+                                          dclg_span id, const dclg_structure_options* opts,
+                                          dclg_structure_edit** out)
+  {
+    return perform(doc, opts, out, [&](auto& tx) {
+      structure::assign(tx, locate(tx, target), false, structure::decimal(text(id)));
+    });
+  }
+  dclg_status dclg_document_clear_thread(dclg_document* doc, dclg_thread_target target,
+                                         const dclg_structure_options* opts,
+                                         dclg_structure_edit** out)
+  {
+    return perform(doc, opts, out,
+                   [&](auto& tx) { structure::assign(tx, locate(tx, target), false, {}); });
+  }
+  dclg_status dclg_document_set_xref(dclg_document* doc, dclg_thread_target target, dclg_span id,
+                                     const dclg_structure_options* opts, dclg_structure_edit** out)
+  {
+    return perform(doc, opts, out, [&](auto& tx) {
+      structure::assign(tx, locate(tx, target), true, structure::decimal(text(id)));
+    });
+  }
+  dclg_status dclg_document_clear_xref(dclg_document* doc, dclg_thread_target target,
+                                       const dclg_structure_options* opts,
+                                       dclg_structure_edit** out)
+  {
+    return perform(doc, opts, out,
+                   [&](auto& tx) { structure::assign(tx, locate(tx, target), true, {}); });
+  }
+  dclg_status dclg_document_connect(dclg_document* doc, const dclg_thread_target* targets,
+                                    size_t count, const dclg_span* merge_into,
+                                    const dclg_structure_options* opts, dclg_structure_edit** out)
+  {
+    return perform(doc, opts, out, [&](auto& tx) {
+      std::vector<structure::target> members;
+      if((count && !targets) || count > members.max_size()
+         || count > std::numeric_limits<std::size_t>::max() / sizeof(dclg_thread_target))
+        {
+          throw std::invalid_argument("invalid connection targets");
+        }
+      members.reserve(count);
+      for(size_t i = 0; i < count; ++i)
+        {
+          members.push_back(locate(tx, targets[i]));
+        }
+      structure::connect(tx, members,
+                         merge_into ? structure::decimal(text(*merge_into)) : std::string{});
+    });
+  }
+  dclg_status dclg_document_rename_thread(dclg_document* doc, dclg_span old_id, dclg_span new_id,
+                                          const dclg_structure_options* opts,
+                                          dclg_structure_edit** out)
+  {
+    return perform(doc, opts, out, [&](auto& tx) {
+      structure::rename(tx, structure::decimal(text(old_id)), structure::decimal(text(new_id)));
+    });
+  }
+  dclg_status dclg_document_delete_thread(dclg_document* doc, dclg_span id,
+                                          const dclg_structure_options* opts,
+                                          dclg_structure_edit** out)
+  {
+    return perform(doc, opts, out, [&](auto& tx) {
+      structure::replace_component(tx, structure::decimal(text(id)), {});
+    });
   }
 }

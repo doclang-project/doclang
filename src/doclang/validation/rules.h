@@ -55,32 +55,183 @@ namespace doclang::native
       return "";
     }
 
-    inline bool named(pugi::xml_node node, std::string_view name, bool accept_empty_namespace)
+    // Resolve declarations on entry. Each prefix is restored when its scope closes.
+    // Extension payloads have their own namespace and content rules.
+    template <typename Visit> inline void expanded_names(pugi::xml_node root, Visit visit)
+    {
+      using sv = std::string_view;
+      std::map<sv, std::vector<sv>> bindings;
+      auto walk = [&](auto&& self, pugi::xml_node node) -> void {
+        std::vector<sv> declared;
+        for(auto attr : node.attributes())
+          {
+            sv name = attr.name();
+            if(name == "xmlns" || name.starts_with("xmlns:"))
+              {
+                sv key = name == "xmlns" ? sv{} : name.substr(6);
+                declared.push_back(key);
+                bindings[key].push_back(attr.value());
+              }
+          }
+        sv tag = node.name();
+        const auto colon = tag.find(':');
+        auto it = bindings.find(colon == tag.npos ? sv{} : tag.substr(0, colon));
+        sv uri = it == bindings.end() || it->second.empty() ? sv{} : it->second.back();
+        if(visit(node, uri) && local_name(node) != "custom")
+          {
+            for(auto child : node.children())
+              {
+                if(child.type() == pugi::node_element)
+                  {
+                    self(self, child);
+                  }
+              }
+          }
+        for(auto key : declared)
+          {
+            bindings[key].pop_back();
+          }
+      };
+      walk(walk, root);
+    }
+
+    struct rule_counts
+    {
+      std::size_t elements = 0, siblings = 0, diagnostic_steps = 0;
+    };
+    struct rule_position
+    {
+      std::string_view uri;
+      std::size_t ordinal = 1;
+      bool region = false, field = false, after_boundary = false;
+    };
+    class rule_index
+    {
+    public:
+
+      /* reading */
+      rule_index(pugi::xml_node root, bool allow_empty, rule_counts* counts);
+      const rule_position& at(pugi::xml_node n) const;
+      std::string path(pugi::xml_node node) const;
+
+    private:
+
+      std::map<const void*, rule_position> positions;
+      rule_counts* stats;
+    };
+    inline rule_index::rule_index(pugi::xml_node root, bool allow_empty, rule_counts* counts)
+        : stats(counts)
+    {
+      expanded_names(root, [&](auto node, auto uri) {
+        if(stats)
+          {
+            ++stats->elements;
+          }
+        positions[node.internal_object()].uri = uri;
+        return true;
+      });
+      auto visit = [&](auto&& self, pugi::xml_node node) -> void {
+        auto& parent = at(node);
+        auto tag = local_name(node);
+        if(tag == "custom")
+          {
+            return;
+          }
+        bool recognized = parent.uri == doclang_namespace || (allow_empty && parent.uri.empty());
+        std::map<std::pair<std::string_view, std::string_view>, std::size_t> ordinals;
+        bool boundary = false;
+        for(auto child : node.children())
+          {
+            if(child.type() != pugi::node_element)
+              {
+                continue;
+              }
+            if(stats)
+              {
+                ++stats->siblings;
+              }
+            auto& pos = positions.at(child.internal_object());
+            auto name = local_name(child);
+            pos.ordinal = ++ordinals[{ name, pos.uri }];
+            pos.region = parent.region || (recognized && tag == "field_region");
+            pos.field = parent.field || (recognized && tag == "field_item");
+            pos.after_boundary = boundary;
+            if(virtual_boundary(tag, name)
+               && (pos.uri == doclang_namespace || (allow_empty && pos.uri.empty())))
+              {
+                boundary = true;
+              }
+            self(self, child);
+          }
+      };
+      visit(visit, root);
+    }
+    inline const rule_position& rule_index::at(pugi::xml_node node) const
+    {
+      return positions.at(node.internal_object());
+    }
+    inline std::string rule_index::path(pugi::xml_node node) const
+    {
+      std::vector<pugi::xml_node> stack;
+      for(; node && node.type() == pugi::node_element; node = node.parent())
+        {
+          stack.push_back(node);
+        }
+      std::string path;
+      for(auto i = stack.rbegin(); i != stack.rend(); ++i)
+        {
+          if(stats)
+            {
+              ++stats->diagnostic_steps;
+            }
+          append_path_step(path, local_name(*i), at(*i).ordinal);
+        }
+      return path;
+    }
+    // A single-node reader can omit the index. A document pass always supplies it.
+    struct namespaces
+    {
+      namespaces(bool allow, const rule_index* index = nullptr);
+      bool accepts(pugi::xml_node node) const;
+      bool allow;
+      const rule_index* index;
+    };
+    inline namespaces::namespaces(bool allow, const rule_index* index) : allow(allow), index(index)
+    {
+    }
+    inline bool namespaces::accepts(pugi::xml_node node) const
+    {
+      if(node.type() != pugi::node_element)
+        {
+          return false;
+        }
+      auto matches = [&](auto uri) { return uri == doclang_namespace || (allow && uri.empty()); };
+      return index ? matches(index->at(node).uri) : matches(namespace_uri(node));
+    }
+
+    inline bool named(pugi::xml_node node, std::string_view name, namespaces accept_empty_namespace)
     {
       if(node.type() != pugi::node_element or local_name(node) != name)
         {
           return false;
         }
-      const std::string uri = namespace_uri(node);
-      return uri == doclang_namespace or (accept_empty_namespace and uri.empty());
+      return accept_empty_namespace.accepts(node);
     }
 
-    inline bool is_head(pugi::xml_node node, bool accept_empty_namespace)
+    inline bool is_head(pugi::xml_node node, namespaces accept_empty_namespace)
     {
       return head_property(local_name(node))
              && named(node, local_name(node), accept_empty_namespace);
     }
 
-    inline bool is_cell(pugi::xml_node node, bool accept_empty_namespace)
+    inline bool is_cell(pugi::xml_node node, namespaces accept_empty_namespace)
     {
-      return node.type() == pugi::node_element
-             and (namespace_uri(node) == doclang_namespace
-                  or (accept_empty_namespace and namespace_uri(node).empty()))
+      return node.type() == pugi::node_element and accept_empty_namespace.accepts(node)
              and is_table_cell_marker(local_name(node));
     }
 
     inline pugi::xml_node first_child(pugi::xml_node parent, std::string_view name,
-                                      bool accept_empty_namespace)
+                                      namespaces accept_empty_namespace)
     {
       for(pugi::xml_node child : parent.children())
         {
@@ -92,43 +243,16 @@ namespace doclang::native
       return {};
     }
 
-    inline bool has_ancestor(pugi::xml_node node, std::string_view name,
-                             bool accept_empty_namespace)
+    struct issue_list
     {
-      for(node = node.parent(); node; node = node.parent())
-        {
-          if(named(node, name, accept_empty_namespace))
-            {
-              return true;
-            }
-        }
-      return false;
-    }
-
-    inline std::string xpath(pugi::xml_node node)
+      const rule_index& index;
+      std::vector<validation_issue> items;
+    };
+    inline void add(issue_list& issues, std::string_view assertion, pugi::xml_node node,
+                    std::string_view message)
     {
-      std::string path;
-      for(; node and node.type() == pugi::node_element; node = node.parent())
-        {
-          std::size_t index = 1;
-          for(pugi::xml_node sibling = node.previous_sibling(); sibling;
-              sibling = sibling.previous_sibling())
-            {
-              if(local_name(sibling) == local_name(node)
-                 and namespace_uri(sibling) == namespace_uri(node))
-                {
-                  ++index;
-                }
-            }
-          path = "/" + std::string(local_name(node)) + "[" + std::to_string(index) + "]" + path;
-        }
-      return path;
-    }
-
-    inline void add(std::vector<validation_issue>& issues, std::string_view assertion,
-                    pugi::xml_node node, std::string_view message)
-    {
-      issues.push_back({ std::string(assertion), xpath(node), std::string(message) });
+      issues.items.push_back(
+          { std::string(assertion), issues.index.path(node), std::string(message) });
     }
 
     inline std::vector<pugi::xml_node> descendants(pugi::xml_node root)
@@ -156,7 +280,8 @@ namespace doclang::native
       return result;
     }
 
-    inline pugi::xml_node first_body_element(pugi::xml_node parent, bool accept_empty_namespace)
+    inline pugi::xml_node first_body_element(pugi::xml_node parent,
+                                             namespaces accept_empty_namespace)
     {
       for(pugi::xml_node child : parent.children())
         {
@@ -169,7 +294,7 @@ namespace doclang::native
     }
 
     inline bool text_before_header(pugi::xml_node first, pugi::xml_node stop,
-                                   bool accept_empty_namespace)
+                                   namespaces accept_empty_namespace)
     {
       bool text_seen = false;
       for(pugi::xml_node node = first; node and node != stop; node = node.next_sibling())
@@ -207,8 +332,8 @@ namespace doclang::native
 #endif
     struct default_resolution
     {
-      static default_resolution read(pugi::xml_node root, bool accept_empty_namespace = true);
-      static default_resolution from_head(pugi::xml_node head, bool accept_empty_namespace);
+      static default_resolution read(pugi::xml_node root, namespaces accept_empty_namespace = true);
+      static default_resolution from_head(pugi::xml_node head, namespaces accept_empty_namespace);
       double axis(bool x_axis) const;
       double of(pugi::xml_node location, bool x_axis) const;
 
@@ -216,13 +341,13 @@ namespace doclang::native
     };
 
     inline default_resolution default_resolution::read(pugi::xml_node root,
-                                                       bool accept_empty_namespace)
+                                                       namespaces accept_empty_namespace)
     {
       return from_head(first_child(root, "head", accept_empty_namespace), accept_empty_namespace);
     }
 
     inline default_resolution default_resolution::from_head(pugi::xml_node head,
-                                                            bool accept_empty_namespace)
+                                                            namespaces accept_empty_namespace)
     {
 #ifdef DOCLANG_TEST_RESOLUTION_LOOKUPS
       ++resolution_lookups;
@@ -246,7 +371,7 @@ namespace doclang::native
       return attribute ? number(attribute.value()) : axis(x_axis);
     }
 
-    inline std::size_t own_key_count(pugi::xml_node field_item, bool accept_empty_namespace)
+    inline std::size_t own_key_count(pugi::xml_node field_item, namespaces accept_empty_namespace)
     {
       std::size_t count = 0;
       std::vector<pugi::xml_node> pending{ field_item };
@@ -289,26 +414,22 @@ namespace doclang::native
       return id;
     }
 
-    inline std::string thread_host(pugi::xml_node thread, bool accept_empty_namespace,
+    inline std::string thread_host(pugi::xml_node thread, namespaces accept_empty_namespace,
                                    doclang_version version)
     {
       const auto host = local_name(thread.parent());
       if(host == "list" || host == "table" || host == "index"
          || (version.minor >= 12 && (host == "tabular" || host == "track")))
         {
-          for(auto n = thread.previous_sibling(); n; n = n.previous_sibling())
+          if(accept_empty_namespace.index->at(thread).after_boundary)
             {
-              if(virtual_boundary(host, local_name(n))
-                 && named(n, local_name(n), accept_empty_namespace))
-                {
-                  return host == "list" ? "list-item" : host == "track" ? "turn" : "table-cell";
-                }
+              return host == "list" ? "list-item" : host == "track" ? "turn" : "table-cell";
             }
         }
       return std::string(host);
     }
 
-    inline bool conflicting_links(pugi::xml_node node, bool accept_empty_namespace,
+    inline bool conflicting_links(pugi::xml_node node, namespaces accept_empty_namespace,
                                   doclang_version version)
     {
       bool href = false, xref = false;
@@ -340,7 +461,7 @@ namespace doclang::native
 
     // Before the first delimiter and after a row boundary, no item or
     // cell owns raw text. The container head is allowed only at the start.
-    inline bool orphan_content(pugi::xml_node host, bool accept_empty_namespace)
+    inline bool orphan_content(pugi::xml_node host, namespaces accept_empty_namespace)
     {
       bool in_head = local_name(host) != "tabular";
       const bool list = local_name(host) == "list";
@@ -392,7 +513,7 @@ namespace doclang::native
       return {};
     }
 
-    inline double timestamp_ms(pugi::xml_node seconds, bool accept_empty_namespace)
+    inline double timestamp_ms(pugi::xml_node seconds, namespaces accept_empty_namespace)
     {
       if(not seconds)
         {
@@ -438,8 +559,8 @@ namespace doclang::native
     }
 
     inline void validate_location_block(pugi::xml_node first, const default_resolution& defaults,
-                                        doclang_version version, bool accept_empty_namespace,
-                                        std::vector<validation_issue>& issues)
+                                        doclang_version version, namespaces accept_empty_namespace,
+                                        issue_list& issues)
     {
       std::array<double, 8> coords{};
       std::size_t count = 0;
@@ -537,8 +658,8 @@ namespace doclang::native
                  : version.minor == 11 ? 18
                                        : 18);
     }
-    inline void validate_track(pugi::xml_node track, bool accept_empty_namespace,
-                               doclang_version version, std::vector<validation_issue>& issues)
+    inline void validate_track(pugi::xml_node track, namespaces accept_empty_namespace,
+                               doclang_version version, issue_list& issues)
     {
       const auto first_body = first_body_element(track, accept_empty_namespace);
       if(first_body and not named(first_body, "cover", accept_empty_namespace)
@@ -663,35 +784,30 @@ namespace doclang::native
         error = "conflicting DocLang namespace: " + base;
         return false;
       }
-    std::vector<pugi::xml_node> pending{ root };
     std::vector<pugi::xml_node> prefixed;
-    while(!pending.empty())
+    bool valid = true;
+    validation_detail::expanded_names(root, [&](auto node, std::string_view uri) {
+      if(!valid)
+        {
+          return false;
+        }
+      const auto name = std::string_view(node.name());
+      if((uri.empty() && (!base.empty() || name.find(':') != name.npos))
+         || (!uri.empty() && uri != validation_detail::doclang_namespace))
+        {
+          error = "conflicting DocLang namespace at " + std::string(name) + ": " + std::string(uri);
+          valid = false;
+          return false;
+        }
+      if(name.find(':') != name.npos)
+        {
+          prefixed.push_back(node);
+        }
+      return true;
+    });
+    if(!valid)
       {
-        auto node = pending.back();
-        pending.pop_back();
-        auto name = std::string_view(node.name());
-        const auto uri = validation_detail::namespace_uri(node);
-        if((uri.empty() && (!base.empty() || name.find(':') != name.npos))
-           || (!uri.empty() && uri != validation_detail::doclang_namespace))
-          {
-            error = "conflicting DocLang namespace at " + std::string(name) + ": " + uri;
-            return false;
-          }
-        if(name.find(':') != name.npos)
-          {
-            prefixed.push_back(node);
-          }
-        if(validation_detail::local_name(node) == "custom")
-          {
-            continue;
-          }
-        for(auto child : node.children())
-          {
-            if(child.type() == pugi::node_element)
-              {
-                pending.push_back(child);
-              }
-          }
+        return false;
       }
     for(auto node : prefixed)
       {
@@ -714,17 +830,19 @@ namespace doclang::native
 
   inline std::vector<validation_issue>
   validate_schematron(const pugi::xml_document& document, bool allow_empty_namespace = false,
-                      doclang_version version = default_doclang_version)
+                      doclang_version version = default_doclang_version,
+                      validation_detail::rule_counts* counts = nullptr)
   {
     namespace detail = validation_detail;
-    std::vector<validation_issue> issues;
-    const pugi::xml_node root = document.document_element();
-    if(not root)
+    const auto root = document.document_element();
+    if(!root)
       {
-        return issues;
+        return {};
       }
-    const bool accept_empty_namespace
-        = allow_empty_namespace and detail::namespace_uri(root).empty();
+    const bool allow_empty = allow_empty_namespace && detail::namespace_uri(root).empty();
+    detail::rule_index index(root, allow_empty, counts);
+    detail::issue_list issues{ index, {} };
+    const detail::namespaces accept_empty_namespace(allow_empty, &index);
     const auto nodes = detail::descendants(root);
 
     const auto head = detail::first_child(root, "head", accept_empty_namespace);
@@ -813,8 +931,7 @@ namespace doclang::native
     // element-head-placement
     for(const auto node : nodes)
       {
-        if(detail::namespace_uri(node) != detail::doclang_namespace
-           and not(accept_empty_namespace and detail::namespace_uri(node).empty()))
+        if(!accept_empty_namespace.accepts(node))
           {
             continue;
           }
@@ -990,19 +1107,19 @@ namespace doclang::native
     for(const auto node : nodes)
       {
         if(version.minor >= 12 && detail::named(node, "hint", accept_empty_namespace)
-           && !detail::has_ancestor(node, "field_region", accept_empty_namespace))
+           && !index.at(node).region)
           {
             detail::add(issues, "hint-region", node, "A hint must be within a field_region.");
           }
         if(detail::named(node, "field_heading", accept_empty_namespace)
-           and not detail::has_ancestor(node, "field_region", accept_empty_namespace))
+           and not index.at(node).region)
           {
             detail::add(issues, "field-heading-region", node,
                         "field_heading and field_item must be descendants of field_region.");
           }
         if(detail::named(node, "field_item", accept_empty_namespace))
           {
-            if(not detail::has_ancestor(node, "field_region", accept_empty_namespace))
+            if(not index.at(node).region)
               {
                 detail::add(issues, "field-item-region", node,
                             "field_heading and field_item must be descendants of field_region.");
@@ -1013,14 +1130,12 @@ namespace doclang::native
                             "A field_item may contain at most one own descendant key.");
               }
           }
-        if(detail::named(node, "key", accept_empty_namespace)
-           and not detail::has_ancestor(node, "field_item", accept_empty_namespace))
+        if(detail::named(node, "key", accept_empty_namespace) and not index.at(node).field)
           {
             detail::add(issues, "key-field-item", node,
                         "key and value must be descendants of field_item.");
           }
-        if(detail::named(node, "value", accept_empty_namespace)
-           and not detail::has_ancestor(node, "field_item", accept_empty_namespace))
+        if(detail::named(node, "value", accept_empty_namespace) and not index.at(node).field)
           {
             detail::add(issues, "value-field-item", node,
                         "key and value must be descendants of field_item.");
@@ -1067,7 +1182,7 @@ namespace doclang::native
           }
       }
 
-    return issues;
+    return std::move(issues.items);
   }
 
   inline std::vector<validation_issue> validate_schematron_xml(std::string_view xml,

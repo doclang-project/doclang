@@ -33,6 +33,7 @@ namespace doclang::native
   namespace structure
   {
     class inventory;
+    class transaction;
   }
   struct source_positions;
   class document_index;
@@ -118,6 +119,7 @@ namespace doclang::native
 
   private:
 
+    friend class structure::transaction;
     /* edit tracking */
     void commit_xml(std::string candidate);
     void mark_edited() noexcept;

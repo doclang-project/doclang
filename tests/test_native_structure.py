@@ -90,3 +90,121 @@ def test_thread_spelling_and_custom() -> None:
     assert 1 not in [t.thread_id for t in doc.document_index().threads()]
     assert doc.read_xml(doc.xml().replace('version="0.12"', 'version="0.11"'))
     assert "ambiguous" in doc.thread_info(8).diagnostic
+
+
+A, B, C, D, E = [f"{ROOT}/text[{i}]" for i in range(1, 6)]
+
+
+def test_connect_threads() -> None:
+    doc = DoclangDocument(fixture("threads"))
+    original, rev = doc.xml_bytes(), doc.revision()
+    index = doc.document_index()
+    cursor = doc.iter_elements()
+    preview = doc.connect([C, B, A], preview=True, keep_inverse=True)
+    assert preview.changed and preview.preview and not preview.has_inverse
+    assert preview.thread_id == 8 and preview.inserted_paths == [C + "/thread[1]"]
+    assert preview.revision_before == preview.revision_after == rev
+    assert doc.xml_bytes() == original and next(cursor).tag == "doclang"
+    with pytest.raises(ValueError, match="stale"):
+        doc.connect([A, C], expected_revision=rev + 1)
+    result = doc.connect([C, A, B, C], expected_revision=rev, keep_inverse=True)
+    assert result.changed and result.has_inverse and not result.preview
+    assert result.revision_after == rev + 1 and result.thread_id == 8
+    assert result.translate(C) == C and not result.removed_paths
+    assert not result.group_paths and not result.affected_parts
+    assert doc.thread_id(C) == 8 and index.at(C).thread_id is None
+    with pytest.raises(RuntimeError):
+        next(cursor)
+    assert not doc.connect([C, A, B, C]).changed
+    assert doc.revision() == rev + 1
+    with pytest.raises(ValueError):
+        DoclangDocument(fixture("threads")).undo(result)
+    doc.undo(result)
+    assert doc.xml_bytes() == original
+    with pytest.raises(ValueError):
+        doc.undo(result)
+    assert result.translate(A) == A
+
+
+def test_merge_and_retarget() -> None:
+    doc = DoclangDocument(fixture("merge"))
+    rev = doc.revision()
+    conflict = doc.connect([C, A, C])
+    assert conflict.conflict and not conflict.changed and conflict.affected_ids == [8, 12]
+    assert [t.xpath for t in conflict.members] == [A, B, C, D]
+    assert conflict.incoming == [ThreadTarget(E)]
+    with pytest.raises(ValueError):
+        doc.connect([A, C], merge_into=22)
+    assert doc.revision() == rev
+    report = doc.connect([C, A], merge_into=8)
+    assert report.changed and not report.conflict
+    assert doc.thread_ids() == [8] and doc.thread_id(D) == 8
+    assert doc.thread_info(8).incoming == [ThreadTarget(E)]
+    assert doc.thread_id(E) is None
+    assert doc.delete_thread(8).conflict
+    assert doc.set_thread_id(C, 12).changed
+    assert doc.thread_info(12).members == [ThreadTarget(C)]
+    assert doc.set_xref(E, 12).changed
+    assert doc.clear_thread(C).incoming == [ThreadTarget(E)]
+    assert doc.set_thread_id(C, 8).conflict
+    with pytest.raises(ValueError):
+        doc.rename_thread(8, 12)
+    assert doc.rename_thread(12, 2**64).changed
+    assert doc.thread_info(2**64).incoming == [ThreadTarget(E)]
+    assert doc.clear_xref(E).changed and not doc.clear_xref(E).changed
+    result = doc.delete_thread(2**64)
+    assert result.translate(C + "/thread[1]") is None
+    assert doc.at(xpath=C) == "C" and doc.thread_ids() == [8]
+
+
+def test_thread_boundaries() -> None:
+    doc = DoclangDocument(fixture("virtual"))
+    original = doc.xml_bytes()
+    for key in (2, 3, 4):
+        item = doc.thread_info(key).members[0]
+        assert doc.clear_thread(item).translate(item) == item.xpath
+        assert doc.set_thread_id(item, key).changed
+    assert doc.xml_bytes() == original
+    with pytest.raises(ValueError, match="incompatible"):
+        doc.connect([doc.thread_info(2).members[0], doc.thread_info(3).members[0]])
+    with pytest.raises(ValueError):
+        doc.connect([ThreadTarget(f"{ROOT}/list[1]", True), f"{ROOT}/table[1]"])
+    xml = '<d:doclang xmlns:d="https://www.doclang.ai/ns/v0" version="0.12"><d:text/><d:text><d:label value="ok"/><d:href uri="a"/>A</d:text><d:text><d:thread thread_id="1"/>B</d:text></d:doclang>'
+    doc = DoclangDocument(xml)
+    assert doc.connect([B, A]).thread_id == 2
+    assert '<d:label value="ok"/><d:thread thread_id="2"/><d:href' in doc.xml()
+    assert doc.validate().ok()
+    before = doc.xml()
+    with pytest.raises(ValueError, match="href"):
+        doc.set_xref(B, 2)
+    with pytest.raises(ValueError):
+        doc.connect([A, A])
+    with pytest.raises(IndexError):
+        doc.set_xref(A, 99)
+    assert doc.xml() == before
+    for case in ("dangling", "mixed"):
+        with pytest.raises(ValueError):
+            DoclangDocument(fixture(case)).clear_thread(A)
+
+
+def test_thread_validation_and_encoding() -> None:
+    doc = DoclangDocument(fixture("threads"))
+    oversized = 2**100
+    probe = DoclangDocument(fixture("threads").replace('thread_id="8"', f'thread_id="{oversized}"'))
+    before, rev = doc.xml_bytes(), doc.revision()
+    # XML Schema implementations can have different decimal precision limits.
+    if probe.validate().ok():
+        assert doc.rename_thread(8, oversized).changed
+        assert doc.thread_ids() == [oversized]
+    else:
+        with pytest.raises(ValueError, match="invalid structural edit"):
+            doc.rename_thread(8, oversized)
+        assert (doc.xml_bytes(), doc.revision()) == (before, rev)
+    data = fixture("threads").encode("utf-16")
+    assert doc.read_xml_bytes(data)
+    with pytest.raises(ValueError, match="UTF-8"):
+        doc.connect([A, C])
+    result = doc.connect([A, C], exact=False, keep_inverse=True)
+    assert result.changed and doc.thread_id(C) == 8
+    doc.undo(result)
+    assert doc.xml_bytes() == data

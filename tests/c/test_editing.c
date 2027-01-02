@@ -58,8 +58,42 @@ static int thread_inventory(void)
   dclg_thread_info_release(info);
   return 0;
 }
+static int structural_edits(void)
+{
+  const char* xml = "<doclang version='0.12'><text>A</text><text>B</text></doclang>";
+  dclg_thread_target targets[]
+      = { { span("/doclang[1]/text[1]"), 0 }, { span("/doclang[1]/text[2]"), 0 } };
+  dclg_structure_options opts = { 0 };
+  dclg_structure_edit* change = NULL;
+  dclg_structure_edit_view info;
+  dclg_document* doc = NULL;
+  dclg_buffer* value = NULL;
+  CHECK(dclg_document_empty(&doc) == DCLG_OK);
+  CHECK(dclg_document_read_xml(doc, xml, strlen(xml)) == DCLG_OK);
+  CHECK(dclg_document_connect(doc, targets, 2, NULL, &opts, &change) == DCLG_INVALID_ARGUMENT
+        && !change);
+  opts.struct_size = sizeof(opts);
+  opts.keep_inverse = 1;
+  CHECK(dclg_document_connect(doc, NULL, 2, NULL, &opts, &change) == DCLG_INVALID_ARGUMENT
+        && !change);
+  CHECK(dclg_document_connect(doc, targets, SIZE_MAX, NULL, &opts, &change) == DCLG_INVALID_ARGUMENT
+        && !change);
+  CHECK(dclg_document_connect(doc, targets, 2, NULL, &opts, &change) == DCLG_OK);
+  CHECK(dclg_structure_edit_get(change, &info) == DCLG_OK && info.inserted_count == 2
+        && info.has_inverse);
+  CHECK(dclg_structure_edit_at(change, DCLG_EDIT_INSERTED, 2, NULL, &value) == DCLG_OUT_OF_RANGE
+        && !value);
+  CHECK(dclg_document_undo_structure(doc, change) == DCLG_OK);
+  dclg_document_release(doc);
+  CHECK(dclg_structure_edit_translate(change, targets[0], &value) == DCLG_OK);
+  CHECK(dclg_buffer_size(value) == targets[0].xpath.size);
+  dclg_buffer_release(value);
+  dclg_structure_edit_release(change);
+  return 0;
+}
 int main(void)
 {
+  CHECK(structural_edits() == 0);
   CHECK(thread_inventory() == 0);
   CHECK(document_setters() == 0);
   dclg_document* doc = NULL;

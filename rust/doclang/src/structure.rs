@@ -85,3 +85,260 @@ impl DoclangDocument {
         }
     }
 }
+
+impl ThreadTarget {
+    fn raw(&self) -> sys::dclg_thread_target {
+        sys::dclg_thread_target {
+            xpath: span(&self.xpath),
+            is_virtual: self.is_virtual.into(),
+        }
+    }
+}
+
+impl From<&ThreadTarget> for ThreadTarget {
+    fn from(value: &ThreadTarget) -> Self {
+        value.clone()
+    }
+}
+
+/// Exact UTF-8 editing is the default. Opt in to reserialization for other encodings.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct StructureOptions {
+    pub expected_revision: Option<usize>,
+    pub keep_inverse: bool,
+    pub reserialize: bool,
+    pub preview: bool,
+    pub strict: bool,
+    pub repair: bool,
+}
+impl StructureOptions {
+    fn raw(self) -> sys::dclg_structure_options {
+        sys::dclg_structure_options {
+            struct_size: std::mem::size_of::<sys::dclg_structure_options>(),
+            expected_revision: self.expected_revision.unwrap_or_default(),
+            has_expected_revision: self.expected_revision.is_some().into(),
+            keep_inverse: self.keep_inverse.into(),
+            reserialize: self.reserialize.into(),
+            preview: self.preview.into(),
+            strict: self.strict.into(),
+            repair: self.repair.into(),
+        }
+    }
+}
+
+/// Immutable revision mapping. Paths are materialized only when requested.
+#[derive(Debug)]
+pub struct StructureEdit {
+    data: Owned<sys::dclg_structure_edit>,
+    pub revision_before: usize,
+    pub revision_after: usize,
+    pub changed: bool,
+    pub preview: bool,
+    pub has_inverse: bool,
+    pub thread_id: Option<String>,
+    pub conflict: String,
+    pub affected_ids: Vec<String>,
+    pub group_paths: Vec<String>,
+    pub affected_parts: Vec<String>,
+    inserted_count: usize,
+    removed_count: usize,
+    member_count: usize,
+    incoming_count: usize,
+}
+impl StructureEdit {
+    fn read(data: Owned<sys::dclg_structure_edit>) -> Result<Self> {
+        let info = output!(dclg_structure_edit_get(data.ptr()));
+        let entries = |field: u32, n: usize| -> Result<Vec<String>> {
+            (0..n)
+                .map(|i| {
+                    string!(dclg_structure_edit_at(
+                        data.ptr(),
+                        field,
+                        i,
+                        ptr::null_mut()
+                    ))
+                })
+                .collect()
+        };
+        // SAFETY: data owns the returned view and remains alive during copying.
+        let (id, conflict) = unsafe { (text(info.thread_id)?, text(info.conflict)?) };
+        Ok(Self {
+            revision_before: info.revision_before,
+            revision_after: info.revision_after,
+            changed: info.changed != 0,
+            preview: info.preview != 0,
+            has_inverse: info.has_inverse != 0,
+            thread_id: (!id.is_empty()).then_some(id),
+            conflict,
+            affected_ids: entries(sys::DCLG_EDIT_THREAD_IDS, info.affected_count)?,
+            group_paths: entries(sys::DCLG_EDIT_GROUP_PATHS, info.group_count)?,
+            affected_parts: entries(sys::DCLG_EDIT_ARCHIVE_PARTS, info.part_count)?,
+            inserted_count: info.inserted_count,
+            removed_count: info.removed_count,
+            member_count: info.member_count,
+            incoming_count: info.incoming_count,
+            data,
+        })
+    }
+    fn targets(&self, field: u32, count: usize) -> Result<Vec<ThreadTarget>> {
+        (0..count)
+            .map(|i| {
+                let mut item = 0;
+                let xpath = string!(dclg_structure_edit_at(self.data.ptr(), field, i, &mut item))?;
+                Ok(ThreadTarget {
+                    xpath,
+                    is_virtual: item != 0,
+                })
+            })
+            .collect()
+    }
+    pub fn members(&self) -> Result<Vec<ThreadTarget>> {
+        self.targets(sys::DCLG_EDIT_CONFLICT_MEMBERS, self.member_count)
+    }
+    pub fn incoming(&self) -> Result<Vec<ThreadTarget>> {
+        self.targets(sys::DCLG_EDIT_CONFLICT_XREFS, self.incoming_count)
+    }
+    pub fn inserted_paths(&self) -> Result<Vec<String>> {
+        (0..self.inserted_count)
+            .map(|i| {
+                string!(dclg_structure_edit_at(
+                    self.data.ptr(),
+                    sys::DCLG_EDIT_INSERTED,
+                    i,
+                    ptr::null_mut()
+                ))
+            })
+            .collect()
+    }
+    pub fn removed_paths(&self) -> Result<Vec<String>> {
+        (0..self.removed_count)
+            .map(|i| {
+                string!(dclg_structure_edit_at(
+                    self.data.ptr(),
+                    sys::DCLG_EDIT_REMOVED,
+                    i,
+                    ptr::null_mut()
+                ))
+            })
+            .collect()
+    }
+    pub fn translate(&self, target: impl Into<ThreadTarget>) -> Result<Option<String>> {
+        let t = target.into();
+        let p = output!(dclg_structure_edit_translate(self.data.ptr(), t.raw()));
+        if p.is_null() {
+            return Ok(None);
+        }
+        // SAFETY: a non-null translated path is an owned buffer.
+        let buffer = Buffer(unsafe { Owned::adopt(p, sys::dclg_buffer_release) }?);
+        buffer.as_str().map(|s| Some(s.to_owned()))
+    }
+}
+impl DoclangDocument {
+    pub fn set_thread_id(
+        &self,
+        xpath: impl Into<ThreadTarget>,
+        id: impl ToString,
+        options: StructureOptions,
+    ) -> Result<StructureEdit> {
+        let xpath = xpath.into();
+        let id = id.to_string();
+        let report = owned!(
+            dclg_structure_edit_release,
+            dclg_document_set_thread_id(self.ptr(), xpath.raw(), span(&id), &options.raw())
+        );
+        StructureEdit::read(report)
+    }
+    pub fn clear_thread(
+        &self,
+        xpath: impl Into<ThreadTarget>,
+        options: StructureOptions,
+    ) -> Result<StructureEdit> {
+        let xpath = xpath.into();
+        let report = owned!(
+            dclg_structure_edit_release,
+            dclg_document_clear_thread(self.ptr(), xpath.raw(), &options.raw())
+        );
+        StructureEdit::read(report)
+    }
+    pub fn set_xref(
+        &self,
+        xpath: impl Into<ThreadTarget>,
+        id: impl ToString,
+        options: StructureOptions,
+    ) -> Result<StructureEdit> {
+        let xpath = xpath.into();
+        let id = id.to_string();
+        let report = owned!(
+            dclg_structure_edit_release,
+            dclg_document_set_xref(self.ptr(), xpath.raw(), span(&id), &options.raw())
+        );
+        StructureEdit::read(report)
+    }
+    pub fn clear_xref(
+        &self,
+        xpath: impl Into<ThreadTarget>,
+        options: StructureOptions,
+    ) -> Result<StructureEdit> {
+        let xpath = xpath.into();
+        let report = owned!(
+            dclg_structure_edit_release,
+            dclg_document_clear_xref(self.ptr(), xpath.raw(), &options.raw())
+        );
+        StructureEdit::read(report)
+    }
+    pub fn rename_thread(
+        &self,
+        old_id: impl ToString,
+        new_id: impl ToString,
+        options: StructureOptions,
+    ) -> Result<StructureEdit> {
+        let old_id = old_id.to_string();
+        let new_id = new_id.to_string();
+        let report = owned!(
+            dclg_structure_edit_release,
+            dclg_document_rename_thread(self.ptr(), span(&old_id), span(&new_id), &options.raw())
+        );
+        StructureEdit::read(report)
+    }
+    pub fn delete_thread(
+        &self,
+        id: impl ToString,
+        options: StructureOptions,
+    ) -> Result<StructureEdit> {
+        let id = id.to_string();
+        let report = owned!(
+            dclg_structure_edit_release,
+            dclg_document_delete_thread(self.ptr(), span(&id), &options.raw())
+        );
+        StructureEdit::read(report)
+    }
+    pub fn connect(
+        &self,
+        xpaths: &[ThreadTarget],
+        merge_into: Option<&str>,
+        options: StructureOptions,
+    ) -> Result<StructureEdit> {
+        let targets: Vec<_> = xpaths.iter().map(ThreadTarget::raw).collect();
+        let merge_into = merge_into.map(span);
+        let report = owned!(
+            dclg_structure_edit_release,
+            dclg_document_connect(
+                self.ptr(),
+                targets.as_ptr(),
+                targets.len(),
+                optional(&merge_into),
+                &options.raw()
+            )
+        );
+        StructureEdit::read(report)
+    }
+    pub fn undo_structure(&self, report: &StructureEdit) -> Result<()> {
+        // SAFETY: both handles remain live for this call. The native revision guard checks identity.
+        unsafe {
+            check(sys::dclg_document_undo_structure(
+                self.ptr(),
+                report.data.ptr(),
+            ))
+        }
+    }
+}

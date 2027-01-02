@@ -19,6 +19,7 @@ namespace doclang::native::structure
   };
   struct work
   {
+    std::size_t builds = 0, copied = 0, components = 0, changed_members = 0, changed_references = 0;
     std::size_t nodes = 0, heads = 0, memberships = 0, references = 0, steps = 0, path_bytes = 0;
   };
   struct address

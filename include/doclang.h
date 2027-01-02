@@ -943,6 +943,67 @@ extern "C"
                                                size_t index, dclg_thread_target* out);
   DCLG_API void dclg_thread_info_release(dclg_thread_info* info);
 
+  /* XML structural edits. NULL options mean exact UTF-8, immediate commit, no inverse.
+     Zero-initialize the options and set struct_size to sizeof(dclg_structure_options). */
+  typedef struct dclg_structure_options
+  {
+    size_t struct_size, expected_revision;
+    uint8_t has_expected_revision, keep_inverse, reserialize, preview, strict, repair;
+  } dclg_structure_options;
+  typedef struct dclg_structure_edit dclg_structure_edit;
+  typedef struct dclg_structure_edit_view
+  {
+    size_t revision_before, revision_after;
+    uint8_t changed, preview, has_inverse;
+    dclg_span thread_id, conflict;
+    size_t affected_count, group_count, part_count, inserted_count, removed_count, member_count,
+        incoming_count;
+  } dclg_structure_edit_view;
+#define DCLG_EDIT_THREAD_IDS 1
+#define DCLG_EDIT_GROUP_PATHS 2
+#define DCLG_EDIT_ARCHIVE_PARTS 3
+#define DCLG_EDIT_INSERTED 4
+#define DCLG_EDIT_REMOVED 5
+#define DCLG_EDIT_CONFLICT_MEMBERS 6
+#define DCLG_EDIT_CONFLICT_XREFS 7
+  /* An unresolved merge or a dangling-reference conflict returns OK with a nonempty
+     conflict, changed=0 and the implicated members/xrefs. No revision is consumed. */
+  DCLG_API dclg_status dclg_structure_edit_get(const dclg_structure_edit* edit,
+                                               dclg_structure_edit_view* out);
+  /* Select DCLG_EDIT_*. Each returned string is an owned buffer. is_virtual may be NULL. */
+  DCLG_API dclg_status dclg_structure_edit_at(const dclg_structure_edit* edit, uint32_t field,
+                                              size_t index, uint8_t* is_virtual, dclg_buffer** out);
+  /* A removed target returns OK with a NULL output. */
+  DCLG_API dclg_status dclg_structure_edit_translate(const dclg_structure_edit* edit,
+                                                     dclg_thread_target target, dclg_buffer** out);
+  DCLG_API void dclg_structure_edit_release(dclg_structure_edit* edit);
+  DCLG_API dclg_status dclg_document_undo_structure(dclg_document* doc,
+                                                    const dclg_structure_edit* edit);
+  DCLG_API dclg_status dclg_document_set_thread_id(dclg_document* doc, dclg_thread_target target,
+                                                   dclg_span id,
+                                                   const dclg_structure_options* options,
+                                                   dclg_structure_edit** out);
+  DCLG_API dclg_status dclg_document_clear_thread(dclg_document* doc, dclg_thread_target target,
+                                                  const dclg_structure_options* options,
+                                                  dclg_structure_edit** out);
+  DCLG_API dclg_status dclg_document_set_xref(dclg_document* doc, dclg_thread_target target,
+                                              dclg_span id, const dclg_structure_options* options,
+                                              dclg_structure_edit** out);
+  DCLG_API dclg_status dclg_document_clear_xref(dclg_document* doc, dclg_thread_target target,
+                                                const dclg_structure_options* options,
+                                                dclg_structure_edit** out);
+  DCLG_API dclg_status dclg_document_connect(dclg_document* doc, const dclg_thread_target* targets,
+                                             size_t count, const dclg_span* merge_into,
+                                             const dclg_structure_options* options,
+                                             dclg_structure_edit** out);
+  DCLG_API dclg_status dclg_document_rename_thread(dclg_document* doc, dclg_span old_id,
+                                                   dclg_span new_id,
+                                                   const dclg_structure_options* options,
+                                                   dclg_structure_edit** out);
+  DCLG_API dclg_status dclg_document_delete_thread(dclg_document* doc, dclg_span id,
+                                                   const dclg_structure_options* options,
+                                                   dclg_structure_edit** out);
+
 #ifdef __cplusplus
 }
 #endif

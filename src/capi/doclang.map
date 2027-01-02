@@ -16,7 +16,11 @@
     dclg_document_at;
     dclg_document_bounding_box;
     dclg_document_children;
+    dclg_document_clear_thread;
+    dclg_document_clear_xref;
+    dclg_document_connect;
     dclg_document_create;
+    dclg_document_delete_thread;
     dclg_document_element_head;
     dclg_document_elements;
     dclg_document_empty;
@@ -36,6 +40,7 @@
     dclg_document_quad;
     dclg_document_read_xml;
     dclg_document_release;
+    dclg_document_rename_thread;
     dclg_document_replace;
     dclg_document_retain;
     dclg_document_revision;
@@ -45,9 +50,12 @@
     dclg_document_set_picture_classification;
     dclg_document_set_picture_tabular;
     dclg_document_set_quad;
+    dclg_document_set_thread_id;
+    dclg_document_set_xref;
     dclg_document_thread_ids;
     dclg_document_thread_info;
     dclg_document_undo;
+    dclg_document_undo_structure;
     dclg_document_valid;
     dclg_document_validate;
     dclg_document_validate_with;
@@ -153,6 +161,10 @@
     dclg_strings_get;
     dclg_strings_release;
     dclg_strings_size;
+    dclg_structure_edit_at;
+    dclg_structure_edit_get;
+    dclg_structure_edit_release;
+    dclg_structure_edit_translate;
     dclg_table_append_to_cell;
     dclg_table_clear_cell;
     dclg_table_column_count;

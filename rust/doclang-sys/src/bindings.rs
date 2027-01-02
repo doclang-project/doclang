@@ -129,6 +129,13 @@ pub const DCLG_TOC_WITH_TABLES: u32 = 1;
 pub const DCLG_TOC_WITH_PICTURES: u32 = 2;
 pub const DCLG_TOC_FORCE: u32 = 4;
 pub const DCLG_TOC_WITH_NESTED: u32 = 8;
+pub const DCLG_EDIT_THREAD_IDS: u32 = 1;
+pub const DCLG_EDIT_GROUP_PATHS: u32 = 2;
+pub const DCLG_EDIT_ARCHIVE_PARTS: u32 = 3;
+pub const DCLG_EDIT_INSERTED: u32 = 4;
+pub const DCLG_EDIT_REMOVED: u32 = 5;
+pub const DCLG_EDIT_CONFLICT_MEMBERS: u32 = 6;
+pub const DCLG_EDIT_CONFLICT_XREFS: u32 = 7;
 pub type dclg_status = i32;
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
@@ -1996,4 +2003,131 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     pub fn dclg_thread_info_release(info: *mut dclg_thread_info);
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_structure_options {
+    pub struct_size: usize,
+    pub expected_revision: usize,
+    pub has_expected_revision: u8,
+    pub keep_inverse: u8,
+    pub reserialize: u8,
+    pub preview: u8,
+    pub strict: u8,
+    pub repair: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_structure_edit {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_structure_edit_view {
+    pub revision_before: usize,
+    pub revision_after: usize,
+    pub changed: u8,
+    pub preview: u8,
+    pub has_inverse: u8,
+    pub thread_id: dclg_span,
+    pub conflict: dclg_span,
+    pub affected_count: usize,
+    pub group_count: usize,
+    pub part_count: usize,
+    pub inserted_count: usize,
+    pub removed_count: usize,
+    pub member_count: usize,
+    pub incoming_count: usize,
+}
+unsafe extern "C" {
+    pub fn dclg_structure_edit_get(
+        edit: *const dclg_structure_edit,
+        out: *mut dclg_structure_edit_view,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_structure_edit_at(
+        edit: *const dclg_structure_edit,
+        field: u32,
+        index: usize,
+        is_virtual: *mut u8,
+        out: *mut *mut dclg_buffer,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_structure_edit_translate(
+        edit: *const dclg_structure_edit,
+        target: dclg_thread_target,
+        out: *mut *mut dclg_buffer,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_structure_edit_release(edit: *mut dclg_structure_edit);
+}
+unsafe extern "C" {
+    pub fn dclg_document_undo_structure(
+        doc: *mut dclg_document,
+        edit: *const dclg_structure_edit,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_set_thread_id(
+        doc: *mut dclg_document,
+        target: dclg_thread_target,
+        id: dclg_span,
+        options: *const dclg_structure_options,
+        out: *mut *mut dclg_structure_edit,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_clear_thread(
+        doc: *mut dclg_document,
+        target: dclg_thread_target,
+        options: *const dclg_structure_options,
+        out: *mut *mut dclg_structure_edit,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_set_xref(
+        doc: *mut dclg_document,
+        target: dclg_thread_target,
+        id: dclg_span,
+        options: *const dclg_structure_options,
+        out: *mut *mut dclg_structure_edit,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_clear_xref(
+        doc: *mut dclg_document,
+        target: dclg_thread_target,
+        options: *const dclg_structure_options,
+        out: *mut *mut dclg_structure_edit,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_connect(
+        doc: *mut dclg_document,
+        targets: *const dclg_thread_target,
+        count: usize,
+        merge_into: *const dclg_span,
+        options: *const dclg_structure_options,
+        out: *mut *mut dclg_structure_edit,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_rename_thread(
+        doc: *mut dclg_document,
+        old_id: dclg_span,
+        new_id: dclg_span,
+        options: *const dclg_structure_options,
+        out: *mut *mut dclg_structure_edit,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_delete_thread(
+        doc: *mut dclg_document,
+        id: dclg_span,
+        options: *const dclg_structure_options,
+        out: *mut *mut dclg_structure_edit,
+    ) -> dclg_status;
 }

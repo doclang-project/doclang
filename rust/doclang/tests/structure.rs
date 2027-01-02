@@ -30,3 +30,35 @@ fn inventory() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn component_edits() -> Result<()> {
+    let xml = fixture("merge");
+    let doc = DoclangDocument::from_xml(&xml)?;
+    let (a, c) = ("/doclang[1]/text[1]", "/doclang[1]/text[3]");
+    let selection = [a.into(), c.into()];
+    let opts = StructureOptions {
+        keep_inverse: true,
+        ..Default::default()
+    };
+    let conflict = doc.connect(&selection, None, opts)?;
+    assert!(!conflict.changed && !conflict.conflict.is_empty());
+    assert_eq!(conflict.members()?.len(), 4);
+    assert_eq!(conflict.incoming()?.len(), 1);
+    let joined = doc.connect(&selection, Some("8"), opts)?;
+    assert_eq!(joined.affected_ids, ["8", "12"]);
+    assert_eq!(joined.translate(c)?.as_deref(), Some(c));
+    assert_eq!(doc.thread_info(8)?.members.len(), 4);
+    doc.undo_structure(&joined)?;
+    assert_eq!(doc.xml()?, xml);
+    assert!(doc.undo_structure(&joined).is_err());
+    doc.clear_thread(a, opts)?;
+    let join = doc.set_thread_id(a, 35, opts)?;
+    assert_eq!(join.inserted_paths()?.len(), 1);
+    doc.set_xref(a, 12, opts)?;
+    doc.rename_thread(12, 14, opts)?;
+    assert_eq!(doc.thread_info(14)?.incoming.len(), 2);
+    doc.clear_xref(a, opts)?;
+    assert_eq!(doc.delete_thread(35, opts)?.removed_paths()?.len(), 1);
+    Ok(())
+}

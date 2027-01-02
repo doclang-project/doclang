@@ -1237,6 +1237,137 @@ namespace doclang
     std::vector<ThreadTarget> members, incoming;
   };
 
+  struct StructureOptions
+  {
+    std::optional<std::size_t> expected_revision;
+    bool keep_inverse = false, exact = true, preview = false, strict = false, repair = false;
+  };
+  namespace detail
+  {
+    inline dclg_thread_target thread_target(const ThreadTarget& target)
+    {
+      return { span(target.xpath), target.is_virtual };
+    }
+    inline dclg_structure_options structure_options(StructureOptions opts)
+    {
+      return { sizeof(dclg_structure_options),
+               opts.expected_revision.value_or(0),
+               opts.expected_revision.has_value(),
+               opts.keep_inverse,
+               !opts.exact,
+               opts.preview,
+               opts.strict,
+               opts.repair };
+    }
+  }
+  class StructureEdit
+  {
+  public:
+
+    /* summary */
+    std::size_t revision_before = 0, revision_after = 0;
+    bool changed = false, preview = false, has_inverse = false;
+    std::string thread_id, conflict;
+
+    /* lists and path translation */
+    std::vector<std::string> affected_ids() const;
+    std::vector<std::string> group_paths() const;
+    std::vector<std::string> affected_parts() const;
+    std::vector<std::string> inserted_paths() const;
+    std::vector<std::string> removed_paths() const;
+    std::vector<ThreadTarget> members() const;
+    std::vector<ThreadTarget> incoming() const;
+    std::optional<std::string> translate(const ThreadTarget& target) const;
+
+  private:
+
+    friend class DoclangDocument;
+    explicit StructureEdit(dclg_structure_edit* raw);
+    std::vector<std::string> strings(std::uint32_t field, std::size_t count) const;
+    std::vector<ThreadTarget> targets(std::uint32_t field, std::size_t count) const;
+
+  private:
+
+    detail::Owner<dclg_structure_edit, dclg_structure_edit_release> data;
+    dclg_structure_edit_view summary{};
+  };
+  inline StructureEdit::StructureEdit(dclg_structure_edit* raw) : data(raw)
+  {
+    detail::check(dclg_structure_edit_get(raw, &summary));
+    revision_before = summary.revision_before;
+    revision_after = summary.revision_after;
+    changed = summary.changed;
+    preview = summary.preview;
+    has_inverse = summary.has_inverse;
+    thread_id = detail::copy(summary.thread_id);
+    conflict = detail::copy(summary.conflict);
+  }
+  inline std::vector<std::string> StructureEdit::strings(std::uint32_t field,
+                                                         std::size_t count) const
+  {
+    std::vector<std::string> result;
+    result.reserve(count);
+    for(std::size_t i = 0; i < count; ++i)
+      {
+        dclg_buffer* raw = nullptr;
+        detail::check(dclg_structure_edit_at(data.get(), field, i, nullptr, &raw));
+        result.push_back(detail::string_result(raw));
+      }
+    return result;
+  }
+  inline std::vector<ThreadTarget> StructureEdit::targets(std::uint32_t field,
+                                                          std::size_t count) const
+  {
+    std::vector<ThreadTarget> result;
+    result.reserve(count);
+    for(std::size_t i = 0; i < count; ++i)
+      {
+        dclg_buffer* raw = nullptr;
+        std::uint8_t item = 0;
+        detail::check(dclg_structure_edit_at(data.get(), field, i, &item, &raw));
+        result.emplace_back(detail::string_result(raw), item != 0);
+      }
+    return result;
+  }
+  inline std::vector<std::string> StructureEdit::affected_ids() const
+  {
+    return strings(DCLG_EDIT_THREAD_IDS, summary.affected_count);
+  }
+  inline std::vector<std::string> StructureEdit::group_paths() const
+  {
+    return strings(DCLG_EDIT_GROUP_PATHS, summary.group_count);
+  }
+  inline std::vector<std::string> StructureEdit::affected_parts() const
+  {
+    return strings(DCLG_EDIT_ARCHIVE_PARTS, summary.part_count);
+  }
+  inline std::vector<std::string> StructureEdit::inserted_paths() const
+  {
+    return strings(DCLG_EDIT_INSERTED, summary.inserted_count);
+  }
+  inline std::vector<std::string> StructureEdit::removed_paths() const
+  {
+    return strings(DCLG_EDIT_REMOVED, summary.removed_count);
+  }
+  inline std::vector<ThreadTarget> StructureEdit::members() const
+  {
+    return targets(DCLG_EDIT_CONFLICT_MEMBERS, summary.member_count);
+  }
+  inline std::vector<ThreadTarget> StructureEdit::incoming() const
+  {
+    return targets(DCLG_EDIT_CONFLICT_XREFS, summary.incoming_count);
+  }
+  inline std::optional<std::string> StructureEdit::translate(const ThreadTarget& target) const
+  {
+    dclg_buffer* raw = nullptr;
+    detail::check(dclg_structure_edit_translate(data.get(), detail::thread_target(target), &raw));
+    if(!raw)
+      {
+        return std::nullopt;
+      }
+    return detail::string_result(raw);
+  }
+
   // Copies retain the same mutable document. Serialize calls across all aliases.
   class DoclangDocument
   {
@@ -1279,6 +1410,29 @@ namespace doclang
     std::optional<std::string> source_uri(std::string_view xpath) const;
     std::string content_layer(std::string_view xpath) const;
     std::optional<std::size_t> thread_id(std::string_view xpath) const;
+    /* structural edits */
+    StructureEdit set_thread_id(const ThreadTarget& xpath, std::string_view id,
+                                StructureOptions options = {});
+    StructureEdit set_thread_id(const ThreadTarget& xpath, std::size_t id,
+                                StructureOptions options = {});
+    StructureEdit clear_thread(const ThreadTarget& xpath, StructureOptions options = {});
+    StructureEdit set_xref(const ThreadTarget& xpath, std::string_view id,
+                           StructureOptions options = {});
+    StructureEdit set_xref(const ThreadTarget& xpath, std::size_t id,
+                           StructureOptions options = {});
+    StructureEdit clear_xref(const ThreadTarget& xpath, StructureOptions options = {});
+    StructureEdit rename_thread(std::string_view old_id, std::string_view new_id,
+                                StructureOptions options = {});
+    StructureEdit rename_thread(std::size_t old_id, std::size_t new_id,
+                                StructureOptions options = {});
+    StructureEdit delete_thread(std::string_view id, StructureOptions options = {});
+    StructureEdit delete_thread(std::size_t id, StructureOptions options = {});
+    StructureEdit connect(const std::vector<ThreadTarget>& xpaths,
+                          std::optional<std::string_view> merge_into = std::nullopt,
+                          StructureOptions options = {});
+    StructureEdit connect(const std::vector<ThreadTarget>& xpaths, std::size_t merge_into,
+                          StructureOptions options = {});
+    void undo(const StructureEdit& report);
     std::vector<std::string> thread_ids() const;
     ThreadInfo thread_info(std::string_view id) const;
     ThreadInfo thread_info(std::size_t id) const;
@@ -1770,6 +1924,102 @@ namespace doclang
   inline ThreadInfo DoclangDocument::thread_info(std::size_t id) const
   {
     return thread_info(std::to_string(id));
+  }
+  inline StructureEdit DoclangDocument::set_thread_id(const ThreadTarget& xpath,
+                                                      std::string_view id, StructureOptions options)
+  {
+    auto opts = detail::structure_options(options);
+    dclg_structure_edit* raw = nullptr;
+    detail::check(dclg_document_set_thread_id(get(), detail::thread_target(xpath), detail::span(id),
+                                              &opts, &raw));
+    return StructureEdit(raw);
+  }
+  inline StructureEdit DoclangDocument::set_thread_id(const ThreadTarget& xpath, std::size_t id,
+                                                      StructureOptions options)
+  {
+    return set_thread_id(xpath, std::to_string(id), options);
+  }
+  inline StructureEdit DoclangDocument::clear_thread(const ThreadTarget& xpath,
+                                                     StructureOptions options)
+  {
+    auto opts = detail::structure_options(options);
+    dclg_structure_edit* raw = nullptr;
+    detail::check(dclg_document_clear_thread(get(), detail::thread_target(xpath), &opts, &raw));
+    return StructureEdit(raw);
+  }
+  inline StructureEdit DoclangDocument::set_xref(const ThreadTarget& xpath, std::string_view id,
+                                                 StructureOptions options)
+  {
+    auto opts = detail::structure_options(options);
+    dclg_structure_edit* raw = nullptr;
+    detail::check(
+        dclg_document_set_xref(get(), detail::thread_target(xpath), detail::span(id), &opts, &raw));
+    return StructureEdit(raw);
+  }
+  inline StructureEdit DoclangDocument::set_xref(const ThreadTarget& xpath, std::size_t id,
+                                                 StructureOptions options)
+  {
+    return set_xref(xpath, std::to_string(id), options);
+  }
+  inline StructureEdit DoclangDocument::clear_xref(const ThreadTarget& xpath,
+                                                   StructureOptions options)
+  {
+    auto opts = detail::structure_options(options);
+    dclg_structure_edit* raw = nullptr;
+    detail::check(dclg_document_clear_xref(get(), detail::thread_target(xpath), &opts, &raw));
+    return StructureEdit(raw);
+  }
+  inline StructureEdit DoclangDocument::rename_thread(std::string_view old_id,
+                                                      std::string_view new_id,
+                                                      StructureOptions options)
+  {
+    auto opts = detail::structure_options(options);
+    dclg_structure_edit* raw = nullptr;
+    detail::check(dclg_document_rename_thread(get(), detail::span(old_id), detail::span(new_id),
+                                              &opts, &raw));
+    return StructureEdit(raw);
+  }
+  inline StructureEdit DoclangDocument::rename_thread(std::size_t old_id, std::size_t new_id,
+                                                      StructureOptions options)
+  {
+    return rename_thread(std::to_string(old_id), std::to_string(new_id), options);
+  }
+  inline StructureEdit DoclangDocument::delete_thread(std::string_view id, StructureOptions options)
+  {
+    auto opts = detail::structure_options(options);
+    dclg_structure_edit* raw = nullptr;
+    detail::check(dclg_document_delete_thread(get(), detail::span(id), &opts, &raw));
+    return StructureEdit(raw);
+  }
+  inline StructureEdit DoclangDocument::delete_thread(std::size_t id, StructureOptions options)
+  {
+    return delete_thread(std::to_string(id), options);
+  }
+  inline StructureEdit DoclangDocument::connect(const std::vector<ThreadTarget>& xpaths,
+                                                std::optional<std::string_view> merge_into,
+                                                StructureOptions options)
+  {
+    std::vector<dclg_thread_target> targets;
+    targets.reserve(xpaths.size());
+    for(const auto& entry : xpaths)
+      {
+        targets.push_back(detail::thread_target(entry));
+      }
+    auto id = detail::span(merge_into.value_or(""));
+    auto opts = detail::structure_options(options);
+    dclg_structure_edit* raw = nullptr;
+    detail::check(dclg_document_connect(get(), targets.data(), targets.size(),
+                                        merge_into ? &id : nullptr, &opts, &raw));
+    return StructureEdit(raw);
+  }
+  inline StructureEdit DoclangDocument::connect(const std::vector<ThreadTarget>& xpaths,
+                                                std::size_t merge_into, StructureOptions options)
+  {
+    return connect(xpaths, std::to_string(merge_into), options);
+  }
+  inline void DoclangDocument::undo(const StructureEdit& report)
+  {
+    detail::check(dclg_document_undo_structure(get(), report.data.get()));
   }
   inline void DoclangDocument::set_label(std::string_view xpath,
                                          std::optional<std::string_view> value)

@@ -1,4 +1,4 @@
-#include <doclang/structure/inventory.h>
+#include <doclang/structure/threads.h>
 #include "spec_cases.h"
 
 using namespace doclang::native;
@@ -45,6 +45,25 @@ namespace
           }
       }
   }
+  void diagnostics()
+  {
+    for(size_t count : { 128, 256, 512 })
+      {
+        std::string body;
+        for(size_t i = 0; i < count; ++i)
+          {
+            body += "<text><xref thread_id='1'/>A</text>";
+          }
+        dclg_document doc;
+        CHECK(doc.read(document(body)));
+        validation_detail::rule_counts work;
+        auto issues = validate_schematron(doc.xml(), true, default_doclang_version, &work);
+        CHECK(issues.size() == count);
+        CHECK(issues.back().location == "/doclang[1]/text[" + std::to_string(count) + "]/xref[1]");
+        CHECK(work.elements == count * 2 + 1 && work.siblings == count * 2
+              && work.diagnostic_steps == count * 3);
+      }
+  }
   void many_threads()
   {
     for(size_t count : { 128, 256, 512 })
@@ -69,6 +88,40 @@ namespace
             CHECK(component.members.size() == 1 && component.incoming.size() == 1);
           }
         CHECK(counts.nodes == 4 * count + 1 && counts.path_bytes == 0);
+      }
+  }
+  void merge_scaling()
+  {
+    for(std::size_t n : { 64, 128, 256 })
+      {
+        std::string body;
+        for(std::size_t i = 1; i <= n; ++i)
+          {
+            auto id = std::to_string(i);
+            body += "<text><thread thread_id='" + id + "'/>A</text><text><xref thread_id='" + id
+                    + "'/>X</text>";
+          }
+        dclg_document doc;
+        const auto original = document(body);
+        CHECK(doc.read(original));
+        structure::work counts;
+        structure::transaction tx(doc, { .keep_inverse = true, .stats = &counts });
+        std::vector<structure::target> selected;
+        for(std::size_t i = n; i; --i)
+          {
+            auto id = tx.tree.paths->resolve("/doclang[1]/text[" + std::to_string(2 * i - 1) + "]",
+                                             &counts);
+            selected.push_back({ id });
+            selected.push_back({ id });
+          }
+        structure::connect(tx, selected, "1");
+        auto report = tx.finish();
+        CHECK(counts.steps == 2 * n && counts.components == n - 1);
+        CHECK(counts.changed_members == n - 1 && counts.changed_references == n - 1);
+        CHECK(counts.builds == 1 && counts.copied == doc.raw().size());
+        CHECK(doc.threads().ids.size() == 1 && doc.threads().groups.at("1").members.size() == n);
+        structure::transaction::undo(doc, report);
+        CHECK(doc.raw() == original);
       }
   }
   void scaling()
@@ -107,5 +160,7 @@ int main()
   return test_support::run({ { "structure fixtures", fixtures },
                              { "inventory", inventory_cases },
                              { "many threads", many_threads },
+                             { "diagnostics", diagnostics },
+                             { "whole component merge", merge_scaling },
                              { "bulk resolution", scaling } });
 }
