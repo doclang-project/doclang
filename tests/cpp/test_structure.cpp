@@ -1,4 +1,5 @@
 #include <doclang/structure/threads.h>
+#include <doclang/structure/archive.h>
 #include "spec_cases.h"
 
 using namespace doclang::native;
@@ -124,6 +125,41 @@ namespace
         CHECK(doc.raw() == original);
       }
   }
+  void identity_translation()
+  {
+    for(std::size_t n : { 64, 128, 256 })
+      {
+        dclx_document doc;
+        CHECK(doc.read_xml(document(
+            "<heading>A</heading><text>same</text><heading>B</heading><text>same</text>")));
+        auto path = std::string("/doclang[1]/heading[1]");
+        std::vector<base_property> properties;
+        for(size_t i = 0; i < n; ++i)
+          {
+            properties.emplace_back("topic", path, std::to_string(i), .5f);
+          }
+        doc.edit_properties().set(std::move(properties), doc.generation());
+        dclg_document toc;
+        CHECK(toc.read(document("<heading level='4'><href uri='" + navigation::target_uri(path)
+                                + "'/>Curated</heading>")));
+        CHECK(doc.set(dclx_role::TABLE_OF_CONTENTS, toc));
+        structure::work stats;
+        structure::transaction tx(doc, { .keep_inverse = true, .stats = &stats });
+        auto start = tx.range(2).begin, end = tx.range(3).end;
+        tx.patch(start, start, "<group>", 1);
+        tx.patch(end, end, "</group>");
+        auto report = structure::finish(tx, &doc);
+        auto moved = std::string("/doclang[1]/group[1]/heading[1]");
+        CHECK(report.translate(path) == moved);
+        CHECK(stats.steps == 2 * (n + 1));
+        CHECK(doc.at(path, "text") == "B" && doc.at(moved, "text") == "A");
+        CHECK(doc.get_properties().at(n - 1).get_xpath() == moved);
+        CHECK(doc.get_toc().value()->raw().find(navigation::target_uri(moved))
+              != std::string::npos);
+        report.archive_inverse->undo(doc, report);
+        CHECK(doc.get_properties().front().get_xpath() == path);
+      }
+  }
   void scaling()
   {
     for(size_t n : { 256, 512, 1024 })
@@ -162,5 +198,6 @@ int main()
                              { "many threads", many_threads },
                              { "diagnostics", diagnostics },
                              { "whole component merge", merge_scaling },
+                             { "archive identity", identity_translation },
                              { "bulk resolution", scaling } });
 }

@@ -11,6 +11,7 @@ namespace doclang::native::structure
     bool keep_inverse = false, exact = true, preview = false, strict = false, repair = false;
     work* stats = nullptr;
   };
+  class archive_update;
   struct edit_result
   {
     /* lookup */
@@ -26,6 +27,7 @@ namespace doclang::native::structure
     std::vector<node_id> inserted, removed, translated;
     std::shared_ptr<const addresses> original_paths, final_paths;
     std::optional<std::string> inverse;
+    std::shared_ptr<archive_update> archive_inverse;
   };
   inline std::optional<std::string> edit_result::translate(std::string_view path, bool item) const
   {

@@ -62,3 +62,34 @@ fn component_edits() -> Result<()> {
     assert_eq!(doc.delete_thread(35, opts)?.removed_paths()?.len(), 1);
     Ok(())
 }
+
+#[test]
+fn archive_alias_keeps_reviewed_paths() -> Result<()> {
+    let mut archive = DoclangXDocument::from_xml(&fixture("threads"))?;
+    let a = "/doclang[1]/text[1]";
+    let c = "/doclang[1]/text[3]";
+    let original = PropertyRecord {
+        type_: "topic".into(),
+        xpath: a.into(),
+        label: "one".into(),
+        confidence: 0.5,
+    };
+    archive.append_property(&original)?;
+    let alias = archive.document().clone();
+    let report = alias.connect(
+        &[a.into(), c.into()],
+        None,
+        StructureOptions {
+            keep_inverse: true,
+            ..Default::default()
+        },
+    )?;
+    assert!(!archive.annotations_stale()?);
+    let bytes = archive.write_bytes(Default::default())?;
+    let mut copy = DoclangXDocument::new()?;
+    copy.read_bytes(bytes.as_bytes(), None)?;
+    assert_eq!(copy.properties()?, std::slice::from_ref(&original));
+    archive.update_property(0, &original)?;
+    assert!(alias.undo_structure(&report).is_err());
+    Ok(())
+}

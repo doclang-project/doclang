@@ -95,6 +95,41 @@ namespace doclang::native
     return true;
   }
 
+  inline bool decode_toc_uri(std::string_view uri, std::string& xpath, std::string& error)
+  {
+    if(uri.empty() or uri.front() != '#')
+      {
+        error = TOC_DCLG + " heading href must be an encoded XPath fragment";
+        return false;
+      }
+    xpath.clear();
+    for(std::size_t i = 1; i < uri.size(); ++i)
+      {
+        if(uri[i] == '%' and i + 2 < uri.size()
+           and std::isxdigit(static_cast<unsigned char>(uri[i + 1]))
+           and std::isxdigit(static_cast<unsigned char>(uri[i + 2])))
+          {
+            const auto digit = [](char value) {
+              return value >= '0' and value <= '9'   ? value - '0'
+                     : value >= 'A' and value <= 'F' ? value - 'A' + 10
+                                                     : value - 'a' + 10;
+            };
+            xpath += static_cast<char>(digit(uri[i + 1]) * 16 + digit(uri[i + 2]));
+            i += 2;
+          }
+        else if(navigation::unreserved(static_cast<unsigned char>(uri[i])))
+          {
+            xpath += uri[i];
+          }
+        else
+          {
+            error = TOC_DCLG + " heading href must be a percent-encoded XPath fragment";
+            return false;
+          }
+      }
+    return true;
+  }
+
   inline bool validate_toc_targets(const dclx_document& document, const dclg_document& sidecar,
                                    std::string& error)
   {
@@ -102,35 +137,10 @@ namespace doclang::native
     for(const auto heading : sidecar.root().children("heading"))
       {
         const std::string uri = heading.child("href").attribute("uri").value();
-        if(uri.empty() or uri.front() != '#')
-          {
-            error = TOC_DCLG + " heading href must be an encoded XPath fragment";
-            return false;
-          }
         std::string xpath;
-        for(std::size_t i = 1; i < uri.size(); ++i)
+        if(!decode_toc_uri(uri, xpath, error))
           {
-            if(uri[i] == '%' and i + 2 < uri.size()
-               and std::isxdigit(static_cast<unsigned char>(uri[i + 1]))
-               and std::isxdigit(static_cast<unsigned char>(uri[i + 2])))
-              {
-                const auto digit = [](char value) {
-                  return value >= '0' and value <= '9'   ? value - '0'
-                         : value >= 'A' and value <= 'F' ? value - 'A' + 10
-                                                         : value - 'a' + 10;
-                };
-                xpath += static_cast<char>(digit(uri[i + 1]) * 16 + digit(uri[i + 2]));
-                i += 2;
-              }
-            else if(navigation::unreserved(static_cast<unsigned char>(uri[i])))
-              {
-                xpath += uri[i];
-              }
-            else
-              {
-                error = TOC_DCLG + " heading href must be a percent-encoded XPath fragment";
-                return false;
-              }
+            return false;
           }
         pending.insert(std::move(xpath));
       }

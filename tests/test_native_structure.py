@@ -1,11 +1,12 @@
 """Shared witnesses for structural editing, including independent file validation."""
 
 from pathlib import Path
+from urllib.parse import quote
 from xml.etree import ElementTree
 
 import pytest
 
-from doclang import DoclangDocument, DoclangXDocument, ThreadTarget, ValidationError, validate
+from doclang import DoclangDocument, DoclangXDocument, DocLangXDocumentRole, ThreadTarget, ValidationError, validate
 
 HERE = Path(__file__).parent / "conformance"
 CASES = {
@@ -208,3 +209,107 @@ def test_thread_validation_and_encoding() -> None:
     assert result.changed and doc.thread_id(C) == 8
     doc.undo(result)
     assert doc.xml_bytes() == data
+
+
+TOC = DocLangXDocumentRole.TABLE_OF_CONTENTS
+SUMMARY = DocLangXDocumentRole.SUMMARY
+
+
+def annotate(doc: DoclangXDocument, xpath: str) -> None:
+    href = "#" + quote(xpath, safe="")
+    toc = DoclangDocument(f'<doclang version="0.12"><heading level="4"><href uri="{href}"/>Curated</heading></doclang>')
+    assert doc.set(TOC, toc)
+    doc.set_properties([{"type": "topic", "label": "label", "xpath": xpath, "confidence": 0.25}])
+    doc.set_instances(
+        [
+            {
+                "type": "token",
+                "subtype": "term",
+                "xpath": xpath,
+                "conf": 0.5,
+                "ehash": 2**60 + 1,
+                "ihash": 2**61 + 3,
+                "char_i": 0,
+                "char_j": 0,
+                "name": "name",
+                "original": "",
+            }
+        ]
+    )
+
+
+def toc_xml(doc: DoclangXDocument) -> str:
+    toc = doc.get(TOC)
+    assert toc is not None
+    return toc.xml()
+
+
+def test_archive_translation_and_undo() -> None:
+    doc = DoclangXDocument(
+        '<doclang version="0.12"><list><ldiv/><thread thread_id="1"/>A<ldiv/><thread thread_id="2"/>B</list></doclang>'
+    )
+    before, after = (f"{ROOT}/list[1]/thread[{i}]" for i in (2, 1))
+    target = doc.thread_info(1).members[0]
+    annotate(doc, before)
+    original = doc.xml_bytes(), doc.properties(), doc.instances(), toc_xml(doc)
+    preview = doc.clear_thread(target, preview=True)
+    assert preview.translate(before) == after
+    assert original == (doc.xml_bytes(), doc.properties(), doc.instances(), toc_xml(doc))
+    edit = doc.clear_thread(target, keep_inverse=True)
+    assert edit.affected_parts == [
+        "document.xml",
+        "annotations/properties.csv",
+        "annotations/instances.csv",
+        "annotations/toc.dclg",
+    ]
+    assert not doc.annotations_stale() and not doc.sidecars_stale()
+    copy = DoclangXDocument()
+    assert copy.read_bytes(doc.write_bytes())
+    assert copy.properties() == [dict(original[1][0], xpath=after)]
+    assert copy.instances() == [dict(original[2][0], xpath=after)]
+    assert toc_xml(copy) == original[3].replace(quote(before, safe=""), quote(after, safe=""))
+    doc.undo(edit)
+    assert original == (doc.xml_bytes(), doc.properties(), doc.instances(), toc_xml(doc))
+    assert not doc.annotations_stale() and not doc.sidecars_stale()
+
+
+@pytest.mark.parametrize("part", ["properties", "instances", "toc"])
+def test_archive_inverse_detects_independent_changes(part: str) -> None:
+    doc = DoclangXDocument(fixture("threads"))
+    annotate(doc, A)
+    edit = doc.connect([A, C], keep_inverse=True)
+    if part == "properties":
+        doc.set_properties(doc.properties())
+    elif part == "instances":
+        doc.set_instances(doc.instances())
+    else:
+        assert doc.create_toc(force=True)
+    with pytest.raises(ValueError, match="independent"):
+        doc.undo(edit)
+    assert doc.thread_id(C) == 8
+
+
+def test_archive_rejected_edit_preserves_state() -> None:
+    doc = DoclangXDocument(fixture("threads"))
+    annotate(doc, A + "/thread[1]")
+    before = doc.xml_bytes(), doc.revision(), doc.properties(), doc.instances(), toc_xml(doc)
+    with pytest.raises(ValueError, match=r"properties\.csv row 1"):
+        doc.clear_thread(A)
+    assert before == (doc.xml_bytes(), doc.revision(), doc.properties(), doc.instances(), toc_xml(doc))
+    doc.set_label(C, "body")
+    with pytest.raises(ValueError, match="stale"):
+        doc.connect([A, C])
+    assert doc.annotations_stale() and doc.sidecars_stale()
+    assert doc.thread_id(C) is None
+
+
+def test_archive_review_scope() -> None:
+    doc = DoclangXDocument(fixture("threads"))
+    annotate(doc, B)
+    assert doc.set(SUMMARY, DoclangDocument(fixture("flat")))
+    doc.set_entities([{"type": "term", "subtype": "name", "name": "A", "ehash": 1, "count": 1}])
+    edit = doc.connect([A, C], keep_inverse=True)
+    assert doc.annotations_stale() and doc.sidecars_stale()
+    assert edit.affected_parts == ["document.xml"]
+    doc.undo(edit)
+    assert not doc.annotations_stale() and not doc.sidecars_stale()

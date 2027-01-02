@@ -1,6 +1,30 @@
 #include "check.h"
+static int edit_archive(void)
+{
+  dclx_document* archive = NULL;
+  dclg_structure_edit* report = NULL;
+  dclg_structure_options opts = { 0 };
+  dclg_thread_target member = { span("/doclang[1]/heading[1]"), 0 };
+  dclg_buffer* saved = NULL;
+  uint8_t created = 0;
+  const char* xml = "<doclang version='0.12'><heading>A</heading></doclang>";
+  opts.struct_size = sizeof(opts);
+  opts.keep_inverse = 1;
+  CHECK(dclx_document_create(DCLG_ABI_VERSION, DCLG_VERSION_MAJOR, DCLG_VERSION_MINOR, &archive)
+        == DCLG_OK);
+  CHECK(dclg_document_read_xml(archive, xml, strlen(xml)) == DCLG_OK);
+  CHECK(dclx_document_create_toc(archive, 0, &created) == DCLG_OK && created);
+  CHECK(dclg_document_set_thread_id(archive, member, span("8"), &opts, &report) == DCLG_OK);
+  CHECK(dclx_document_write_bytes(archive, 0, &saved) == DCLG_OK);
+  dclg_buffer_release(saved);
+  CHECK(dclg_document_undo_structure(archive, report) == DCLG_OK);
+  dclg_structure_edit_release(report);
+  dclg_document_release(archive);
+  return 0;
+}
 int main(void)
 {
+  CHECK(edit_archive() == 0);
   dclx_document* dclx = NULL;
   dclg_document* document = NULL;
   dclg_buffer *source = NULL, *mime = NULL, *archive = NULL, *part = NULL;

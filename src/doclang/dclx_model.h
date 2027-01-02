@@ -27,6 +27,11 @@
 namespace doclang::native
 {
 
+  namespace structure
+  {
+    class archive_update;
+  }
+
   // Keep the review generation with its own table. Replacing one table cannot
   // acknowledge stale rows in any of the other three.
   template <typename Row> class annotation_table
@@ -38,6 +43,7 @@ namespace doclang::native
     std::vector<Row>& rows();
     const std::vector<Row>& rows() const;
     bool changed() const;
+    std::size_t revision() const;
     void loaded();
     void reset();
     bool stale(std::size_t generation) const;
@@ -53,6 +59,7 @@ namespace doclang::native
 
     std::shared_ptr<std::vector<Row>> values = std::make_shared<std::vector<Row>>();
     std::size_t reviewed = 0;
+    std::size_t mutation = 0;
     bool modified = false;
   };
 
@@ -63,12 +70,17 @@ namespace doclang::native
   }
   template <typename Row> std::vector<Row>& annotation_table<Row>::rows()
   {
+    ++mutation;
     modified = true;
     return *values;
   }
   template <typename Row> const std::vector<Row>& annotation_table<Row>::rows() const
   {
     return *values;
+  }
+  template <typename Row> std::size_t annotation_table<Row>::revision() const
+  {
+    return mutation;
   }
   template <typename Row> bool annotation_table<Row>::changed() const
   {
@@ -80,6 +92,7 @@ namespace doclang::native
   }
   template <typename Row> void annotation_table<Row>::reset()
   {
+    ++mutation;
     values->clear();
     modified = false;
   }
@@ -95,12 +108,14 @@ namespace doclang::native
   void annotation_table<Row>::set(std::vector<Row> rows, std::size_t generation)
   {
     *values = std::move(rows);
+    ++mutation;
     modified = true;
     review(generation);
   }
   template <typename Row> void annotation_table<Row>::append(Row value, std::size_t generation)
   {
     values->push_back(std::move(value));
+    ++mutation;
     modified = true;
     if(values->size() == 1)
       {
@@ -111,6 +126,7 @@ namespace doclang::native
   void annotation_table<Row>::update(std::size_t index, Row value, std::size_t generation)
   {
     values->at(index) = std::move(value);
+    ++mutation;
     modified = true;
     if(values->size() == 1)
       {
@@ -124,6 +140,7 @@ namespace doclang::native
         throw std::out_of_range("annotation row index out of range");
       }
     values->erase(values->begin() + index);
+    ++mutation;
     modified = true;
   }
 
@@ -254,6 +271,7 @@ namespace doclang::native
 
   private:
 
+    friend class structure::archive_update;
     /* write checks and state */
     void reset_generations();
     bool can_write(bool allow_stale_annotations, bool allow_stale_sidecars);

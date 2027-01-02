@@ -270,7 +270,7 @@ Each [companion role](../../spec.md#derived-doclang-documents) holds one DCLG do
 | [`Role::concepts`](../../include/doclang.hpp#L2369) | [`concepts.dclg`](../../src/doclang/annotations.h#L35) | A concept outline, for example a heading for each term. |
 | [`Role::references`](../../include/doclang.hpp#L2370) | [`references.dclg`](../../src/doclang/annotations.h#L32) | Bibliographic entries as DCLG. Only this path defines the references role. |
 
-The [TOC fragment](../../spec.md#table-of-contents) below encodes `/doclang[1]/text[1]`. Prefix the percent-encoded XPath with `#`. The [target check](../../src/doclang/annotations.h#L98) resolves it against the main XML when you attach the TOC and when you write the archive.
+The [TOC fragment](../../spec.md#table-of-contents) below encodes `/doclang[1]/text[1]`. Prefix the percent-encoded XPath with `#`. The [target check](../../src/doclang/annotations.h#L133) resolves it against the main XML when you attach the TOC and when you write the archive.
 
 ```cpp
 #include <doclang.hpp>
@@ -418,11 +418,11 @@ int main() {
 }
 ```
 
-Update related records together. Changing or deleting one row leaves other tables as supplied. Without an entity table, the reader groups instances by type, subtype, full name and the original `ehash` on demand. Clearing the entity table explicitly or deleting its last row [preserves an empty table](../../src/doclang/dclx_model.h#L633), even across repeated saves.
+Update related records together. Changing or deleting one row leaves other tables as supplied. Without an entity table, the reader groups instances by type, subtype, full name and the original `ehash` on demand. Clearing the entity table explicitly or deleting its last row [preserves an empty table](../../src/doclang/dclx_model.h#L651), even across repeated saves.
 
 ### Refresh annotations after changing the XML
 
-An XML edit can invalidate XPaths and character offsets. Review the full list for each affected table, correct it and use its whole-table setter. The [stale check](../../src/doclang/dclx_model.h#L641) tracks each nonempty table separately. Editing one row in a multi-row table leaves its previous review status in place. If you change an ID, update its references before saving. Companion documents have a [separate review step](#save-after-edits).
+An XML edit can invalidate XPaths and character offsets. Review the full list for each affected table, correct it and use its whole-table setter. The [stale check](../../src/doclang/dclx_model.h#L659) tracks each nonempty table separately. Editing one row in a multi-row table leaves its previous review status in place. If you change an ID, update its references before saving. Companion documents have a [separate review step](#save-after-edits).
 
 ## Query annotation tables
 
@@ -430,11 +430,11 @@ Read [annotations.dclx](../../tests/conformance/annotations.dclx) to reproduce t
 
 The [DCLX writer](../../src/doclang/io/writer.h) serializes only explicitly edited tables, including headers for empty tables. It also writes attached DCLG companions and omits cleared roles. To check whether a table has rows, inspect the counts in the overview or use the reader for that table.
 
-The [CSV reader](../../src/doclang/annotations.h#L397) expects the headers in their declared order, finite scores and unsigned decimal hashes. [Loading the archive](../../src/doclang/annotations.h#L501) reports malformed rows. The four table paths use the `text/csv` content type. Companion documents use `application/vnd.doclang.document+xml`. See the [reserved annotation parts](../../spec.md#annotations-optional).
+The [CSV reader](../../src/doclang/annotations.h#L407) expects the headers in their declared order, finite scores and unsigned decimal hashes. [Loading the archive](../../src/doclang/annotations.h#L511) reports malformed rows. The four table paths use the `text/csv` content type. Companion documents use `application/vnd.doclang.document+xml`. See the [reserved annotation parts](../../spec.md#annotations-optional).
 
 ### Fields and filters
 
-Each file lives under `annotations/`. Reads return independent snapshots. See the [CSV readers](../../src/doclang/annotations.h#L397) and [serialization code](../../src/doclang/annotations.h#L592).
+Each file lives under `annotations/`. Reads return independent snapshots. See the [CSV readers](../../src/doclang/annotations.h#L407) and [serialization code](../../src/doclang/annotations.h#L602).
 
 | Table and readers | Returned fields | Accepted filters |
 | --- | --- | --- |
@@ -664,6 +664,12 @@ Use `.exact = false` to allow reserialization. To change one member only, use `s
 
 **API links** · [`DoclangDocument`](../../include/doclang.hpp#L1372) · [`DoclangDocument.set_thread_id`](../../include/doclang.hpp#L1414) · [`DoclangDocument.clear_thread`](../../include/doclang.hpp#L1418) · [`DoclangDocument.connect`](../../include/doclang.hpp#L1430) · [`DoclangDocument.rename_thread`](../../include/doclang.hpp#L1424) · [`DoclangDocument.delete_thread`](../../include/doclang.hpp#L1428) · [`DoclangDocument.set_xref`](../../include/doclang.hpp#L1419) · [`DoclangDocument.clear_xref`](../../include/doclang.hpp#L1423) · [`StructureOptions`](../../include/doclang.hpp#L1240) · [`StructureEdit`](../../include/doclang.hpp#L1263) · [`DoclangDocument.undo`](../../include/doclang.hpp#L1435)
 
+### Follow an edit through DCLX
+
+Call the same methods on `DoclangXDocument`. [`StructureEdit.translate`](../../include/doclang.hpp#L1360) maps an original target to the result and returns `std::nullopt` for a removed target. Inspect `edit.affected_parts()` for the archive parts that changed.
+
+The [archive transaction](../../src/doclang/structure/archive.h) maps reviewed property and instance rows and curated TOC links by node identity. A path can still resolve after an edit and point at a different sibling. The transaction keeps labels, offsets and hashes, and rejects a stale, unresolvable or removed target before changing the archive. It leaves unrelated summaries, concepts, references, explicit entities and relations for review. Save only after checking both [review flags](#save-after-edits). Undo also checks whether a captured table or TOC changed independently.
+
 ## Read a semantic index
 
 Use an index for repeated queries on a single revision of the main XML. For a single pass, iterate directly on the document. Both share the [semantic reader](../../src/doclang/index_source.h) and [query implementation](../../src/doclang/index.h). The SDK creates no archive part.
@@ -767,7 +773,7 @@ For a combined view, pass true as the second argument of `table_at`. It stacks n
 
 ## Save after edits
 
-A [main-document edit](../../src/doclang/dclx_model.h#L641) can make both the CSV tables and the companion documents stale. Default writes reject stale data. Follow the [consistency rules](../../spec.md#consistency-with-the-main-document). Review every affected companion and replace or clear it. Recompute annotations if text, offsets or paths changed. This example refreshes the sole summary after appending a paragraph.
+A [main-document edit](../../src/doclang/dclx_model.h#L659) can make both the CSV tables and the companion documents stale. Default writes reject stale data. Follow the [consistency rules](../../spec.md#consistency-with-the-main-document). Review every affected companion and replace or clear it. Recompute annotations if text, offsets or paths changed. This example refreshes the sole summary after appending a paragraph.
 
 ```cpp
 #include <doclang.hpp>

@@ -1,5 +1,6 @@
 #include "internal.h"
 #include <doclang/structure/threads.h>
+#include <doclang/structure/archive.h>
 using namespace doclang::capi;
 namespace structure = doclang::native::structure;
 struct dclg_thread_ids
@@ -139,7 +140,7 @@ namespace
       auto report = std::make_unique<dclg_structure_edit>();
       structure::transaction tx(*required(doc).value, settings(opts));
       plan(tx);
-      report->data = tx.finish();
+      report->data = structure::finish(tx, doc->dclx.get());
       slot = report.release();
       return DCLG_OK;
     });
@@ -249,7 +250,16 @@ extern "C"
   dclg_status dclg_document_undo_structure(dclg_document* doc, const dclg_structure_edit* edit)
   {
     return guarded([&] {
-      structure::transaction::undo(*required(doc).value, required(edit).data);
+      auto& owner = required(doc);
+      const auto& result = required(edit).data;
+      if(result.archive_inverse)
+        {
+          result.archive_inverse->undo(required(owner.dclx.get()), result);
+        }
+      else
+        {
+          structure::transaction::undo(*owner.value, result);
+        }
       return DCLG_OK;
     });
   }
