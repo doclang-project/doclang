@@ -1,0 +1,44 @@
+id	fixture	operation	arguments	outcome	expected
+doc.empty	empty	version	{}	ok	"0.12"
+doc.lookup	text	at	{"xpath":"/doclang[1]/text[1]"}	ok	"A"
+doc.missing	text	at	{"xpath":"/doclang[1]/text[2]"}	diagnostic	"not found"
+doc.reload	text	read_xml	{"xml":"<doclang>"}	rejected	{"valid":false,"xml":"","diagnostic":"could not parse DocLang XML"}
+doc.bounds	empty	iter_nodes	{"limit":0}	invalid_argument	"limit must be between 1 and 100000"
+edit.copy	empty	append_then_modify_input	{"text":"A","suffix":"B"}	ok	{"path":"/doclang[1]/text[1]","text":"A"}
+cursor.owner	text	drop_parent_then_next	{}	ok	"A"
+cursor.changed	text	append_then_next	{"text":"B"}	stale	"changed during iteration"
+validation.good	tests/data/valid/ok_caption_multiple.dclg	validate	{}	ok	{"scope":"document","ok":true,"first_error":""}
+validation.bad	tests/data/invalid/nok_br_element.dclg	validate	{}	ok	{"scope":"document","ok":false,"first_xsd_line":4}
+archive.source	dclx	source_roundtrip	{"hex":"410042","mime":"application/pdf"}	ok	{"hex":"410042","mime":"application/pdf"}
+archive.empty	dclx	query_entities	{"name":"missing"}	ok	[]
+archive.hash	dclx	hash	{"text":"FeSe"}	ok	389609625538333940
+archive.copy	text	wrap_then_edit_original	{"text":"B"}	ok	1
+version.numeric	empty	version_compare	{"left":"0.10","right":"0.9"}	ok	1
+version.overflow	empty	version_parse	{"text":"4294967296.0"}	invalid_argument	"version"
+vocabulary.escaped	empty	xml_name	{"attribute":"class_"}	ok	"class"
+doc.unicode	text	iter_nodes	{"xml":"<doclang><text>β🙂B</text></doclang>","xpath":"/doclang[1]/text[1]","max_text_chars":2}	ok	{"text":"β🙂","truncated":true}
+cursor.end	text	advance_after_exhaustion	{}	ok	null
+edit.rejected	text	erase_root_then_next	{"xpath":"/doclang[1]"}	invalid_argument	{"unchanged":true,"next":"A"}
+list.bounds	empty	delete_item	{"items":["a"],"index":2}	out_of_range	{"unchanged":true}
+table.grid	empty	insert_then_delete_row_and_column	{"rows":2,"columns":2,"index":1}	ok	{"rows":2,"columns":2}
+node.invalid	empty	from_xml	{"fragment":"<a/><b/>"}	invalid_argument	"fragment"
+validation.dtd	empty	validate_xml	{"xml":"<!DOCTYPE doclang><doclang/>","schematron_only":true}	ok	{"ok":false,"xsd_count":1}
+validation.context	empty	validate_in	{"kind":"append_child","xpath":"/doclang[1]","node":"field_item"}	ok	{"scope":"contextual","ok":false,"unchanged":true}
+validation.local	empty	validate_local	{"node":"field_item"}	ok	{"scope":"local","ok":true}
+validation.flags	empty	validate	{"xsd_only":true,"schematron_only":true}	invalid_argument	"conflicting"
+archive.traversal	tests/conformance/unsafe.dclx	read_bytes	{}	invalid_dclx_document	"path"
+archive.nul	tests/conformance/embedded-zero.dclx	read_bytes	{}	invalid_dclx_document	"path"
+archive.duplicate	tests/conformance/duplicate.dclx	read_bytes	{}	invalid_dclx_document	"duplicate"
+archive.ratio	tests/conformance/compressed.dclx	read_bytes	{"max_compression_ratio":357}	invalid_dclx_document	"limit"
+archive.accept	tests/conformance/compressed.dclx	read_bytes	{"max_compression_ratio":358}	ok	{"part":"assets/large.txt","size":10000}
+archive.metadata	tests/conformance/metadata.dclx	validate_dclx	{}	ok	{"ok":false,"issue":"missing_source_part"}
+archive.detached	dclx	replace_copy	{"role":"summary","text":"Summary","replacement":"Later"}	ok	"Summary"
+archive.stale_sidecar	dclx	edit_then_write	{"role":"summary","allow_stale_annotations":true}	stale_dclx_document	"sidecar"
+annotations.unicode	tests/conformance/annotations.dclx	query_properties	{"label": "材料", "min_conf": 0.6}	ok	[{"type": "topic", "xpath": "/doclang[1]/text[1]", "label": "材料", "confidence": 0.6000000238418579}]
+annotations.derived	tests/conformance/annotations.dclx	query_entities	{"name_contains": "Fe", "min_count": 1}	ok	[{"type": "term", "subtype": "", "name": "FeSe", "ehash": 389609625538333940, "count": 1}]
+annotations.instance	tests/conformance/annotations.dclx	query_instances	{"entity_hash": 389609625538333940}	ok	[{"type": "term", "subtype": "", "xpath": "/doclang[1]/text[1]", "conf": 1.0, "ehash": 389609625538333940, "ihash": 18446744073709551615, "char_i": 0, "char_j": 4, "name": "FeSe", "original": "FeSe"}]
+annotations.empty	tests/conformance/annotations.dclx	query_instances	{"name": "missing"}	ok	[]
+annotations.relation	tests/conformance/annotations.dclx	query_relations	{"hash_j": 18446744073709551615}	ok	[{"name": "contains", "conf": 0.800000011920929, "hash_i": 389609625538333940, "hash_j": 18446744073709551615}]
+annotations.threshold	tests/conformance/annotations.dclx	query_relations	{"min_conf": 0.9}	ok	[]
+annotations.cell	tests/conformance/annotations.dclx	table_coordinates	{"xpath": "/doclang[1]/table[1]/text()[3]"}	ok	[1, 0]
+annotations.outside	tests/conformance/annotations.dclx	table_coordinates	{"xpath": "/doclang[1]/text[1]"}	ok	null

@@ -3,24 +3,27 @@
 from __future__ import annotations
 
 import copy
+import csv
+import io
+import math
 import os
-import posixpath
 import re
 import shutil
 import tempfile
 import time
 import zipfile
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Union
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote
 from xml.sax.saxutils import quoteattr
 
 from lxml import etree
 
 from doclang._schemas import _VERSION_RE, _declared_version, _version_key
 
+_ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 _CONTENT_TYPES_NAMESPACE = "http://schemas.openxmlformats.org/package/2006/content-types"
 _RELATIONSHIPS_NAMESPACE = "http://schemas.openxmlformats.org/package/2006/relationships"
 
@@ -69,6 +72,13 @@ _DEFAULT_CONTENT_TYPES = {
     "ppt": "application/vnd.ms-powerpoint",
 }
 _DOCUMENT_CONTENT_TYPE = "application/vnd.doclang.document+xml"
+_ANNOTATION_HEADERS = {
+    "annotations/properties.csv": "type,xpath,label,confidence",
+    "annotations/instances.csv": "type,subtype,xpath,conf,ehash,ihash,char_i,char_j,name,original",
+    "annotations/entities.csv": "type,subtype,name,ehash,count",
+    "annotations/relations.csv": "name,conf,hash_i,hash_j",
+}
+_SIDECARS = frozenset(f"annotations/{role}.dclg" for role in ("summary", "toc", "concepts", "references"))
 
 # Positional parts: ``pages/{N}.{ext}`` align with the N-th page, ``audio/{N}.{ext}`` and ``video/{N}.{ext}`` with
 # the N-th ``<track>``.
@@ -126,10 +136,9 @@ def _reject_symlink(path: Path, *, label: str) -> None:
 
 
 def _validate_archive_relative_path(path: str, *, label: str) -> None:
-    if not path or path.startswith("/") or "\\" in path:
-        raise PackagingError(f"Invalid {label} path: {path!r}")
-    parts = Path(path).parts
-    if ".." in parts or path in {".", ".."}:
+    if any(c in "\\:" or ord(c) < 32 or ord(c) == 127 for c in path) or any(
+        part in {"", ".", ".."} for part in path.split("/")
+    ):
         raise PackagingError(f"Invalid {label} path: {path!r}")
 
 
@@ -247,10 +256,15 @@ def _place_assets(stage: Path, assets: AssetsInput, placed: Placed) -> None:
     _copy_tree_into(Path(assets), assets_dir, label="Assets directory", placed=placed)
 
 
+def _ascii_lower(name: str) -> str:
+    """OPC compares ASCII letters case-insensitively. Preserve other code points."""
+    return name.translate(_ASCII_LOWER)
+
+
 def _extension(part: str) -> str | None:
     """The extension of the part ``part`` (as OPC matches ``<Default>``), lowercased, or None."""
     name = part.rsplit("/", 1)[-1]
-    return name.rsplit(".", 1)[1].lower() if "." in name else None
+    return _ascii_lower(name.rsplit(".", 1)[1]) if "." in name else None
 
 
 def _source_part_name(source: SourceInput, name: str | None) -> str:
@@ -335,7 +349,7 @@ def _write_opc_metadata(
         lines += [
             f'  <Relationship Id="rId{number}"',
             f"    Type={quoteattr(relationship_type)}",
-            f"    Target={quoteattr(target)}/>",
+            f"    Target={quoteattr(quote(target, safe='/'))}/>",
         ]
     lines.append("</Relationships>")
     rels_dir = stage / "_rels"
@@ -353,7 +367,10 @@ def _write_opc_metadata(
         for ext, ct in defaults.items()
         if ext in used
     ]
-    lines += [f"  <Override PartName={quoteattr('/' + p)} ContentType={quoteattr(ct)}/>" for p, ct in overrides.items()]
+    lines += [
+        f"  <Override PartName={quoteattr('/' + quote(p, safe='/'))} ContentType={quoteattr(ct)}/>"
+        for p, ct in overrides.items()
+    ]
     lines.append("</Types>")
     (stage / "[Content_Types].xml").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -456,10 +473,15 @@ def _read_archive(path: Union[str, Path]) -> tuple[list[zipfile.ZipInfo], bytes]
             members = archive.infolist()
             names = [member.filename for member in members]
             for member in members:
-                _validate_archive_relative_path(member.filename, label="archive member")
+                name = member.orig_filename
+                _validate_archive_relative_path(name.removesuffix("/"), label="archive member")
+                if name.endswith("/") and member.file_size:
+                    raise PackagingError(f"Nonempty archive directory: {member.filename!r}")
+                if member.compress_type not in (zipfile.ZIP_DEFLATED, zipfile.ZIP_STORED):
+                    raise PackagingError(f"Unsupported compression: {member.filename!r}")
                 if member.flag_bits & 0x1:
                     raise PackagingError(f"Encrypted archive member: {member.filename!r}")
-            if len(set(names)) != len(names):
+            if len({_ascii_lower(name) for name in names}) != len(names):
                 raise PackagingError(f"Duplicate archive members in {path}")
             if "document.xml" not in names:
                 raise PackagingError(f"No document.xml in archive {path}")
@@ -545,18 +567,41 @@ def _parse_xml(data: bytes) -> etree._Element:
     return etree.fromstring(data, etree.XMLParser(resolve_entities=False, no_network=True))
 
 
-def _relationship_target_part(target: str, base: str = "") -> str:
-    """The part an internal relationship's target refers to: relative to the folder ``base`` (e.g. ``audio/``) of
-    the part whose relationships it is, which is the root for package relationships."""
-    path = unquote(urlsplit(target).path)
-    return posixpath.normpath(path if path.startswith("/") else f"/{base}{path}").lstrip("/")
+def _relationship_target_part(target: str, base: str = "", parts: Collection[str] = ()) -> str:
+    """Resolve an internal OPC target, returning no part for external, unsafe or ambiguous names."""
+    if target.startswith("//") or any(c in target for c in "?#") or re.search(r"%(?![a-fA-F0-9]{2})", target):
+        return ""
+    raw = target[1:] if target.startswith("/") else base + target
+    path: list[str] = []
+    for segment in raw.split("/"):
+        try:
+            name = unquote(segment, errors="strict")
+        except UnicodeDecodeError:
+            return ""
+        if not name or any(c in "/\\:" or ord(c) < 32 or ord(c) == 127 for c in name):
+            return ""
+        if name == "..":
+            if not path:
+                return ""
+            path.pop()
+        elif name != ".":
+            path.append(name)
+    if not path or name in (".", ".."):
+        return ""
+    decoded = "/".join(path)
+    if raw != decoded and raw in parts:
+        return "" if decoded in parts else raw
+    return decoded
 
 
 def _package_relationships(archive: zipfile.ZipFile) -> list[etree._Element] | None:
     """The ``<Relationship>`` elements of ``_rels/.rels``, or None if there is none (raises on bad XML)."""
     if "_rels/.rels" not in archive.namelist():
         return None
-    return list(_parse_xml(archive.read("_rels/.rels")).iterfind(f"{{{_RELATIONSHIPS_NAMESPACE}}}Relationship"))
+    root = _parse_xml(archive.read("_rels/.rels"))
+    if root.tag != f"{{{_RELATIONSHIPS_NAMESPACE}}}Relationships":
+        return []
+    return [element for element in root if isinstance(element.tag, str)]
 
 
 def _content_type_maps(archive: zipfile.ZipFile) -> tuple[dict[str, str], dict[str, str]]:
@@ -566,10 +611,25 @@ def _content_type_maps(archive: zipfile.ZipFile) -> tuple[dict[str, str], dict[s
     overrides: dict[str, str] = {}
     if "[Content_Types].xml" in archive.namelist():
         root = _parse_xml(archive.read("[Content_Types].xml"))
-        for element in root.iterfind(f"{{{_CONTENT_TYPES_NAMESPACE}}}Default"):
-            defaults[element.get("Extension", "").lower()] = element.get("ContentType", "")
-        for element in root.iterfind(f"{{{_CONTENT_TYPES_NAMESPACE}}}Override"):
-            overrides[element.get("PartName", "").lstrip("/").lower()] = element.get("ContentType", "")
+        if root.tag != f"{{{_CONTENT_TYPES_NAMESPACE}}}Types":
+            raise ValueError("Expected OPC Types namespace")
+        parts = set(archive.namelist())
+        for element in root:
+            if not isinstance(element.tag, str):
+                continue
+            if element.tag == f"{{{_CONTENT_TYPES_NAMESPACE}}}Default":
+                table = defaults
+                key = _ascii_lower(element.get("Extension", ""))
+            elif element.tag == f"{{{_CONTENT_TYPES_NAMESPACE}}}Override":
+                table = overrides
+                raw = element.get("PartName", "")
+                key = _ascii_lower(_relationship_target_part(raw, parts=parts)) if raw.startswith("/") else ""
+            else:
+                raise ValueError("Unexpected OPC content type declaration")
+            mime = element.get("ContentType", "")
+            if not key or not mime or key in table:
+                raise ValueError(f"Invalid or duplicate content type declaration for {key!r}")
+            table[key] = mime
     return defaults, overrides
 
 
@@ -578,33 +638,38 @@ def _local_name(node: etree._Element) -> str | None:
     return etree.QName(node).localname if isinstance(node.tag, str) else None
 
 
+def _markup_elements(root: etree._Element, *, body_only: bool = False) -> Iterator[etree._Element]:
+    """Skip foreign payloads, even when their tags resemble DocLang markup."""
+    nodes = etree.iterwalk(root, events=("start",))
+    for _, node in nodes:
+        name = _local_name(node)
+        if name == "custom" or (body_only and name == "head"):
+            nodes.skip_subtree()
+        else:
+            yield node
+
+
 def _tracks(root: etree._Element) -> list[etree._Element]:
-    """The ``<track>`` elements in document order, nested ones included (as Annex B counts them)."""
-    return [e for e in root.iter() if _local_name(e) == "track"]
+    """Keep the same track order and object identities for validation and migration."""
+    return [node for node in _markup_elements(root, body_only=True) if _local_name(node) == "track"]
 
 
-def _page_count(root: etree._Element) -> int:
-    """The number of pages of the document ``root``: its ``<page_break/>`` elements outside ``<head>``, plus one."""
-    return 1 + sum(
-        1
-        for e in root.iter()
-        if _local_name(e) == "page_break" and not any(_local_name(a) == "head" for a in e.iterancestors())
-    )
-
-
-def _markup_references(root: etree._Element) -> tuple[set[str], set[str]]:
+def _markup_references(root: etree._Element, parts: Collection[str] = ()) -> tuple[set[str], set[str]]:
     """The parts that the relative URIs of the ``<src>`` and of the ``<href>`` elements of the markup ``root``
     refer to (they resolve from the archive root)."""
     sources: set[str] = set()
     links: set[str] = set()
-    for element in root.iter():
+    for element in _markup_elements(root):
         name = _local_name(element)
         if name not in ("src", "href") or element.get("uri") is None:
             continue
-        uri = urlsplit(element.get("uri", ""))
-        part = posixpath.normpath("/" + unquote(uri.path)).lstrip("/")
-        if not uri.scheme and not uri.netloc and part:
-            (sources if name == "src" else links).add(part)
+        uri = element.get("uri", "")
+        if uri.startswith("//") or re.match(r"^[^/?#:]*:", uri):
+            continue
+        path = re.split(r"[?#]", uri, maxsplit=1)[0]
+        if path:
+            part = _relationship_target_part(path, parts=parts)
+            (sources if name == "src" else links).add(part or f"invalid target {path}")
     return sources, links
 
 
@@ -612,6 +677,7 @@ def _relationship_targets_of_parts(archive: zipfile.ZipFile, parts: list[str]) -
     """The parts targeted by the internal relationships of the package and of its parts (relationship parts that
     are not well-formed are skipped)."""
     targets = set()
+    members = set(parts)
     for name in parts:
         match = _RELATIONSHIP_PART_RE.fullmatch(name)
         if match is None:
@@ -622,7 +688,7 @@ def _relationship_targets_of_parts(archive: zipfile.ZipFile, parts: list[str]) -
             continue
         for relationship in root.iterfind(f"{{{_RELATIONSHIPS_NAMESPACE}}}Relationship"):
             if relationship.get("TargetMode") != "External":
-                targets.add(_relationship_target_part(relationship.get("Target", ""), match[1]))
+                targets.add(_relationship_target_part(relationship.get("Target", ""), match[1], members))
     return targets
 
 
@@ -630,13 +696,47 @@ Problems = list[dict[str, str]]
 """Archive rule violations, each with the ``location`` (a part name) and a ``message``."""
 
 
-def _check_archive(path: Union[str, Path], version: tuple[int, int] | None) -> tuple[Problems, Problems]:
+def _check_csv(archive: zipfile.ZipFile, part: str) -> None:
+    """Check each record without loading the table into memory or deriving other tables."""
+    header = _ANNOTATION_HEADERS[part].split(",")
+    with archive.open(part) as raw, io.TextIOWrapper(raw, encoding="utf-8", newline="") as stream:
+        rows = csv.reader(stream, strict=True)
+        if next(rows, None) != header:
+            raise ValueError(f"Expected header {_ANNOTATION_HEADERS[part]}")
+        for index, row in enumerate(rows, start=2):
+            if len(row) != len(header):
+                raise ValueError(f"Record {index} has {len(row)} fields, expected {len(header)}")
+            fields = dict(zip(header, row))
+            for key, value in fields.items():
+                if "\0" in value:
+                    raise ValueError(f"Record {index} contains a NUL")
+                if key == "xpath" and (not value.startswith("/") or value.endswith("/") or "//" in value):
+                    raise ValueError(f"Expected an absolute element path in record {index}")
+                if key in {"ehash", "ihash", "char_i", "char_j", "count", "hash_i", "hash_j"}:
+                    if not value.isascii() or not value.isdecimal():
+                        raise ValueError(f"Invalid {key} in record {index}")
+                    if "hash" in key and int(value) >= 1 << 64:
+                        raise ValueError(f"Invalid {key} in record {index}")
+                if key in {"confidence", "conf"} and (
+                    not value.isascii() or "_" in value or not math.isfinite(float(value))
+                ):
+                    raise ValueError(f"Invalid {key} in record {index}")
+            if "char_i" in fields and int(fields["char_j"]) < int(fields["char_i"]):
+                raise ValueError(f"Annotation end precedes start in record {index}")
+
+
+def _check_archive(
+    path: Union[str, Path],
+    version: tuple[int, int] | None,
+    *,
+    validate_sidecar: Callable[[str, bytes], Problems] | None = None,
+) -> tuple[Problems, Problems]:
     """The errors and warnings on the rules of Annex B for a document of the spec ``version`` (None for the
     latest) in the archive ``path``, apart from the validity of its ``document.xml``: the OPC metadata
     (``[Content_Types].xml``, ``_rels/.rels``), the original source and its descriptor, the positional parts
-    (``pages/``, ``audio/``, ``video/``), and
-    the parts referenced from the markup or not accounted for. The archive must be readable (see
-    ``_read_archive``).
+    (pages, audio and video), the reserved annotation tables, content types and relative references.
+    Full validation supplies the sidecar checker with its chosen schema backend.
+    The archive must be readable (see ``_read_archive``).
     """
     errors: Problems = []
     warnings: Problems = []
@@ -650,6 +750,14 @@ def _check_archive(path: Union[str, Path], version: tuple[int, int] | None) -> t
     with zipfile.ZipFile(path) as archive:
         parts = [name for name in archive.namelist() if not name.endswith("/")]
         _check_content_types(archive, parts, error)
+        for part in parts:
+            try:
+                if part in _ANNOTATION_HEADERS:
+                    _check_csv(archive, part)
+                elif part in _SIDECARS and validate_sidecar:
+                    errors.extend(validate_sidecar(part, archive.read(part)))
+            except (ValueError, csv.Error, zipfile.BadZipFile) as exc:
+                error(part, str(exc))
         _check_package_relationships(archive, error)
         if _archive_rules_apply(version, _SOURCE_VERSION):
             _check_source(archive, parts, error)
@@ -669,6 +777,9 @@ def _check_content_types(archive: zipfile.ZipFile, parts: list[str], error: Call
         return
     try:
         defaults, overrides = _content_type_maps(archive)
+    except ValueError as exc:
+        error("[Content_Types].xml", str(exc))
+        return
     except etree.XMLSyntaxError as exc:
         error("[Content_Types].xml", f"Not well-formed XML: {exc}")
         return
@@ -676,8 +787,15 @@ def _check_content_types(archive: zipfile.ZipFile, parts: list[str], error: Call
         error("[Content_Types].xml", f"No <Override> for /document.xml with the content type {_DOCUMENT_CONTENT_TYPE}")
     for part in parts:
         extension = _extension(part)
-        if part != "[Content_Types].xml" and part.lower() not in overrides and extension not in defaults:
+        mime = overrides.get(_ascii_lower(part)) or defaults.get(extension or "")
+        if part != "[Content_Types].xml" and not mime:
             error(part, "No content type in [Content_Types].xml")
+        elif part == "_rels/.rels" and mime != _DEFAULT_CONTENT_TYPES["rels"]:
+            error(part, "Expected an OPC relationships content type")
+        elif part in _ANNOTATION_HEADERS and mime != "text/csv":
+            error(part, "Expected text/csv")
+        elif part in _SIDECARS and mime != _DOCUMENT_CONTENT_TYPE:
+            error(part, f"Expected {_DOCUMENT_CONTENT_TYPE}")
 
 
 def _check_package_relationships(archive: zipfile.ZipFile, error: Callable[[str, str], None]) -> None:
@@ -689,27 +807,41 @@ def _check_package_relationships(archive: zipfile.ZipFile, error: Callable[[str,
     if relationships is None:
         error("_rels/.rels", "Missing")
         return
+    ids = {r.get("Id") for r in relationships}
+    if None in ids or "" in ids or len(ids) != len(relationships):
+        error("_rels/.rels", "Missing or duplicate relationship Id")
+    if any(r.tag != f"{{{_RELATIONSHIPS_NAMESPACE}}}Relationship" for r in relationships):
+        error("_rels/.rels", "Expected OPC Relationship namespace")
     documents = [r for r in relationships if r.get("Type") == _DOCUMENT_RELATIONSHIP]
     if len(documents) != 1:
         error("_rels/.rels", f"Expected one {_DOCUMENT_RELATIONSHIP} relationship, found {len(documents)}")
     elif (
-        documents[0].get("TargetMode") == "External"
-        or _relationship_target_part(documents[0].get("Target", "")) != "document.xml"
+        documents[0].get("TargetMode", "Internal") != "Internal"
+        or _relationship_target_part(documents[0].get("Target", ""), parts=archive.namelist()) != "document.xml"
     ):
         error("_rels/.rels", f"The {_DOCUMENT_RELATIONSHIP} relationship must target document.xml")
 
 
 def _check_positional_parts(root: etree._Element, parts: list[str], error: Callable[[str, str], None]) -> None:
-    pages, tracks = _page_count(root), len(_tracks(root))
+    pages = 1 + sum(_local_name(node) == "page_break" for node in _markup_elements(root, body_only=True))
+    tracks = len(_tracks(root))
     media: dict[tuple[str, str], str] = {}
     for part in sorted(parts):
         page = _PAGE_RE.fullmatch(part)
         track_media = _TRACK_MEDIA_RE.fullmatch(part)
-        if page and int(page[1]) > pages:
-            error(part, f"Image of page {page[1]}, but the document has {pages} page(s)")
+        if re.fullmatch(r"(pages|audio|video)/0[0-9]*\.[^/]+", part):
+            error(part, "Expected a positive media index without leading zeros")
+        elif page:
+            if len(page[1]) > 20 or int(page[1]) > pages:
+                error(part, f"Image of page {page[1]}, but the document has {pages} page(s)")
+            elif page[2].lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+                error(part, "Unsupported page image extension")
+            first = media.setdefault(("pages", page[1]), part)
+            if first != part:
+                error(part, f"More than one image for page {page[1]} (also {first})")
         elif track_media:
             kind, number = track_media[1], track_media[2]
-            if int(number) > tracks:
+            if len(number) > 20 or int(number) > tracks:
                 error(part, f"Whole-track media for <track> {number}, but the document has {tracks} <track>(s)")
             first = media.setdefault((kind, number), part)
             if first != part:
@@ -723,13 +855,17 @@ def _check_references(
     error: Callable[[str, str], None],
     warning: Callable[[str, str], None],
 ) -> None:
-    sources, links = _markup_references(root)
+    sources, links = _markup_references(root, set(parts))
     for part in sorted(sources.difference(parts)):
         error("document.xml", f"The <src> URI of {part!r} does not resolve to a part of the archive")
     accounted = sources | links | relationship_targets
     for part in parts:
         if not (
             part == "[Content_Types].xml"
+            or part == "document.xml"
+            or part in _ANNOTATION_HEADERS
+            or part in _SIDECARS
+            or part.startswith("governance/")
             or part in accounted
             or any(pattern.fullmatch(part) for pattern in (_RELATIONSHIP_PART_RE, _PAGE_RE, _TRACK_MEDIA_RE))
         ):
@@ -742,6 +878,10 @@ def _check_source(archive: zipfile.ZipFile, parts: list[str], error: Callable[[s
         relationships = _package_relationships(archive) or []
     except etree.XMLSyntaxError:
         return  # reported with the package relationships
+    try:
+        defaults, overrides = _content_type_maps(archive)
+    except (etree.XMLSyntaxError, ValueError):
+        defaults, overrides = {}, {}  # reported with the content types
     by_type: dict[str, list[etree._Element]] = {}
     for relationship in relationships:
         by_type.setdefault(relationship.get("Type", ""), []).append(relationship)
@@ -753,14 +893,26 @@ def _check_source(archive: zipfile.ZipFile, parts: list[str], error: Callable[[s
         if len(found) > 1:
             error("_rels/.rels", f"More than one {relationship_type} relationship")
         for relationship in found:
-            if relationship.get("TargetMode") == "External":
+            part = _relationship_target_part(relationship.get("Target", ""), parts=parts)
+            if (
+                relationship.get("TargetMode", "Internal") != "Internal"
+                or not part
+                or part in {"document.xml", "_rels/.rels", "[Content_Types].xml"}
+            ):
                 error("_rels/.rels", f"The {label} relationship must target a part of the archive")
                 continue
-            part = _relationship_target_part(relationship.get("Target", ""))
             if part not in parts:
                 error("_rels/.rels", f"The {label} part {part!r} is missing")
                 continue
-            if relationship_type == _SOURCE_METADATA_RELATIONSHIP:
+            mime = overrides.get(_ascii_lower(part)) or defaults.get(_extension(part) or "")
+            if relationship_type == _SOURCE_RELATIONSHIP and mime and not _SOURCE_MIMETYPE_PATTERN.fullmatch(mime):
+                error(part, "Invalid source MIME type")
+            if relationship_type == _SOURCE_METADATA_RELATIONSHIP and _SOURCE_RELATIONSHIP in by_type:
+                if any(
+                    _relationship_target_part(r.get("Target", ""), parts=parts) == part
+                    for r in by_type[_SOURCE_RELATIONSHIP]
+                ):
+                    error(part, "The source and its descriptor must be distinct parts")
                 try:
                     root = _parse_xml(archive.read(part))
                 except etree.XMLSyntaxError as exc:
@@ -768,6 +920,13 @@ def _check_source(archive: zipfile.ZipFile, parts: list[str], error: Callable[[s
                     continue
                 if root.tag != f"{{{_SOURCE_METADATA_NAMESPACE}}}source":
                     error(part, f"The root element must be source in the namespace {_SOURCE_METADATA_NAMESPACE}")
+                elif mime and mime != _SOURCE_METADATA_CONTENT_TYPE:
+                    error(part, f"Expected {_SOURCE_METADATA_CONTENT_TYPE}")
+                elif "name" in root.attrib:
+                    try:
+                        _check_source_name(root.get("name", ""))
+                    except PackagingError as exc:
+                        error(part, str(exc))
     if _SOURCE_METADATA_RELATIONSHIP in by_type and _SOURCE_RELATIONSHIP not in by_type:
         error("_rels/.rels", "A source-metadata relationship without a source relationship")
 

@@ -1,0 +1,15 @@
+case	body	result
+threads	<text><thread thread_id="8"/>A</text><text><thread thread_id="8"/>B</text><text>C</text><text><xref thread_id="8"/>See A</text>	valid
+merge	<text><thread thread_id="8"/>A</text><text><thread thread_id="8"/>B</text><text><thread thread_id="12"/>C</text><text><thread thread_id="12"/>D</text><text><xref thread_id="12"/>See C</text>	valid
+virtual	<list><ldiv> <!-- gap --><marker>1.</marker></ldiv><thread thread_id="2"/>One<ldiv/>Two</list><table><fcel/><thread thread_id="3"/>Cell<fcel/>Next<nl/></table><track><bdiv/><seconds value="1"/><voice>A</voice><thread thread_id="4"/>First<bdiv/>Last</track>	valid
+pages	<text>A</text><!--gap--><picture/><page_break/><page_break/><text>B</text><text>C</text>	valid
+continued	<group><thread thread_id="1"/><text>A</text><!--gap--><picture/></group><page_break/><page_break/><group><thread thread_id="1"/><text>B</text></group><text>C</text>	valid
+flat	<heading level="1">Methods</heading><text>We sampled twice.</text><heading level="3">Sampling</heading><list><ldiv/>Morning<ldiv/>Evening</list><heading level="1">Results</heading>	valid
+nested	<heading level="1">Methods<text>We sampled twice.</text><heading level="3">Sampling<list><ldiv/>Morning<ldiv/>Evening</list></heading></heading><heading level="1">Results</heading>	valid
+protected	<heading>Title</heading><group><heading level="2">Part</heading><picture><caption>Map</caption></picture></group><table><fcel/><heading>Cell</heading><nl/></table><list><ldiv/><list><ldiv/>One</list></list><field_region><field_item><key>K</key><value>V</value></field_item></field_region>	valid
+curated	<heading>A</heading><text>same</text><heading>B</heading><text>same</text>	valid
+dangling	<text><xref thread_id="1"/>Unknown</text>	xref-thread-defined
+mixed	<text><thread thread_id="1"/>A</text><heading><thread thread_id="1"/>B</heading>	thread-host-type-consistency
+rich	<heading>See <text><href uri="a"/>link</text> and <formula>x</formula><text>Paragraph</text><heading level="3">Sub<heading level="4">Deep</heading><picture><heading>Image</heading></picture></heading></heading><heading level="2">Peer</heading><heading>End</heading>	valid
+scopes	<heading>A</heading><page_break/><page_break/><heading level="3">B</heading><surface><heading level="4">C</heading><group><heading level="5">D</heading></group></surface>	valid
+conflict	<heading>A<heading>B</heading></heading>	valid

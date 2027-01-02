@@ -1,0 +1,31 @@
+assertion	valid_body	invalid_body
+document-head	<head><title>Title</title><default_resolution width="128"/></head>	<head><text>Body</text></head>
+location-resolution	<head><default_resolution width="0"/></head><text><location value="1" resolution="8"/><location value="2"/><location value="3" resolution="8"/><location value="4"/></text>	<head><default_resolution width="0"/></head><text><location value="1"/><location value="2"/><location value="3"/><location value="4"/></text>
+list-structure	<list><ldiv/></list>	<list><text/><ldiv/></list>
+table-structure	<table><fcel/></table>	<table><nl/></table>
+table-rectangular-grid	<table><fcel/><lcel/><nl/><fcel/><lcel/><nl/></table>	<table><fcel/><lcel/><nl/><fcel/><nl/></table>
+element-head-placement	<text><label/>Body</text>	<text>Body<label/></text>
+element-head-placement	<track><label/><bdiv/><seconds value="1"/>Hi<label/></track>	<track>Intro<label/><bdiv/><seconds value="1"/></track>
+xref-href-mutual-exclusivity	<text><xref thread_id="1"/></text><text><thread thread_id="1"/></text>	<text><xref thread_id="1"/><href uri="https://example.org"/></text><text><thread thread_id="1"/></text>
+xref-thread-defined	<text><xref thread_id="1"/></text><text><thread thread_id="1"/></text>	<text><xref thread_id="1"/></text>
+location-block-size	<text><location value="-1"/><location value="0"/><location value="513"/><location value="20"/></text>	<text><location value="0"/><location value="0"/></text>
+location-block-order	<text><location value="10"/><location value="10"/><location value="50"/><location value="50"/></text>	<text><location value="100"/><location value="10"/><location value="50"/><location value="50"/></text>
+location-block-convexity	<text><location value="0"/><location value="0"/><location value="10"/><location value="0"/><location value="10"/><location value="10"/><location value="0"/><location value="10"/></text>	<text><location value="0"/><location value="0"/><location value="10"/><location value="0"/><location value="4"/><location value="4"/><location value="0"/><location value="10"/></text>
+thread-host-type-consistency	<text><thread thread_id="1"/></text><text><thread thread_id="1"/></text>	<text><thread thread_id="1"/></text><picture><thread thread_id="1"/></picture>
+list-virtual-text-element-head	<list><ldiv/><label/>Body</list>	<list><ldiv/>Body<label/></list>
+table-virtual-text-element-head	<table><fcel/><label/>Body</table>	<table><fcel/>Body<label/></table>
+field-heading-region	<field_region><field_heading/></field_region>	<field_heading/>
+field-item-region	<field_region><field_item/></field_region>	<field_item/>
+key-field-item	<field_region><field_item><key/></field_item></field_region>	<key/>
+value-field-item	<field_region><field_item><value/></field_item></field_region>	<value/>
+field-item-own-key	<field_region><field_item><key/></field_item></field_region>	<field_region><field_item><key/><key/></field_item></field_region>
+picture-tabular-chart	<picture class="chart"><tabular/></picture>	<picture><tabular/></picture>
+picture-src-first	<picture><src/></picture>	<picture><text/><src/></picture>
+picture-tabular-after-src	<picture class="chart"><src/><tabular/></picture>	<picture class="chart"><src/><text/><tabular/></picture>
+track-structure	<track><bdiv/><seconds value="0"/></track>	<track><seconds value="0"/></track>
+track-structure	<track><bdiv/><seconds value="0"/></track>	<track>stray<bdiv/><seconds value="0"/></track>
+track-cue-block	<track><bdiv/><seconds value="0"/></track>	<track><bdiv/>stray<seconds value="0"/></track>
+track-cue-block-timestamp-order	<track><bdiv/><seconds value="1"/><seconds value="2"/></track>	<track><bdiv/><seconds value="2"/><seconds value="1"/></track>
+track-virtual-text-element-head	<track><bdiv/>Intro<voice>A</voice><label/>Body</track>	<track><bdiv/>Intro<voice>A</voice>Body<label/></track>
+track-audio-requires-end	<track><bdiv/><seconds value="1"/><seconds value="2"/><audio/></track>	<track><bdiv/><seconds value="1"/><audio/></track>
+hint-region	<field_region><group><hint/></group></field_region>	<hint/>

@@ -4,7 +4,15 @@ import warnings
 from pathlib import Path
 from typing import Any, Union
 
-from doclang._packaging import _archive_rules_apply, _archive_rules_version, _check_archive, _document_file, _is_archive
+from doclang._native import DoclangDocument, DocLangXDocument, DocLangXDocumentRole
+from doclang._packaging import (
+    Problems,
+    _archive_rules_apply,
+    _archive_rules_version,
+    _check_archive,
+    _document_file,
+    _is_archive,
+)
 from doclang._schemas import (
     UnsupportedVersionError,
     _declared_version,
@@ -20,7 +28,14 @@ from doclang.schematron import (
 )
 from doclang.xsd_validation import _validate_xsd
 
-__all__ = ["SchematronBackendNotFound", "UnsupportedVersionError", "ValidationError", "VersionNote", "validate"]
+__all__ = [
+    "SchematronBackendNotFound",
+    "UnsupportedVersionError",
+    "ValidationError",
+    "VersionNote",
+    "validate",
+    "validate_document",
+]
 
 
 def _violations_to_errors(violations: list[SchematronViolation]) -> list[dict[str, Any]]:
@@ -78,7 +93,7 @@ class ValidationError(Exception):
 def validate(
     xml_file: Union[str, Path],
     *,
-    allow_empty_namespace: bool = False,
+    allow_empty_namespace: bool = True,
     xsd_only: bool = False,
     schematron_only: bool = False,
     schematron: SchematronValidator | None = None,
@@ -90,10 +105,9 @@ def validate(
 
     For an archive, its ``document.xml`` is validated, and, unless ``xsd_only`` or ``schematron_only`` is set,
     the rules of Annex B on its other parts are checked too (reported as ``ValidationError.archive_errors``):
-    the OPC metadata, the original source and its descriptor, the page images and whole-track media beyond the
-    pages and ``<track>`` elements of the document, and ``<src>`` URIs that resolve to no part. Parts that nothing
-    accounts for (neither OPC metadata nor a relationship target, a page image or whole-track media, or
-    referenced from the markup) are reported as :class:`UserWarning`. The archive rules apply as of the spec
+    OPC metadata, the original and its descriptor, page and track indexes, relative ``<src>`` references,
+    reserved CSV tables and derived DocLang documents. Each derived document selects its own schema version.
+    TOC links resolve against the main document. Unaccounted parts are reported as :class:`UserWarning`. The archive rules apply as of the spec
     version they were introduced in (Annex B in 0.8): that of ``spec_version`` if given, else the declared one,
     else the latest.
 
@@ -135,16 +149,42 @@ def validate(
         with _document_file(xml_file) as document:  # first: refuses unreadable archives
             xsd_errors, schematron_errors = _validate_document(document, **options)
             version = _archive_rules_version(document, spec_version)
-        if not xsd_only and not schematron_only and _archive_rules_apply(version):
-            archive_errors, archive_warnings = _check_archive(xml_file, version)
-            for warning in archive_warnings:
-                warnings.warn(f"{warning['location']}: {warning['message']}", UserWarning, stacklevel=2)
+            if not xsd_only and not schematron_only and _archive_rules_apply(version):
+
+                def check_sidecar(part: str, data: bytes) -> Problems:
+                    return _validate_sidecar(document, part, data, options)
+
+                archive_errors, archive_warnings = _check_archive(xml_file, version, validate_sidecar=check_sidecar)
+                for warning in archive_warnings:
+                    warnings.warn(f"{warning['location']}: {warning['message']}", UserWarning, stacklevel=2)
     if xsd_errors or schematron_errors or archive_errors:
         raise ValidationError(
             xsd_errors=xsd_errors,
             schematron_errors=schematron_errors,
             archive_errors=archive_errors,
         )
+
+
+def _validate_sidecar(document: Path, part: str, data: bytes, options: dict[str, Any]) -> Problems:
+    """Use the selected backend on each reserved document in the archive's private workspace."""
+    path = document.with_name(Path(part).name)
+    path.write_bytes(data)
+    xsd, rules = _validate_document(path, **{**options, "spec_version": None})
+    problems = [
+        {"location": part, "message": issue.get("message") or issue.get("error") or "Invalid document"}
+        for issue in xsd + rules
+    ]
+    if part == "annotations/toc.dclg" and not problems:
+        # Delegate role-specific constraints and fragment resolution to the SDK.
+        main = DocLangXDocument()
+        toc = DoclangDocument()
+        if not toc.read_xml_bytes(data):
+            problems.append({"location": part, "message": toc.last_error()})
+        elif not main.read_xml_bytes(document.read_bytes()) or not main.set(
+            DocLangXDocumentRole.TABLE_OF_CONTENTS, toc
+        ):
+            problems.append({"location": part, "message": main.last_error()})
+    return problems
 
 
 def _validate_document(
@@ -233,3 +273,43 @@ def _validate_document(
             schematron_errors = [{"error": str(exc)}]
 
     return xsd_errors, schematron_errors
+
+
+def validate_document(
+    document: DoclangDocument,
+    *,
+    allow_empty_namespace: bool = True,
+    xsd_only: bool = False,
+    schematron_only: bool = False,
+    spec_version: str | None = None,
+    strict: bool = True,
+) -> None:
+    """Validate XML held by a native document without writing a temporary file."""
+    if not isinstance(document, DoclangDocument):
+        raise TypeError("document must be a DoclangDocument")
+    if not document.valid():
+        raise ValidationError(
+            xsd_errors=[{"error": document.last_error() or "DocLang document has no valid XML"}],
+            schematron_errors=[],
+        )
+
+    report = document.validate(
+        allow_empty_namespace=allow_empty_namespace,
+        xsd_only=xsd_only,
+        schematron_only=schematron_only,
+        spec_version=spec_version,
+        strict=strict,
+    )
+    for issue in report.issues:
+        if issue["severity"] == "warning":
+            warnings.warn(issue["message"], UserWarning, stacklevel=2)
+    if not report.ok():
+        raise ValidationError(
+            xsd_errors=report.xsd_errors
+            + [
+                {"error": issue["message"]}
+                for issue in report.issues
+                if issue["severity"] == "error" and issue["phase"] == "version"
+            ],
+            schematron_errors=report.schematron_errors,
+        )

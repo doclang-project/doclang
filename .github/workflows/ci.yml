@@ -31,3 +31,219 @@ jobs:
         run: uv sync --frozen --no-default-groups --group ci
       - name: Check style and run tests
         run: pre-commit run --all-files
+
+  installed-api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y libxml2-dev ninja-build pkg-config
+      - name: Test the installed Python API and check the reviewed stub
+        run: |
+          work="$RUNNER_TEMP/installed"
+          export UV_PROJECT_ENVIRONMENT="$work/venv"
+          uv sync --frozen --no-default-groups --group ci --no-install-project
+          python="$UV_PROJECT_ENVIRONMENT/bin/python"
+          uv build --wheel --python "$python" --out-dir "$work"
+          uv pip install --python "$python" --no-deps "$work"/*.whl
+          uv pip install --python "$python" nanobind==3.1.0
+          "$python" -I utils/check_native_stubs.py
+          "$python" -I -m pytest --import-mode=importlib tests
+
+  source-archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - name: Audit the distribution and build the standalone SDK with sanitizers
+        env:
+          ASAN_OPTIONS: halt_on_error=1:detect_leaks=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: |
+          sudo apt-get update && sudo apt-get install -y libxml2-dev ninja-build pkg-config
+          uv build --sdist
+          uv run --no-project --python 3.13 python utils/check_sdist.py dist/*.tar.gz
+          mkdir "$RUNNER_TEMP/source"
+          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/source" --strip-components=1
+          cd "$RUNNER_TEMP"
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake -S source -B sanitize -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            -DDOCLANG_BUILD_PYTHON=OFF -DDOCLANG_BUILD_C_TESTS=ON \
+            -DDOCLANG_BUILD_CPP_TESTS=ON -DDOCLANG_BUILD_VALIDATION_TESTS=ON \
+            "-DCMAKE_C_FLAGS=$flags" "-DCMAKE_CXX_FLAGS=$flags" \
+            "-DCMAKE_SHARED_LINKER_FLAGS=$flags" "-DCMAKE_EXE_LINKER_FLAGS=$flags"
+          cmake --build sanitize --parallel 2
+          ctest --test-dir sanitize --no-tests=error --output-on-failure
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-archive
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  installed-wheels:
+    needs: source-archive
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: source-archive
+          path: ${{ runner.temp }}/source
+      - name: Install Linux build and repair tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxml2-dev ninja-build patchelf
+          uv tool install --python 3.13 auditwheel
+      - name: Install macOS repair tools
+        if: runner.os == 'macOS'
+        run: uv tool install --python 3.13 delocate
+      - name: Install Windows dependencies and repair tools
+        if: runner.os == 'Windows'
+        run: |
+          vcpkg install 'libxml2[core]:x64-windows'
+          uv tool install --python 3.13 delvewheel
+          echo "CMAKE_TOOLCHAIN_FILE=$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" >> "$GITHUB_ENV"
+      - name: Build from the unpacked sdist away from the checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir package
+          tar -xzf source/*.tar.gz -C package --strip-components=1
+          # MSBuild workers can still hold the directory when the wheel backend exits.
+          uv build --python "${{ matrix.python }}" --wheel --out-dir raw \
+            -Cbuild-dir="$RUNNER_TEMP/wheel-build" package
+      - name: Inspect and repair dynamic dependencies
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir repaired
+          case "$RUNNER_OS" in
+            Linux)
+              auditwheel show raw/*.whl
+              auditwheel repair --plat auto -w repaired raw/*.whl
+              auditwheel show repaired/*.whl ;;
+            macOS)
+              delocate-listdeps --all raw/*.whl
+              delocate-wheel -v -w repaired raw/*.whl
+              delocate-listdeps --all repaired/*.whl ;;
+            Windows)
+              deps="$VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin"
+              delvewheel show --add-path "$deps" raw/*.whl
+              delvewheel repair --ignore-existing --analyze-existing --add-path "$deps" -w repaired raw/*.whl
+              delvewheel show repaired/*.whl ;;
+          esac
+      - name: Locate dumpbin for the installed export check
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Check all four dependency sets outside the build and source trees
+        run: |
+          uv run --no-project --python "${{ matrix.python }}" python utils/check_wheel.py --wheel "$RUNNER_TEMP"/repaired/*.whl --report wheel-results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wheel-results-${{ matrix.os }}-${{ matrix.python }}
+          path: wheel-results.json
+          if-no-files-found: error
+
+  native-tests:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxml2-dev ninja-build pkg-config
+      - name: Install pkg-config for native consumers
+        if: runner.os == 'macOS'
+        run: command -v pkg-config || brew install pkgconf
+      - name: Configure native tests
+        if: runner.os != 'Windows'
+        run: >-
+          cmake -S . -B build/native-tests -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DDOCLANG_BUILD_PYTHON=OFF -DDOCLANG_BUILD_C_TESTS=ON
+          -DDOCLANG_BUILD_CPP_TESTS=ON -DDOCLANG_BUILD_VALIDATION_TESTS=ON
+          -DDOCLANG_BUILD_BENCHMARKS=ON
+      - name: Install LibXml2 and configure the MSVC tests
+        if: runner.os == 'Windows'
+        run: |
+          vcpkg install libxml2:x64-windows
+          # The relocated SDK and Rust consumers also need the XML runtime DLLs.
+          "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin" >> $env:GITHUB_PATH
+          cmake -S . -B build/native-tests -A x64 `
+            -DDOCLANG_BUILD_PYTHON=OFF -DDOCLANG_BUILD_C_TESTS=ON `
+            -DDOCLANG_BUILD_CPP_TESTS=ON -DDOCLANG_BUILD_VALIDATION_TESTS=ON `
+            -DDOCLANG_BUILD_BENCHMARKS=ON `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+      - name: Build native tests
+        run: cmake --build build/native-tests --config Release --parallel
+      - name: Run C99 round trip and check library exports
+        run: ctest --test-dir build/native-tests -C Release -L capi --no-tests=error --output-on-failure
+      - name: Test C++ handle lifetimes
+        run: ctest --test-dir build/native-tests -C Release -L sdk --no-tests=error --output-on-failure
+      - name: Build and run relocated SDK consumers
+        run: cmake -DBUILD_DIR=build/native-tests "-DWORK_DIR=${{ runner.temp }}" -P tests/install/verify.cmake
+      - name: Run core native tests
+        run: ctest --test-dir build/native-tests -C Release -L core --output-on-failure
+      - name: Run native validation tests
+        run: ctest --test-dir build/native-tests -C Release -L validation --output-on-failure
+      - name: Check batch traversal and compressed member preservation
+        shell: bash
+        run: |
+          driver=build/native-tests/doclang_benchmark
+          if [ "$RUNNER_OS" = Windows ]; then
+            driver=build/native-tests/Release/doclang_benchmark.exe
+          fi
+          python tests/cpp/benchmark.py "$driver" --smoke --samples 1 > "$RUNNER_TEMP/benchmark.json"
+      - name: Install the C SDK for Rust
+        shell: bash
+        run: |
+          sdk="$RUNNER_TEMP/doclang-sdk"
+          cmake --install build/native-tests --config Release --prefix "$sdk"
+          echo "DOCLANG_INCLUDE_DIR=$sdk/include" >> "$GITHUB_ENV"
+          echo "DOCLANG_LIB_DIR=$sdk/lib" >> "$GITHUB_ENV"
+          case "$RUNNER_OS" in
+            Windows) echo "$sdk/bin" >> "$GITHUB_PATH" ;;
+            macOS) echo "DYLD_LIBRARY_PATH=$sdk/lib" >> "$GITHUB_ENV" ;;
+            Linux) echo "LD_LIBRARY_PATH=$sdk/lib" >> "$GITHUB_ENV" ;;
+          esac
+      - name: Install Rust tooling
+        run: rustup toolchain install 1.91.1 --profile minimal --component rustfmt,clippy
+      - name: Check Rust consumers with committed declarations
+        working-directory: rust
+        run: |
+          cargo +1.91.1 fmt --all -- --check
+          cargo +1.91.1 test --locked --workspace
+          cargo +1.91.1 clippy --locked --workspace --all-targets -- -D warnings
+      - name: Locate the C compiler for the Windows ABI probe
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Compare C constants and layouts against Rust
+        run: python rust/check_abi.py
+      - name: Regenerate the C declarations and reject drift
+        if: runner.os == 'Linux'
+        env:
+          RUSTUP_TOOLCHAIN: "1.91.1"
+        run: |
+          sudo apt-get install -y libclang-dev
+          cargo install bindgen-cli --locked --version 0.72.1
+          sh rust/doclang-sys/bindgen.sh
+          git diff --exit-code -- rust/doclang-sys/src/bindings.rs

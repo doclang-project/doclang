@@ -24,8 +24,6 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from utils.export_docx import export_docx
-from utils.generate_reference import generate_reference
 from utils.rotate_migration_steps import rotate_migration_steps
 from utils.snapshot_schemas import snapshot_schemas
 from utils.sync_version import sync_version
@@ -126,6 +124,12 @@ def prepare_release(
         project_root = ROOT
 
     normalized = _normalize_version(version)
+    if ".dev" in normalized:
+        raise ValueError("Development builds use sync_version.py. A release requires a final version.")
+
+    from utils.export_docx import export_docx
+    from utils.generate_reference import generate_reference
+
     print(f"Preparing release {normalized}...")
 
     sync_version(normalized, project_root=project_root)

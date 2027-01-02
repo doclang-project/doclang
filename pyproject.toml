@@ -1,20 +1,20 @@
 [build-system]
-requires = ["setuptools>=80"]
-build-backend = "setuptools.build_meta"
+requires = ["scikit-build-core>=0.12,<2", "nanobind==3.1.0"]
+build-backend = "scikit_build_core.build"
 
 [project]
 name = "doclang"
-version = "0.12.0"  # DO NOT EDIT MANUALLY, updated automatically
+version = "0.12.1.dev2"  # DO NOT EDIT MANUALLY, updated automatically
 description = "DocLang reference toolkit"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "DocLang Project" }]
 keywords = ["doclang", "xml", "validation", "xsd", "schematron", "documents", "llm"]
 classifiers = [
     "Intended Audience :: Developers",
-    "Operating System :: OS Independent",
+    "Programming Language :: C++",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
@@ -26,10 +26,10 @@ classifiers = [
 ]
 dependencies = [
     "lxml>=4.8.0",
-    "typer>=0.15.1",
 ]
 
 [project.optional-dependencies]
+cli = ["typer>=0.15.1"]
 schematron-saxon = ["saxonche>=12.9.0"]
 
 [project.urls]
@@ -40,19 +40,18 @@ Changelog = "https://github.com/doclang-project/doclang/blob/main/CHANGELOG.md"
 Issues = "https://github.com/doclang-project/doclang/issues"
 
 [project.scripts]
-doclang = "doclang.cli:app"
-
-[tool.setuptools.package-data]
-doclang = ["*.xsd", "*.sch", "schemas/*/*.xsd", "schemas/*/*.sch"]
+doclang = "doclang._launcher:main"
 
 [dependency-groups]
 ci = [
+    "typer>=0.15.1",  # tests/test_cli.py imports the Typer testing interface
     "pre-commit~=3.7",
     "mypy~=1.6",
     "ruff>=0.14.11",
     "pytest~=8.3",
     "python-docx>=1.2.0",
     "saxonche>=12.9.0",
+    "docling-core",
     "docling-slim[format-xlsx]>=2.144.0",
 ]
 dev = [
@@ -61,13 +60,24 @@ dev = [
     "pyyaml>=6.0.3",
     "openpyxl>=3.1.0",
 ]
+docling = [
+    "docling>=2.89.0",
+]
 
 [tool.uv]
 package = true
 default-groups = ["dev"]
 
-[tool.setuptools.packages.find]
-include = ["doclang", "doclang.*"]
+[tool.uv.sources]
+# The spreadsheet reference generator pulls in Docling Core. Released builds
+# still require DocLang <0.12. Drop this CI pin when a compatible release lands.
+docling-core = { git = "https://github.com/docling-project/docling-core", rev = "56ed7b785473649d3a4e666c48eb27a49224445c" }
+
+[tool.scikit-build]
+wheel.packages = ["doclang"]
+sdist.inclusion-mode = "explicit"
+sdist.include = ["pyproject.toml", "README.md", "CHANGELOG.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "MANIFEST.in", "CMakeLists.txt", "doclang/**", "include/**", "cmake/**", "tests/install/**", "src/capi/**", "tests/c/**", "src/doclang/**", "src/python/**", "tests/cpp/**", "tests/conformance/**", "tests/data/**"]
+sdist.exclude = ["**/__pycache__/**", "**/*.pyc", "**/.#*", "**/#*#", "**/*~", "**/.DS_Store"]
 
 [tool.ruff]
 target-version = "py310"
@@ -147,4 +157,5 @@ module = ["tests.*"]
 disallow_untyped_defs = false
 
 [tool.pytest.ini_options]
+markers = ["validation: XSD and Schematron validation tests"]
 filterwarnings = ["ignore:No DocLang version declared:UserWarning"]

@@ -1,0 +1,25 @@
+case	valid_body	invalid_body
+head-metadata	<head><title>Report</title><author>A</author><summary>Summary</summary></head>	<head>raw text</head>
+head-heading	<head><title>A</title></head><heading>B</heading>	<head><heading>Not metadata</heading></head>
+list-start	<list><description>list</description> <ldiv/>ok</list>	<list>outside<ldiv/>ok</list>
+list-unwrapped	<list><ldiv/>one</list>	<list>outside</list>
+cell-start	<table><caption>cap</caption><fcel/>one<nl/></table>	<table>outside<fcel/>one<nl/></table>
+cell-stop	<index><fcel/>one<nl/> <fcel/>two</index>	<index><fcel/>one<nl/>outside<fcel/>two</index>
+row-stop	<table><fcel/>a<nl/> <fcel/>b<nl/></table>	<table><fcel/>a<nl/><text>outside</text></table>
+last-row	<table><fcel/>a<nl/><fcel/>b</table>	<table><fcel/>a<nl/><fcel/>b<fcel/>c</table>
+chart-start	<picture class="chart"><tabular><fcel/>a</tabular></picture>	<picture class="chart"><tabular>outside</tabular></picture>
+chart-rows	<picture class="chart"><tabular><fcel/>a<nl/><fcel/>b<nl/></tabular></picture>	<picture class="chart"><tabular><fcel/>a<nl/><fcel/>b<fcel/>c<nl/></tabular></picture>
+chart-head	<picture class="chart"><tabular><fcel/><description>note</description>a</tabular></picture>	<picture class="chart"><tabular><fcel/>a<description>note</description></tabular></picture>
+list-head	<list><ldiv/><label/><description>note</description>a</list>	<list><ldiv/><label/>a<description>note</description></list>
+turn-head	<track><bdiv/><voice>A</voice><label/><description/>x</track>	<track><bdiv/><voice>A</voice><label/>x<description/></track>
+track-start	<track><cover/><bdiv/></track>	<track><cover/></track>
+track-text	<track><bdiv/>transcript</track>	<track>outside</track>
+cue-order	<track><bdiv/><seconds value="1"/><chapter>Title</chapter>Hi</track>	<track><bdiv/><seconds value="1"/>Hi<chapter>Title</chapter></track>
+time-order	<track><bdiv/><minutes value="1"/><seconds value="1"/>Hi</track>	<track><bdiv/><minutes value="1"/>Hi<seconds value="1"/></track>
+list-links	<list><ldiv/><thread thread_id="1"/><xref thread_id="1"/>a<ldiv/><href uri="b"/>b</list>	<list><ldiv/><thread thread_id="1"/><xref thread_id="1"/><href uri="b"/>a</list>
+cell-links	<table><thread thread_id="1"/><href uri="a"/><fcel/><xref thread_id="1"/>a</table>	<table><thread thread_id="1"/><fcel/><href uri="a"/><xref thread_id="1"/>a</table>
+turn-links	<track><bdiv/><thread thread_id="3"/><href uri="a"/>a<voice>B</voice><xref thread_id="3"/>b</track>	<track><bdiv/><thread thread_id="3"/><href uri="a"/><xref thread_id="3"/>a</track>
+numeric-thread	<text><thread thread_id="+002"/></text><text><xref thread_id="2"/></text>	<text><thread thread_id="+002"/></text><picture><thread thread_id="2"/></picture>
+turn-thread	<track><bdiv/><thread thread_id="2"/>one<voice>A</voice><thread thread_id="2"/>two</track>	<track><thread thread_id="2"/><bdiv/><thread thread_id="2"/>one</track>
+chart-thread	<table><fcel/><thread thread_id="4"/>x</table><picture class="chart"><tabular><fcel/><thread thread_id="4"/>y</tabular></picture>	<table><thread thread_id="4"/><fcel/>x</table><picture class="chart"><tabular><fcel/><thread thread_id="4"/>y</tabular></picture>
+own-key	<field_region><field_item><key>X</key><field_item><key>Y</key></field_item></field_item></field_region>	<field_region><field_item><field_item><key>X</key><key>Y</key></field_item></field_item></field_region>

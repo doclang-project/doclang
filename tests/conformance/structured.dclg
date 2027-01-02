@@ -1,0 +1,27 @@
+<doclang xmlns="https://www.doclang.ai/ns/v0" version="0.12">
+  <heading level="2">Atlas</heading>
+  <table>
+    <fcel/><text>[</text><text><href uri="https://example.org/"/>Map</text><text>]</text>
+    <fcel/>
+      <text>[</text>
+      <!-- gap --><text><href uri="https://example.org/"/>Map</text>
+      <?style plain?><text>]</text>
+    <nl/>
+    <fcel/><text> North </text> <text> Sea </text>
+    <fcel/><bold>A </bold> <italic> B</italic>
+    <nl/>
+  </table>
+  <list>
+    <ldiv> <!-- gap --><marker>1.</marker> </ldiv>
+    <text>First</text>
+    <text>Second</text>
+  </list>
+  <track>
+    <bdiv/><seconds value="1"/><chapter>Title</chapter>
+    <text>One</text>
+    <text>Two</text>
+    <bdiv/><seconds value="2"/><voice>Speaker</voice>
+    <text>Three</text>
+    <text>Four</text>
+  </track>
+</doclang>

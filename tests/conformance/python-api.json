@@ -1,0 +1,428 @@
+{
+  "version": "DoclangVersion('0.12')",
+  "elements": {
+    "audio": [
+      0,
+      "audio"
+    ],
+    "bdiv": [
+      1,
+      "bdiv"
+    ],
+    "bold": [
+      2,
+      "bold"
+    ],
+    "caption": [
+      3,
+      "caption"
+    ],
+    "chapter": [
+      4,
+      "chapter"
+    ],
+    "checkbox": [
+      5,
+      "checkbox"
+    ],
+    "ched": [
+      6,
+      "ched"
+    ],
+    "code": [
+      7,
+      "code"
+    ],
+    "content": [
+      8,
+      "content"
+    ],
+    "corn": [
+      9,
+      "corn"
+    ],
+    "cover": [
+      10,
+      "cover"
+    ],
+    "custom": [
+      11,
+      "custom"
+    ],
+    "default_resolution": [
+      12,
+      "default_resolution"
+    ],
+    "description": [
+      13,
+      "description"
+    ],
+    "doclang": [
+      14,
+      "doclang"
+    ],
+    "ecel": [
+      15,
+      "ecel"
+    ],
+    "fcel": [
+      16,
+      "fcel"
+    ],
+    "field_heading": [
+      17,
+      "field_heading"
+    ],
+    "field_item": [
+      18,
+      "field_item"
+    ],
+    "field_region": [
+      19,
+      "field_region"
+    ],
+    "footnote": [
+      20,
+      "footnote"
+    ],
+    "formula": [
+      21,
+      "formula"
+    ],
+    "frame": [
+      22,
+      "frame"
+    ],
+    "group": [
+      23,
+      "group"
+    ],
+    "handwriting": [
+      24,
+      "handwriting"
+    ],
+    "head": [
+      25,
+      "head"
+    ],
+    "heading": [
+      26,
+      "heading"
+    ],
+    "hint": [
+      27,
+      "hint"
+    ],
+    "href": [
+      28,
+      "href"
+    ],
+    "hours": [
+      29,
+      "hours"
+    ],
+    "index": [
+      30,
+      "index"
+    ],
+    "italic": [
+      31,
+      "italic"
+    ],
+    "key": [
+      32,
+      "key"
+    ],
+    "label": [
+      33,
+      "label"
+    ],
+    "layer": [
+      34,
+      "layer"
+    ],
+    "lcel": [
+      35,
+      "lcel"
+    ],
+    "ldiv": [
+      36,
+      "ldiv"
+    ],
+    "list": [
+      37,
+      "list"
+    ],
+    "location": [
+      38,
+      "location"
+    ],
+    "marker": [
+      39,
+      "marker"
+    ],
+    "meta": [
+      40,
+      "meta"
+    ],
+    "minutes": [
+      41,
+      "minutes"
+    ],
+    "msecs": [
+      42,
+      "msecs"
+    ],
+    "nl": [
+      43,
+      "nl"
+    ],
+    "page_break": [
+      44,
+      "page_break"
+    ],
+    "page_footer": [
+      45,
+      "page_footer"
+    ],
+    "page_header": [
+      46,
+      "page_header"
+    ],
+    "picture": [
+      47,
+      "picture"
+    ],
+    "rhed": [
+      48,
+      "rhed"
+    ],
+    "rtl": [
+      49,
+      "rtl"
+    ],
+    "seconds": [
+      50,
+      "seconds"
+    ],
+    "src": [
+      51,
+      "src"
+    ],
+    "srow": [
+      52,
+      "srow"
+    ],
+    "strikethrough": [
+      53,
+      "strikethrough"
+    ],
+    "subscript": [
+      54,
+      "subscript"
+    ],
+    "summary": [
+      55,
+      "summary"
+    ],
+    "superscript": [
+      56,
+      "superscript"
+    ],
+    "table": [
+      57,
+      "table"
+    ],
+    "tabular": [
+      58,
+      "tabular"
+    ],
+    "text": [
+      59,
+      "text"
+    ],
+    "thread": [
+      60,
+      "thread"
+    ],
+    "track": [
+      61,
+      "track"
+    ],
+    "ucel": [
+      62,
+      "ucel"
+    ],
+    "underline": [
+      63,
+      "underline"
+    ],
+    "value": [
+      64,
+      "value"
+    ],
+    "voice": [
+      65,
+      "voice"
+    ],
+    "xcel": [
+      66,
+      "xcel"
+    ],
+    "xref": [
+      67,
+      "xref"
+    ],
+    "redaction": [
+      68,
+      "redaction"
+    ],
+    "surface": [
+      69,
+      "surface"
+    ]
+  },
+  "text": "É🙂",
+  "nodes": [
+    {
+      "xpath": "/doclang[1]",
+      "parent_xpath": "",
+      "name": "doclang",
+      "text": "",
+      "truncated": false,
+      "page": 1,
+      "bbox": null
+    },
+    {
+      "xpath": "/doclang[1]/text[1]",
+      "parent_xpath": "/doclang[1]",
+      "name": "text",
+      "text": "É🙂",
+      "truncated": false,
+      "page": 1,
+      "bbox": null
+    }
+  ],
+  "items": [
+    [
+      "/doclang[1]/text[1]",
+      {
+        "name": "text",
+        "xml": "<text>É🙂</text>",
+        "text": "É🙂"
+      },
+      1,
+      null
+    ]
+  ],
+  "validation": [
+    true,
+    ""
+  ],
+  "source": [
+    "00ff",
+    "application/pdf"
+  ],
+  "paths": [
+    "[Content_Types].xml",
+    "_rels/.rels",
+    "document.xml",
+    "source.pdf"
+  ],
+  "overview": {
+    "valid": true,
+    "source_path": "",
+    "has_archive": true,
+    "has_annotations": true,
+    "properties": 2,
+    "instances": 1,
+    "entities": 1,
+    "relations": 1,
+    "has_references": false,
+    "has_summary": false,
+    "has_toc": false,
+    "has_concepts": false
+  },
+  "dclx": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "invalid_content_types",
+        "path": "[Content_Types].xml",
+        "message": "missing or invalid content types"
+      },
+      {
+        "code": "invalid_relationships",
+        "path": "_rels/.rels",
+        "message": "missing or invalid relationships"
+      },
+      {
+        "code": "undeclared_part",
+        "path": "annotations/instances.csv",
+        "message": "part has no effective content type"
+      },
+      {
+        "code": "undeclared_part",
+        "path": "annotations/properties.csv",
+        "message": "part has no effective content type"
+      },
+      {
+        "code": "undeclared_part",
+        "path": "annotations/relations.csv",
+        "message": "part has no effective content type"
+      },
+      {
+        "code": "undeclared_part",
+        "path": "document.xml",
+        "message": "part has no effective content type"
+      }
+    ],
+    "warnings": []
+  },
+  "properties": [
+    {
+      "type": "language",
+      "xpath": "/doclang[1]/text[1]",
+      "label": "en",
+      "confidence": 0.9900000095367432
+    },
+    {
+      "type": "topic",
+      "xpath": "/doclang[1]/text[1]",
+      "label": "材料",
+      "confidence": 0.6000000238418579
+    }
+  ],
+  "instances": [
+    {
+      "type": "term",
+      "subtype": "",
+      "xpath": "/doclang[1]/text[1]",
+      "conf": 1.0,
+      "ehash": 389609625538333940,
+      "ihash": 18446744073709551615,
+      "char_i": 0,
+      "char_j": 4,
+      "name": "FeSe",
+      "original": "FeSe"
+    }
+  ],
+  "entities": [
+    {
+      "type": "term",
+      "subtype": "",
+      "name": "FeSe",
+      "ehash": 389609625538333940,
+      "count": 1
+    }
+  ],
+  "relations": [
+    {
+      "name": "contains",
+      "conf": 0.800000011920929,
+      "hash_i": 389609625538333940,
+      "hash_j": 18446744073709551615
+    }
+  ],
+  "hash": 12178341415860859851
+}

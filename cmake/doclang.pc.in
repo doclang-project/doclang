@@ -1,0 +1,9 @@
+prefix=${pcfiledir}/@doclang_pc_prefix@
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: Doclang
+Description: DocLang native document library
+Version: @PROJECT_VERSION@
+Libs: -L"${libdir}" -ldoclang
+Cflags: -I"${includedir}"

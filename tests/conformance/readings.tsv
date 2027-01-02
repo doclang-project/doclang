@@ -1,0 +1,15 @@
+id	body	text	owners
+tight	<bold>A</bold><italic>B</italic>	AB	bold:0-1,italic:1-2
+water	H<subscript>2</subscript>O	H2O	self:0-1,subscript:1-2,self:2-3
+owner	<bold>clear </bold>\n<italic> and</italic>	clear and	bold:0-6,italic:6-9
+edges	 A\n \t B 	A B	self:0-3
+literal	<content> A  B\n</content>	 A  B\n	content:0-6
+four	A <content>  </content> B	A    B	self:0-2,content:2-4,self:4-6
+comment	A<!--c--><?note x?>B	AB	self:0-2
+cdata	<![CDATA[A  B]]>	A B	self:0-3
+literal-cdata	<content><![CDATA[A  B]]></content>	A  B	content:0-4
+unicode	🚀 é&amp;\r\n<bold>𐐀</bold>	🚀 é& 𐐀	self:0-6,bold:6-7
+cr	<content>A&#13;B</content>	A\rB	content:0-3
+separator	<bold>A</bold> <italic>B</italic>	A B	bold:0-1,self:1-2,italic:2-3
+head	<description>Skip</description>A<text><label/>B</text>C	ABC	self:0-1,text:1-2,self:2-3
+format	<underline>A</underline><strikethrough>B</strikethrough><superscript>C</superscript><handwriting>D</handwriting><rtl>E</rtl>	ABCDE	underline:0-1,strikethrough:1-2,superscript:2-3,handwriting:3-4,rtl:4-5

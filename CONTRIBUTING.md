@@ -5,6 +5,7 @@ Thanks for helping improve the DocLang standard and reference toolkit.
 ## Prerequisites
 
 - [Python](https://www.python.org/) 3.10 or newer
+- Git, a C++20 compiler and the LibXml2 development files for the [native build](docs/api/native.md#pin-a-native-python-source-build)
 - [uv](https://docs.astral.sh/uv/) for dependency management and running scripts
 
 ## Getting started
@@ -15,7 +16,7 @@ Clone the repository and install dependencies (including the `dev` group used fo
 uv sync
 ```
 
-CI installs only the `ci` group (`uv sync --frozen --no-default-groups --group ci`). For full local development, use `uv sync` without those flags so `dev` dependencies are available.
+The `ci` group includes Typer for CLI tests and is inherited by `dev`. CI runs `uv sync --frozen --no-default-groups --group ci`. For full local development, use `uv sync` without those flags so `dev` dependencies are available.
 
 ## Repository layout
 
@@ -24,21 +25,30 @@ CI installs only the `ci` group (`uv sync --frozen --no-default-groups --group c
 - **`reference/`** — source data for Appendix A (Excel, examples)
 - **`exports/`** — generated Word exports from `spec.md`
 - **`utils/`** — maintenance scripts (version sync, reference generation, DOCX export, release preparation)
-- **`tests/`** — pytest suite and fixture DocLang XML under `tests/data/`
+- **`include/`** and **`src/`** — C and C++ interfaces, native implementation and Python bindings
+- **`rust/`** — generated C declarations and safe Rust API
+- **`docs/api/`** — [build instructions and language guides](docs/api/native.md), conformance and performance
+- **`tests/`** — Python, C and C++ tests and [shared fixtures](tests/conformance/)
+
+## Changing the native API
+
+See the [native build guide](docs/api/native.md) for C99 and C++20 consumers, installed wheels and Rust ABI checks. The Python module in `src/python/` uses the public C++ SDK. Keep the internal engine headers private to the engine and C adapter.
+
+For each public operation, review the C contract, C++ wrapper, Python implementation and type stub, Rust declarations and safe wrapper in the same change. Update the API ledger, documentation and [shared examples](tests/conformance/). Exercise the same cases through each affected consumer. Review generated bindings and stub snapshots before committing them.
 
 ## Checks and tests
 
-Run the full test suite:
+Run the Python test suite. For native changes, also run the [C and C++ tests](tests/cpp/README.md), [Rust tests and ABI checks](rust/README.md) and [installed-wheel checks](docs/api/native.md#building-the-python-extension).
 
 ```bash
 uv run pytest
 ```
 
-Run the same checks as CI (Ruff, MyPy, pytest, lockfile consistency):
+The CI pre-commit checks cover formatting, typing, Python tests, the generated reference and the lockfile.
 
 ```bash
 uv sync --frozen --no-default-groups --group ci
-pre-commit run --all-files
+uv run --no-sync pre-commit run --all-files
 ```
 
 Install pre-commit hooks locally (optional):
@@ -49,18 +59,18 @@ uv run pre-commit install
 
 ## Version syncing
 
-Release preparation derives the target version from git tags (`vMAJOR.MINOR.PATCH`, e.g. `v0.3.0`)
-and writes the release triple to `pyproject.toml`, `spec.md`, the XSD, and a test fixture.
-
-`doclang --version` reads from **`pyproject.toml`** in a checkout, or from installed package
-metadata on PyPI (where git tags are not available).
-
-To propagate a version across artifacts, run:
+Choose one of the version sync commands below, then refresh the lockfile. A release sync writes the full release number to `pyproject.toml` and the schema. The specification and the versioned example use `MAJOR.MINOR`. An explicit development version changes only the distribution metadata. `doclang --version` reads that metadata from the installed distribution.
 
 ```bash
-uv run python utils/sync_version.py 0.4.0   # explicit target release (typical before tagging)
-uv run python utils/sync_version.py         # release triple from latest git tag
+uv run python utils/sync_version.py 0.4.0        # explicit release
+uv run python utils/sync_version.py              # latest release tag
+uv run python utils/sync_version.py 0.12.1.dev2  # development build
+uv lock
 ```
+
+Use a fresh development number for each published preview. Record the full commit in the consumer lockfile. Development versions must never be passed to `prepare_release.py`. The release helper rejects them before changing files. CMake uses the numeric triple for the SDK and `MAJOR.MINOR` for library compatibility. Regenerate the [Rust bindings](rust/README.md) if that triple changes.
+
+The reference generator needs Docling Core. Its temporary [CI source pin](pyproject.toml) selects a revision compatible with DocLang 0.12. Remove that pin and the direct CI dependency once a compatible release is available through `docling-slim`.
 
 ## Reference generation
 

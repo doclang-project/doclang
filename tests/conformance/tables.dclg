@@ -1,0 +1,17 @@
+<doclang xmlns="https://www.doclang.ai/ns/v0" version="0.12">
+  <table>
+    <thread thread_id="20"/>
+    <corn/>Region<ched/>Q1<ched/>Q2<nl/>
+    <rhed/>East<fcel/><description>Both quarters</description>1<bold>2</bold><lcel/><nl/>
+    <rhed/>West<ucel/><xcel/><nl/>
+    <srow/>Extra<ecel/><ecel/><nl/>
+    <rhed/>Total<fcel/><text>12</text><fcel/><picture><caption>See plot</caption></picture><nl/>
+  </table>
+  <index><fcel/>A<nl/></index>
+  <picture class="chart"><tabular><fcel/>A<nl/></tabular></picture>
+  <page_break/>
+  <table>
+    <thread thread_id="20"/>
+    <rhed/>Repeated<fcel/>12<fcel/><table><fcel/>inner<nl/></table><nl/>
+  </table>
+</doclang>

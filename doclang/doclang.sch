@@ -19,14 +19,37 @@
   <!-- ============================================ -->
 
   <!-- ============================================ -->
-  <!-- LIST: Must start with ldiv (after optional element head) -->
+  <!-- Document-level metadata -->
   <!-- ============================================ -->
 
+  <sch:pattern id="document-head">
+    <sch:rule context="dl:doclang/dl:head">
+      <!-- Extension metadata is open. Summary also has a document-level use. -->
+      <sch:let name="reserved" value="('doclang', 'head', 'page_break', 'text', 'heading', 'footnote',
+                    'page_header', 'page_footer', 'field_region', 'list', 'table', 'index',
+                    'formula', 'code', 'picture', 'marker', 'group', 'surface',
+                    'field_heading', 'field_item', 'key', 'value', 'hint', 'caption',
+                    'track', 'cover', 'frame', 'audio', 'voice', 'chapter',
+                    'label', 'thread', 'xref', 'href', 'description', 'custom',
+                    'location', 'layer', 'src', 'tabular', 'checkbox', 'redaction',
+                    'content', 'hours', 'minutes', 'seconds', 'msecs', 'bold',
+                    'italic', 'underline', 'strikethrough', 'superscript', 'subscript', 'handwriting',
+                    'rtl', 'fcel', 'ecel', 'ched', 'rhed', 'corn',
+                    'srow', 'lcel', 'ucel', 'xcel', 'nl', 'ldiv',
+                    'bdiv')"/>
+      <sch:assert test="empty(text()[normalize-space()]) and empty(*[local-name() = $reserved])">
+        The document head can contain metadata only.
+      </sch:assert>
+    </sch:rule>
+  </sch:pattern>
+
+  <!-- List items start with ldiv after the optional head. -->
   <sch:pattern id="list-structure">
-    <sch:rule context="dl:list[*]">
+    <sch:rule context="dl:list">
       <sch:let name="first-non-header" value="*[not(self::dl:label or self::dl:thread or self::dl:xref or self::dl:href or self::dl:layer or self::dl:location or self::dl:caption or self::dl:description or self::dl:summary or self::dl:custom)][1]"/>
 
-      <sch:assert test="not($first-non-header) or $first-non-header[self::dl:ldiv]">
+      <sch:assert test="(not($first-non-header) or $first-non-header[self::dl:ldiv])
+                        and empty(text()[normalize-space()][not(preceding-sibling::dl:ldiv)])">
         List must have ldiv as first element after optional element head (property elements: label, thread, xref, href, layer, location, caption, description, summary, custom).
         Found: <sch:value-of select="if ($first-non-header) then name($first-non-header) else 'nothing'"/>
       </sch:assert>
@@ -38,11 +61,11 @@
   <!-- ============================================ -->
 
   <sch:pattern id="track-structure">
-    <sch:rule context="dl:track[*]">
+    <sch:rule context="dl:track">
       <sch:let name="first-non-header" value="*[not(self::dl:label or self::dl:thread or self::dl:xref or self::dl:href or self::dl:layer or self::dl:location or self::dl:caption or self::dl:description or self::dl:summary or self::dl:custom)][1]"/>
-      <sch:let name="text-before-first-bdiv" value="text()[following-sibling::dl:bdiv and not(preceding-sibling::dl:bdiv)][normalize-space(.) != '']"/>
+      <sch:let name="text-before-first-bdiv" value="text()[not(preceding-sibling::dl:bdiv)][normalize-space(.) != '']"/>
 
-      <sch:assert test="not($first-non-header) or $first-non-header[self::dl:cover or self::dl:bdiv]">
+      <sch:assert test="not($first-non-header) or $first-non-header[self::dl:bdiv or (self::dl:cover and following-sibling::dl:bdiv)]">
         Track must have bdiv (optionally preceded by a single cover) as first element after the optional element head (property elements: label, thread, xref, href, layer, location, caption, description, summary, custom).
         Found: <sch:value-of select="if ($first-non-header) then name($first-non-header) else 'nothing'"/>
       </sch:assert>
@@ -59,15 +82,16 @@
   <!-- ============================================ -->
 
   <sch:pattern id="table-structure">
-    <sch:rule context="dl:table[*] | dl:index[*]">
+    <sch:rule context="dl:table | dl:index | dl:tabular">
       <sch:let name="first-non-header" value="*[not(self::dl:label or self::dl:thread or self::dl:xref or self::dl:href or self::dl:layer or self::dl:location or self::dl:caption or self::dl:description or self::dl:summary or self::dl:custom)][1]"/>
 
-      <sch:assert test="not($first-non-header) or
-                        $first-non-header[self::dl:fcel or self::dl:ecel or self::dl:ched or
-                                         self::dl:rhed or self::dl:corn or self::dl:srow or
-                                         self::dl:lcel or self::dl:ucel or self::dl:xcel]">
-        Table and index must have cell-starting token as first element after optional element head (property elements: label, thread, xref, href, layer, location, caption, description, summary, custom).
-        Found: <sch:value-of select="if ($first-non-header) then name($first-non-header) else 'nothing'"/>
+      <sch:let name="cells" value="dl:fcel | dl:ecel | dl:ched | dl:rhed | dl:corn | dl:srow | dl:lcel | dl:ucel | dl:xcel"/>
+      <sch:let name="after-rows" value="dl:nl/following-sibling::node()[self::* or self::text()[normalize-space()]][1]"/>
+      <sch:assert test="(empty($first-non-header) or $first-non-header intersect $cells)
+                        and (not(self::dl:tabular) or empty(*[1] except $cells))
+                        and empty(text()[normalize-space()][empty($cells) or . &lt;&lt; $cells[1]])
+                        and empty($after-rows except $cells)">
+        Grid content must follow a cell token in its own row.
       </sch:assert>
     </sch:rule>
   </sch:pattern>
@@ -78,7 +102,7 @@
   <!-- ============================================ -->
 
   <sch:pattern id="table-rectangular-grid">
-    <sch:rule context="dl:table[dl:nl] | dl:index[dl:nl]">
+    <sch:rule context="dl:table[dl:nl] | dl:index[dl:nl] | dl:tabular[dl:nl]">
       <!-- Define cell-starting tokens (tokens that begin a new cell) -->
       <sch:let name="cell-tokens" value="dl:fcel | dl:ecel | dl:ched | dl:rhed | dl:corn | dl:srow | dl:lcel | dl:ucel | dl:xcel"/>
 
@@ -87,10 +111,12 @@
       <sch:let name="first-row-cells" value="count($cell-tokens[following-sibling::dl:nl[1] is $first-nl])"/>
 
       <!-- Check that all subsequent rows have the same number of cells -->
-      <sch:assert test="every $nl in dl:nl[position() > 1] satisfies
+      <sch:let name="last-width" value="count(dl:nl[last()]/following-sibling::* intersect $cell-tokens)"/>
+      <sch:assert test="$last-width = (0, $first-row-cells) and
+                        (every $nl in dl:nl[position() > 1] satisfies
                         count($cell-tokens[preceding-sibling::dl:nl[1] is $nl/preceding-sibling::dl:nl[1] and
-                                          following-sibling::dl:nl[1] is $nl]) = $first-row-cells">
-        Table and index must follow the rectangular rule: all rows must have the same number of cells.
+                                          following-sibling::dl:nl[1] is $nl]) = $first-row-cells)">
+        Table, index and tabular must follow the rectangular rule: all rows must have the same number of cells.
         First row has <sch:value-of select="$first-row-cells"/> cells, but at least one other row has a different count.
         Each row should have the same count of cell-starting tokens (fcel, ecel, ched, rhed, corn, srow, lcel, ucel, xcel) before each nl element.
       </sch:assert>
@@ -105,7 +131,7 @@
 
   <sch:pattern id="element-head-placement">
     <sch:rule context="dl:text | dl:heading | dl:code | dl:formula | dl:caption | dl:description | dl:summary |
-                       dl:page_header | dl:page_footer | dl:footnote | dl:picture | dl:marker |
+                       dl:page_header | dl:page_footer | dl:footnote | dl:picture | dl:marker | dl:hint |
                        dl:field_region | dl:field_heading | dl:field_item | dl:key | dl:value |
                        dl:group | dl:surface | dl:voice | dl:chapter | dl:cover | dl:frame | dl:audio">
       <sch:let name="header-elements" value="dl:label | dl:thread | dl:xref | dl:href | dl:layer | dl:location | dl:caption | dl:description | dl:summary | dl:custom"/>
@@ -139,8 +165,11 @@
 
   <sch:pattern id="xref-href-mutual-exclusivity">
     <sch:rule context="*[dl:xref and dl:href]">
-      <sch:assert test="false()">
-        Element head must not contain both xref and href elements; they are mutually exclusive.
+      <sch:let name="delimiters" value="dl:ldiv | dl:fcel | dl:ecel | dl:ched | dl:rhed | dl:corn | dl:srow |
+                                           dl:lcel | dl:ucel | dl:xcel | dl:nl | dl:bdiv | dl:voice"/>
+      <sch:assert test="every $x in dl:xref, $h in dl:href satisfies
+                        exists($delimiters[(. &gt;&gt; $x and . &lt;&lt; $h) or (. &gt;&gt; $h and . &lt;&lt; $x)])">
+        A single element head cannot contain both xref and href.
       </sch:assert>
     </sch:rule>
   </sch:pattern>
@@ -151,8 +180,8 @@
 
   <sch:pattern id="xref-thread-defined">
     <sch:rule context="dl:xref">
-      <sch:let name="thread-id" value="@thread_id"/>
-      <sch:assert test="exists(//dl:thread[@thread_id = $thread-id])">
+      <sch:let name="thread-id" value="replace(normalize-space(@thread_id), '^\+?0*([1-9])', '$1')"/>
+      <sch:assert test="exists(//dl:thread[not(ancestor::dl:custom)][replace(normalize-space(@thread_id), '^\+?0*([1-9])', '$1') = $thread-id])">
         Element xref references thread_id="<sch:value-of select="@thread_id"/>" but no thread element defines that id.
       </sch:assert>
     </sch:rule>
@@ -180,10 +209,14 @@
       <sch:let name="doc-default-height" value="if (/dl:doclang/dl:head[1]/dl:default_resolution[1]/@height)
                                                 then number(/dl:doclang/dl:head[1]/dl:default_resolution[1]/@height)
                                                 else 512"/>
-      <sch:let name="norm" value="for $i in 1 to count($block) return
-                                    number($block[$i]/@value)
-                                    div (if ($block[$i]/@resolution) then number($block[$i]/@resolution)
-                                         else if ($i mod 2 = 1) then $doc-default-width else $doc-default-height)"/>
+      <sch:let name="limits" value="for $i in 1 to count($block) return
+                                    if ($block[$i]/@resolution) then number($block[$i]/@resolution)
+                                    else if ($i mod 2 = 1) then $doc-default-width else $doc-default-height"/>
+      <sch:let name="norm" value="for $i in 1 to count($block) return number($block[$i]/@value) div $limits[$i]"/>
+
+      <sch:assert test="every $limit in $limits satisfies $limit gt 0">
+        Normalization requires a positive effective resolution on each used axis.
+      </sch:assert>
 
       <sch:assert test="count($block) = (4, 8)">
         Location block must consist of either 4 or 8 consecutive location elements.
@@ -223,16 +256,17 @@
 
   <sch:pattern id="thread-host-type-consistency">
     <sch:rule context="dl:doclang">
-      <sch:let name="threads" value="//dl:thread"/>
-      <sch:let name="thread-ids" value="distinct-values($threads/@thread_id)"/>
+      <sch:let name="threads" value="//dl:thread[not(ancestor::dl:custom)]"/>
+      <sch:let name="thread-ids" value="distinct-values($threads ! replace(normalize-space(@thread_id), '^\+?0*([1-9])', '$1'))"/>
       <sch:let name="cell-token-names" value="('fcel','ecel','ched','rhed','corn','srow','lcel','ucel','xcel')"/>
       <sch:assert test="every $tid in $thread-ids satisfies
                         count(distinct-values(
-                          for $t in $threads[@thread_id = $tid]
+                          for $t in $threads[replace(normalize-space(@thread_id), '^\+?0*([1-9])', '$1') = $tid]
                           return
                             if ($t/parent::dl:list) then
                               (if ($t/preceding-sibling::dl:ldiv) then 'list-item' else 'list')
-                            else if ($t/parent::dl:table or $t/parent::dl:index) then
+                            else if ($t/parent::dl:track and $t/preceding-sibling::dl:bdiv) then 'turn'
+                            else if ($t/parent::dl:table or $t/parent::dl:index or $t/parent::dl:tabular) then
                               (if ($t/preceding-sibling::*[local-name() = $cell-token-names]) then 'table-cell' else local-name($t/parent::*))
                             else local-name($t/parent::*)
                         )) = 1">
@@ -259,7 +293,7 @@
       <sch:let name="header-elements" value="$item-content[self::dl:label or self::dl:thread or self::dl:xref or self::dl:href or self::dl:layer or self::dl:location or self::dl:caption or self::dl:description or self::dl:summary or self::dl:custom]"/>
 
       <!-- compared by position in the document (not by value: e.g. empty elements would all be equal) -->
-      <sch:let name="text-before-header" value="$item-content[self::text()][normalize-space(.) != ''][. &lt;&lt; $header-elements[1]]"/>
+      <sch:let name="text-before-header" value="$item-content[self::text()][normalize-space(.) != ''][. &lt;&lt; $header-elements[last()]]"/>
 
       <sch:assert test="empty($text-before-header)">
         In list items (virtual text), property elements in the element head (label, thread, xref, href, layer, location, caption, description, summary, custom) must appear before any non-whitespace text content.
@@ -280,7 +314,10 @@
                        dl:table/dl:lcel | dl:table/dl:ucel | dl:table/dl:xcel |
                        dl:index/dl:fcel | dl:index/dl:ecel | dl:index/dl:ched |
                        dl:index/dl:rhed | dl:index/dl:corn | dl:index/dl:srow |
-                       dl:index/dl:lcel | dl:index/dl:ucel | dl:index/dl:xcel">
+                       dl:index/dl:lcel | dl:index/dl:ucel | dl:index/dl:xcel |
+                       dl:tabular/dl:fcel | dl:tabular/dl:ecel | dl:tabular/dl:ched |
+                       dl:tabular/dl:rhed | dl:tabular/dl:corn | dl:tabular/dl:srow |
+                       dl:tabular/dl:lcel | dl:tabular/dl:ucel | dl:tabular/dl:xcel">
       <sch:let name="next-token" value="following-sibling::*[self::dl:fcel or self::dl:ecel or self::dl:ched or
                                                               self::dl:rhed or self::dl:corn or self::dl:srow or
                                                               self::dl:lcel or self::dl:ucel or self::dl:xcel or
@@ -293,7 +330,7 @@
       <sch:let name="header-elements" value="$cell-content[self::dl:label or self::dl:thread or self::dl:xref or self::dl:href or self::dl:layer or self::dl:location or self::dl:caption or self::dl:description or self::dl:summary or self::dl:custom]"/>
 
       <!-- compared by position in the document (not by value: e.g. empty elements would all be equal) -->
-      <sch:let name="text-before-header" value="$cell-content[self::text()][normalize-space(.) != ''][. &lt;&lt; $header-elements[1]]"/>
+      <sch:let name="text-before-header" value="$cell-content[self::text()][normalize-space(.) != ''][. &lt;&lt; $header-elements[last()]]"/>
 
       <sch:assert test="empty($text-before-header)">
         In table and index cells (virtual text), property elements in the element head (label, thread, xref, href, layer, location, caption, description, summary, custom) must appear before any non-whitespace text content.
@@ -307,6 +344,12 @@
   <!-- Enforces Appendix A field ancestry constraints -->
   <!-- ============================================ -->
   <sch:pattern id="field-structure-placement">
+    <sch:rule context="dl:hint">
+      <sch:assert test="exists(ancestor::dl:field_region)">
+        A hint must be a descendant of field_region.
+      </sch:assert>
+    </sch:rule>
+
     <sch:rule context="dl:field_heading">
       <sch:assert test="exists(ancestor::dl:field_region)">
         field_heading and field_item must be descendants of field_region.
@@ -332,7 +375,7 @@
     </sch:rule>
 
     <sch:rule context="dl:field_item">
-      <sch:let name="own-key-count" value="count(.//dl:key[count(ancestor::dl:field_item) = 1])"/>
+      <sch:let name="own-key-count" value="count(.//dl:key[not(ancestor::dl:custom)][ancestor::dl:field_item[1] is current()])"/>
       <sch:assert test="$own-key-count le 1">
         A field_item may contain at most one own descendant key.
         Keys that belong to nested field_item descendants are excluded from this count.
@@ -374,14 +417,10 @@
       <sch:let name="cue-content" value="if ($next-bdiv)
                                          then following-sibling::node()[following-sibling::dl:bdiv[1] is $next-bdiv]
                                          else following-sibling::node()"/>
-      <sch:let name="first-elem" value="$cue-content[self::*][1]"/>
-      <!-- compared by position in the document (not by value) -->
-      <sch:let name="text-before-first-elem" value="$cue-content[self::text()][normalize-space(.) != '']
-                                                    [not($first-elem) or . &lt;&lt; $first-elem]"/>
-
-      <sch:assert test="empty($text-before-first-elem) or not($first-elem[self::dl:hours or self::dl:minutes or self::dl:seconds])">
-        A track cue block must not contain non-whitespace text before its start timestamp.
-        Found: '<sch:value-of select="normalize-space(string-join($text-before-first-elem, ''))"/>'
+      <sch:let name="prefix" value="$cue-content[self::dl:hours or self::dl:minutes or self::dl:seconds or self::dl:msecs
+                                               or self::dl:chapter or self::dl:frame or self::dl:audio]"/>
+      <sch:assert test="empty($cue-content[self::text()][normalize-space()][. &lt;&lt; $prefix[last()]])">
+        Transcript text must follow the cue timestamps, chapter, frame and audio.
       </sch:assert>
     </sch:rule>
   </sch:pattern>
@@ -402,7 +441,7 @@
       <sch:let name="header-elements" value="$turn-content[self::dl:label or self::dl:thread or self::dl:xref or self::dl:href or self::dl:layer or self::dl:location or self::dl:caption or self::dl:description or self::dl:summary or self::dl:custom]"/>
 
       <!-- compared by position in the document (not by value: e.g. empty elements would all be equal) -->
-      <sch:let name="text-before-header" value="$turn-content[self::text()][normalize-space(.) != ''][. &lt;&lt; $header-elements[1]]"/>
+      <sch:let name="text-before-header" value="$turn-content[self::text()][normalize-space(.) != ''][. &lt;&lt; $header-elements[last()]]"/>
 
       <sch:assert test="empty($text-before-header)">
         In transcript turns (virtual text), property elements in the element head (label, thread, xref, href, layer, location, caption, description, summary, custom) must appear before any non-whitespace text content.
