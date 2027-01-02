@@ -77,6 +77,36 @@ Each ZIP contains 1,000 sibling text elements and receives 100 label changes in 
 
 The default copies the source, preview and both OPC files. Only `document.xml` changes. Verification reads the remaining uncached source and reuses the three previously checked members. It trades time for an integrity check of the copied data. Byte-identical copies can retain a corrupt CRC if verification is disabled.
 
+## Structural editing
+
+The [structural workload](../../tests/cpp/benchmark.cpp) exercises [thread edits](../../src/doclang/structure/threads.h), [page groups](../../src/doclang/structure/groups.h), [section normalization](../../src/doclang/structure/normalize.h) and [archive preservation](../../src/doclang/structure/archive.h). Run the same [harness](../../tests/cpp/benchmark.py) shown above. Filter its JSON for `shape == "structure"`. Each page has two headings at levels 1 and 3 and a paragraph following each. The harness builds the expected nested XML independently and checks the entire output.
+
+These are local medians of three first passes in new processes, in milliseconds. The run used the implementation in [f9debad](https://github.com/doclang-project/doclang/commit/f9debadd9ff8fb7eda31fa1b0fb43bac7163d6f4) with benchmark counters enabled on macOS 26.6.2 arm64, Apple Clang 21.0.0, CMake 4.4.3 Release and LibXml2 2.9.13. The wall times provide context. CI checks work counts and data preservation independently of machine speed.
+
+| Pages | Selected paths | Assign or connect | Repeat | Group and ungroup | Nest | Flatten and undo |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 1 | 15.95 | 1.25 | 24.63 | 11.45 | 12.12 |
+| 1,000 | 100 | 16.04 | 1.26 | 24.90 | 12.04 | 12.36 |
+| 1,000 | 1,000 | 18.39 | 2.00 | 27.98 | 13.54 | 14.32 |
+| 2,000 | 2,000 | 31.36 | 4.05 | 56.07 | 27.18 | 28.85 |
+| 4,000 | 4,000 | 57.46 | 9.33 | 113.24 | 57.20 | 59.45 |
+
+Each request supplies its selected paths twice, in descending order. A single target receives a thread ID. Multiple targets are connected in one transaction. Repeating the request leaves the revision unchanged. Grouping wraps each occupied page with one shared ID. The benchmark then removes all fragments, nests the sections, flattens them and restores the nested bytes from the inverse.
+
+| Pages and selected paths | Resolved XPath steps | Section nodes visited | Title bytes read | Exported group path bytes | Candidate XML bytes emitted |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 8,006 | 24,000 | 8,000 | 21,893 | 637,035 |
+| 2,000 | 16,006 | 48,000 | 16,000 | 44,893 | 1,285,035 |
+| 4,000 | 32,006 | 96,000 | 32,000 | 90,893 | 2,581,035 |
+
+With `n` pages and `k` distinct selected paths the driver checks these bounds.
+
+- It resolves `8k + 6` steps for both selections, two group endpoints and one group to release. The revision inventory stores sibling ordinals and uses ordered lookups. Each selected component and its incoming references are expanded at most once per bulk edit.
+- Each setter analyzes the input and the reopened result once. Together they visit `4(5n + k)` nodes, push `8n` headings and read `8n` title bytes. The logical stack survives page breaks. Comparing predicates requires no absolute paths. Exporting all paths from a deep chain naturally costs the number of bytes requested.
+- Five changes build five candidates. The repeated selection builds none. The emitted byte count equals five times the final XML size plus the page wrappers in the grouping candidate. The count covers candidate assembly. It excludes parsing, the optional inverse snapshot and the write to disk.
+- The [core tests](../../tests/cpp/test_structure.cpp) separately double the page count, nesting depth, number of conflicting threads and number of annotation rows. Repeated references to the same long heading do not reread its title. Candidate assembly sorts nonoverlapping boundary events once. Ordered indexing and sorting allow logarithmic lookup cost per input item. A pass over headings never walks each ancestor chain.
+- The DCLX variant uses 1,000 pages, 1,000 paths and a 5 MB original. Both save modes rewrote only `document.xml` and copied four entries. Structural edits expanded neither attachment. CRC verification on save reads both the original and preview. The harness compares each untouched compressed record byte for byte.
+
 ## What each timing includes
 
 - **Parse** covers file input, archive opening where applicable, XML decoding and building the editable tree.

@@ -39,6 +39,8 @@ The [toolkit guide](doclang/README.md) covers CLI commands, packaging, validatio
 | Python | [Editing, annotations and indexes](docs/api/native-py-api.md) |
 | Rust | [Safe wrappers and DCLX operations](docs/api/native-rust-api.md) |
 
+Use the native APIs to [connect thread members](docs/api/native-py-api.md#edit-thread-membership), [group a range of blocks](docs/api/native-py-api.md#group-a-range-of-blocks) or [switch between flat and nested section headings](docs/api/native-py-api.md#convert-flat-and-nested-sections). The same operations are available in all four languages. Editing the main document of a DCLX archive keeps reviewed annotation paths and curated TOC links attached to their original targets.
+
 Each guide includes runnable examples for both [DCLG XML](spec.md) and [DCLX archives](spec.md#annex-b-normative-doclang-archive-format). The [conformance register](docs/api/native-conformance.md) maps specification requirements to implementation and tests.
 
 ### Installation

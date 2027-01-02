@@ -158,6 +158,12 @@ namespace doclang::native::structure
       {
         affect(key);
         const auto& group = tree.groups.at(key);
+        if(settings.stats)
+          {
+            ++settings.stats->components;
+            settings.stats->conflict_members += group.members.size();
+            settings.stats->conflict_references += group.incoming.size();
+          }
         result.members.insert(result.members.end(), group.members.begin(), group.members.end());
         result.incoming.insert(result.incoming.end(), group.incoming.begin(), group.incoming.end());
       }
@@ -289,7 +295,7 @@ namespace doclang::native::structure
       {
         if(next.paths->at(id).name == "group")
           {
-            result.groups.push_back(next.paths->path(id));
+            result.groups.push_back(next.paths->path(id, settings.stats));
           }
       }
     if(verify_structure)

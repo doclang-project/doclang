@@ -116,6 +116,14 @@ namespace
             selected.push_back({ id });
             selected.push_back({ id });
           }
+        structure::work rejected;
+        structure::transaction conflict(doc, { .stats = &rejected });
+        structure::connect(conflict, selected, {});
+        auto blocked = conflict.finish();
+        CHECK(!blocked.conflict.empty() && !blocked.changed && doc.raw() == original);
+        CHECK(rejected.builds == 0 && rejected.components == n);
+        CHECK(rejected.conflict_members == n && rejected.conflict_references == n);
+        CHECK(blocked.members.size() == n && blocked.incoming.size() == n);
         structure::connect(tx, selected, "1");
         auto report = tx.finish();
         CHECK(counts.steps == 2 * n && counts.components == n - 1);
@@ -218,6 +226,51 @@ namespace
         CHECK(stats.builds == 2 && stats.copied == original.size() + grouped);
       }
   }
+  void archive_scaling()
+  {
+    const std::string root = "/doclang[1]/heading[1]";
+    for(std::size_t n : { 32, 64, 128 })
+      {
+        std::string body = "<heading>" + std::string(n, 'A') + "</heading>", links;
+        std::vector<base_property> properties;
+        std::vector<base_instance> instances;
+        std::size_t path_bytes = 0;
+        for(std::size_t i = n; i; --i)
+          {
+            body += "<heading level='2'>B</heading>";
+            auto path = "/doclang[1]/heading[" + std::to_string(i + 1) + "]";
+            properties.emplace_back("topic", path, "tag", .5f);
+            instances.emplace_back("word", "tag", path, .5f, i, i, 0, 1, "B", "B");
+            // The same long title is referenced by n instances. It must be
+            // read once per tree, independently of the number of rows.
+            instances.emplace_back("word", "tag", root, .5f, i, i, 0, 1, "A", "A");
+            links += "<heading><href uri='" + navigation::target_uri(path) + "'/>Named</heading>";
+            path_bytes += 3 * (root + "/heading[" + std::to_string(i) + "]").size() + root.size();
+          }
+        dclx_document doc;
+        dclg_document toc;
+        CHECK(doc.read_xml(document(body)));
+        CHECK(toc.read(document(links)));
+        CHECK(doc.set(dclx_role::TABLE_OF_CONTENTS, toc));
+        doc.edit_properties().set(std::move(properties), doc.generation());
+        doc.edit_instances().set(std::move(instances), doc.generation());
+        structure::work counts;
+        structure::transaction tx(doc, { .keep_inverse = true, .stats = &counts });
+        structure::normalize(tx, true);
+        auto report = structure::finish(tx, &doc);
+        CHECK(report.changed && !doc.annotations_stale() && !doc.sidecars_stale());
+        CHECK(counts.steps == 8 * n && counts.title_bytes == 4 * n
+              && counts.path_bytes == path_bytes);
+        CHECK(counts.builds == 1 && counts.copied == doc.raw().size());
+        CHECK(doc.get_instances().front().get_xpath()
+              == root + "/heading[" + std::to_string(n) + "]");
+        CHECK(doc.get_properties().back().get_xpath() == root + "/heading[1]");
+        CHECK(doc.get_toc().value()->raw().find(navigation::target_uri(root + "/heading[1]"))
+              != std::string::npos);
+        report.archive_inverse->undo(doc, report);
+        CHECK(doc.raw() == document(body) && doc.get_toc().value()->raw() == document(links));
+      }
+  }
   void identity_translation()
   {
     for(std::size_t n : { 64, 128, 256 })
@@ -293,5 +346,6 @@ int main()
                              { "normalize", normalize_scaling },
                              { "page continuations", many_pages },
                              { "archive identity", identity_translation },
+                             { "archive scaling", archive_scaling },
                              { "bulk resolution", scaling } });
 }

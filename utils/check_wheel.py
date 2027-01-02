@@ -109,6 +109,20 @@ def check_native() -> None:
     assert reopened.at(xpath=inserted) == "installed ✓"
     assert reopened.validate().ok()
 
+    # Every installed extras combination must be able to edit the main document.
+    sections = DocLangXDocument(
+        "<doclang version='0.12'><heading>A</heading><text>one</text><text>two</text>"
+        "<heading level='3'>B</heading></doclang>"
+    )
+    paths = [f"/doclang[1]/text[{i}]" for i in (1, 2)]
+    assert sections.connect(paths).thread_id == 1
+    group = sections.group_range(*paths)
+    assert sections.set_nested().changed and sections.is_nested()
+    assert sections.structure().sections[1].explicit_parent_xpath == "/doclang[1]/heading[1]"
+    assert sections.set_flat().changed and sections.is_flat()
+    assert sections.ungroup(group.group_paths[0]).changed
+    assert [target.xpath for target in sections.thread_info(1).members] == paths
+
 
 def check_optional(extras: str) -> None:
     import doclang

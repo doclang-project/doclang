@@ -15,7 +15,7 @@ For the native preview, run one of the following from the repository root in a f
 | Python file validation with SaxonC | `python -m pip install '.[schematron-saxon]'` |
 | CLI with full file validation | `python -m pip install '.[cli,schematron-saxon]'` |
 
-The native [document validator](_native.pyi#L559) and [archive validator](_native.pyi#L657) are available in the base installation. Both return reports. The Python [file validator](validation.py#L93) and the CLI use a separate Schematron backend for full validation. Without one, `validate(path)` raises `SchematronBackendNotFound`. Use `validate(path, xsd_only=True)`, `doclang validate --xsd-only` or a [custom backend](#custom-schematron-backends). Typer is required only for the CLI.
+The native [document validator](_native.pyi#L759) and [archive validator](_native.pyi#L857) are available in the base installation. Both return reports. The Python [file validator](validation.py#L93) and the CLI use a separate Schematron backend for full validation. Without one, `validate(path)` raises `SchematronBackendNotFound`. Use `validate(path, xsd_only=True)`, `doclang validate --xsd-only` or a [custom backend](#custom-schematron-backends). Typer is required only for the CLI.
 
 ## CLI
 
@@ -156,7 +156,7 @@ except ValidationError as exc:
 
 ### Writing and editing documents
 
-Create a [document](_native.pyi#L499), append two paragraphs and add a table. This example works entirely in memory. The picture URI names an external payload to supply when [building the archive](../docs/api/native-py-api.md#round-trip-an-archive).
+Create a [document](_native.pyi#L588), append two paragraphs and add a table. This example works entirely in memory. The picture URI names an external payload to supply when [building the archive](../docs/api/native-py-api.md#round-trip-an-archive).
 
 ```python
 from doclang import (
@@ -188,9 +188,9 @@ node later does not change the document. Validation runs only when requested.
 Named nodes also provide `is_valid()` for local checks and
 `is_valid_in(document, InsertionSite.append_child(...))` for a proposed edit.
 
-[`DoclangXDocument`](__init__.py#L62) inherits these edits. Editing the main XML can invalidate both annotation tables and companion documents. [Review each affected part](../docs/api/native-py-api.md#save-after-edits) before saving.
+[`DoclangXDocument`](__init__.py#L67) inherits these edits. Editing the main XML can invalidate both annotation tables and companion documents. [Review each affected part](../docs/api/native-py-api.md#save-after-edits) before saving.
 
-[`version()`](_native.pyi#L576) returns the declared major and minor as a `DoclangVersion`. An unloaded document or an existing root without a version yields `None`. The [empty factory](_native.pyi#L502) explicitly sets `0.12` by default. When the declaration is missing, [native validation](../docs/api/native-py-api.md#select-a-version-and-inspect-issues) uses the latest supported schema and reports a warning.
+[`version()`](_native.pyi#L776) returns the declared major and minor as a `DoclangVersion`. An unloaded document or an existing root without a version yields `None`. The [empty factory](_native.pyi#L591) explicitly sets `0.12` by default. When the declaration is missing, [native validation](../docs/api/native-py-api.md#select-a-version-and-inspect-issues) uses the latest supported schema and reports a warning.
 
 ```python
 from doclang import DoclangDocument, DoclangVersion, ElementTag, OtslToken, xml_name
@@ -352,13 +352,13 @@ Note that this approach does not cover Schematron validation rules.
 
 ## Native DCLX editing and archive access
 
-The [native Python API](../docs/api/native-py-api.md) provides [`DoclangDocument`](_native.pyi#L499) for XML and [`DoclangXDocument`](__init__.py#L62) for archives. `DocLangXDocument` is another spelling of the same archive class. The wheel bundles the extension and its matching shared library.
+The [native Python API](../docs/api/native-py-api.md) provides [`DoclangDocument`](_native.pyi#L588) for XML and [`DoclangXDocument`](__init__.py#L67) for archives. `DocLangXDocument` is another spelling of the same archive class. The wheel bundles the extension and its matching shared library.
 
 ### Open an archive and edit a sidecar
 
-[`read`](_native.pyi#L635) selects DCLG or DCLX by filename extension. A file-backed archive keeps the input open for lazy access. Keep it unchanged while using the document. [`read_bytes`](_native.pyi#L636) takes a private copy of a complete DCLX archive. Check the boolean result and [`last_error()`](_native.pyi#L579) after a failure.
+[`read`](_native.pyi#L835) selects DCLG or DCLX by filename extension. A file-backed archive keeps the input open for lazy access. Keep it unchanged while using the document. [`read_bytes`](_native.pyi#L836) takes a private copy of a complete DCLX archive. Check the boolean result and [`last_error()`](_native.pyi#L779) after a failure.
 
-Both readers accept [`ArchiveLimits`](_native.pyi#L597). Defaults are 256 MiB of archive data, 10,000 entries, 256 MiB per expanded entry, 1 GiB expanded in total and a compression ratio of 200.
+Both readers accept [`ArchiveLimits`](_native.pyi#L797). Defaults are 256 MiB of archive data, 10,000 entries, 256 MiB per expanded entry, 1 GiB expanded in total and a compression ratio of 200.
 
 ```python
 from doclang import DoclangDocument, DoclangXDocument, DocLangXDocumentRole as Role
@@ -378,9 +378,15 @@ assert copy.get_part_text("my-app/context.json") == '{"kind":"example"}'
 assert copy.validate_archive().ok()
 ```
 
-[`get`](_native.pyi#L664) returns an independent copy. After editing, call [`set`](_native.pyi#L663) to replace a companion or [`clear`](_native.pyi#L665) to remove it. [Summary, TOC, concepts and references](../docs/api/native-py-api.md#edit-companion-documents) each have a reserved path. [`create_toc`](_native.pyi#L659) builds the TOC from the body outline. Use `force=True` to refresh it and [`with_nested=True`](../docs/api/native-py-api.md#include-nested-headings) to include embedded headings as leaves.
+[`get`](_native.pyi#L864) returns an independent copy. After editing, call [`set`](_native.pyi#L863) to replace a companion or [`clear`](_native.pyi#L865) to remove it. [Summary, TOC, concepts and references](../docs/api/native-py-api.md#edit-companion-documents) each have a reserved path. [`create_toc`](_native.pyi#L859) builds the TOC from the body outline. Use `force=True` to refresh it and [`with_nested=True`](../docs/api/native-py-api.md#include-embedded-headings) to include embedded headings as leaves.
 
 [Properties, instances, entities and relations](../docs/api/native-py-api.md#edit-annotation-tables) support table replacement, append, indexed update and deletion. [Queries](../docs/api/native-py-api.md#query-annotation-tables) return lists of typed dictionaries. An empty result is `[]`.
+
+### Edit threads, groups and sections
+
+Use the [thread inventory](../docs/api/native-py-api.md#inspect-threads-and-references) to inspect members and incoming cross-references. [Connect compatible targets](../docs/api/native-py-api.md#edit-thread-membership) in one call. Use a [range group](../docs/api/native-py-api.md#group-a-range-of-blocks) to wrap an inclusive sequence of sibling blocks. These are independent operations.
+
+[Section hierarchy](../docs/api/native-py-api.md#inspect-section-hierarchy) concerns body headings. [Nesting and flattening](../docs/api/native-py-api.md#convert-flat-and-nested-sections) keep lists, groups, tables, forms and pictures intact. The returned report translates earlier paths. When called on the main archive document, these operations update reviewed property rows, instance rows and TOC links by target identity. Check the other companion documents and annotation tables before saving.
 
 ### Identify the original source
 
@@ -401,15 +407,15 @@ doc.clear_source()
 assert doc.get_part_bytes("audio/1.mp3") == b"audio"
 ```
 
-Use [`set_source`](_native.pyi#L623) for new bytes or [`bind_source`](_native.pyi#L627) to reuse an existing part. [`source_info`](_native.pyi#L624) reads metadata without expanding the original. [`get_source`](_native.pyi#L630) returns `(bytes, mimetype)` or `None`. A zero-length source is valid. [`clear_source`](_native.pyi#L632) detaches the original while preserving a shared payload. See [inspection and extraction](../docs/api/native-py-api.md#inspect-and-extract-the-original) for a streaming example.
+Use [`set_source`](_native.pyi#L823) for new bytes or [`bind_source`](_native.pyi#L827) to reuse an existing part. [`source_info`](_native.pyi#L824) reads metadata without expanding the original. [`get_source`](_native.pyi#L830) returns `(bytes, mimetype)` or `None`. A zero-length source is valid. [`clear_source`](_native.pyi#L832) detaches the original while preserving a shared payload. See [inspection and extraction](../docs/api/native-py-api.md#inspect-and-extract-the-original) for a streaming example.
 
 ### Validate and save
 
-Use [`validate_archive`](_native.pyi#L657) for structured issues or [`validate_dclx`](_native.pyi#L658) for a compact result with `ok`, `errors` and `warnings`. Generic [part operations](../docs/api/native-py-api.md#inspect-and-maintain-the-archive) use archive-relative names. Declare the content type of each new part and keep application data outside [reserved paths](../spec.md#reserved-paths).
+Use [`validate_archive`](_native.pyi#L857) for structured issues or [`validate_dclx`](_native.pyi#L858) for a compact result with `ok`, `errors` and `warnings`. Generic [part operations](../docs/api/native-py-api.md#inspect-and-maintain-the-archive) use archive-relative names. Declare the content type of each new part and keep application data outside [reserved paths](../spec.md#reserved-paths).
 
-A main-document edit can affect paths, offsets and derived text. Check [`annotations_stale`](_native.pyi#L646) and [`sidecars_stale`](_native.pyi#L647) before saving. The writer checks TOC targets even when the caller explicitly allows stale data. Use [`write_updated`](_native.pyi#L642) for a preserving copy at a new path, or [`write_bytes`](_native.pyi#L640) for a complete archive in memory.
+A main-document edit can affect paths, offsets and derived text. Check [`annotations_stale`](_native.pyi#L846) and [`sidecars_stale`](_native.pyi#L847) before saving. The writer checks TOC targets even when the caller explicitly allows stale data. Use [`write_updated`](_native.pyi#L842) for a preserving copy at a new path, or [`write_bytes`](_native.pyi#L840) for a complete archive in memory.
 
-[`read_xml`](_native.pyi#L637) replaces the main XML, retains the original source and discards the other archive parts. To retain those parts, [edit the loaded document](../docs/api/native-py-api.md#replace-an-element).
+[`read_xml`](_native.pyi#L837) replaces the main XML, retains the original source and discards the other archive parts. To retain those parts, [edit the loaded document](../docs/api/native-py-api.md#replace-an-element).
 
 ## References
 

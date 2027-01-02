@@ -95,7 +95,7 @@ def check_archive(original: Path, output: Path, expected: bytes) -> int:
             ):
                 check(getattr(a, attr) == getattr(b, attr), f"{a.filename} changed {attr}")
             if a.filename == "document.xml":
-                check(saved.read(a.filename) == expected, "DCLX XML changed outside requested labels")
+                check(saved.read(a.filename) == expected, "DCLX XML differs from the independently generated output")
                 continue
             size = local_size(left, a)
             check(size == local_size(right, b) and a.CRC == b.CRC and a.file_size == b.file_size, a.filename)
@@ -119,12 +119,47 @@ def check_counts(row, zipped: bool, verify: bool, nodes: int) -> None:
         check(row["verified"] == (4 if verify else 0), "integrity policy")
 
 
+def structural_markup(count: int, edits: int = 0) -> bytes:
+    """Construct flat input or the expected nested output independently."""
+    chosen = {i * count // edits for i in range(1, edits + 1)}
+    pages = []
+    for i in range(1, count + 1):
+        thread = '<thread thread_id="1"/>' if i in chosen else ""
+        a, b = f"<text>{thread}A{i}</text>", f"<text>B{i}</text>"
+        if edits:
+            pages.append(f'<heading>M{a}<heading level="3">S{b}</heading></heading>')
+        else:
+            pages.append(f'<heading>M</heading>{a}<heading level="3">S</heading>{b}')
+    return ('<doclang version="0.12">' + "<page_break/>".join(pages) + "</doclang>").encode()
+
+
+def check_structure(row, expected: bytes, count: int, edits: int, zipped: bool, verify: bool) -> None:
+    check(row["steps"] == 8 * edits + 6, "unexpected number of XPath steps")
+    check(row["builds"] == 5, "expected one candidate per change and none for the no-op")
+    wrapper = len('<group><thread thread_id="2"/></group>')
+    check(row["emitted"] == 5 * len(expected) + count * wrapper, "unexpected candidate bytes")
+    check(row["section_nodes"] == 4 * (5 * count + edits), "expected two analyses per conversion")
+    check(row["pushes"] == 8 * count and row["pops"] == 8 * (count - 1), "section stack work")
+    check(row["title_bytes"] == 8 * count, "unexpected heading reading work")
+    paths = sum(len(f"/doclang[1]/group[{i}]") for i in range(1, count + 1))
+    check(row["path_bytes"] == paths, "unexpected internal path expansion")
+    check(row["other_reads"] == 0, "expanded an attachment during structural editing")
+    if zipped:
+        # Neither the preview nor the original was opened by this workload.
+        check(row["open_reads"] == 3 and row["save_reads"] == 2 * int(verify), "unexpected structural ZIP reads")
+        check(row["encoded"] == 1 and row["copied"] == 4, "unexpected structural member rewrite")
+        check(row["verified"] == (4 if verify else 0), "structural integrity policy")
+
+
 def run(driver: Path, source: Path, shape: str, count: int, edits: int, mb: int, verify: bool, samples: int):
-    expected = markup(shape == "table", count, edits, located=shape == "located")
-    root = ElementTree.fromstring(expected)
-    nodes = sum(1 for _ in root.iter())
-    texts = ["".join(node.itertext()) for node in root.iter("text")]
-    check(texts == [f"AB{i}" for i in range(1, count + 1)], "fixture changed reading")
+    if shape == "structure":
+        expected = structural_markup(count, edits)
+    else:
+        expected = markup(shape == "table", count, edits, located=shape == "located")
+        root = ElementTree.fromstring(expected)
+        nodes = sum(1 for _ in root.iter())
+        texts = ["".join(node.itertext()) for node in root.iter("text")]
+        check(texts == [f"AB{i}" for i in range(1, count + 1)], "fixture changed reading")
     for sample in range(1, samples + 1):
         with tempfile.TemporaryDirectory(dir=source.parent) as work:
             outputs = [Path(work) / f"{mode}{source.suffix}" for mode in ("cold", "warm")]
@@ -134,11 +169,14 @@ def run(driver: Path, source: Path, shape: str, count: int, edits: int, mb: int,
             check(len(rows) == 2, "missing measurement")
             for output, row in zip(outputs, rows):
                 check(row["size"] == output.stat().st_size, "short write")
-                check_counts(row, bool(mb), verify, nodes)
+                if shape == "structure":
+                    check_structure(row, expected, count, edits, bool(mb), verify)
+                else:
+                    check_counts(row, bool(mb), verify, nodes)
                 if mb:
                     row["compressed_source"] = check_archive(source, output, expected)
                 else:
-                    check(output.read_bytes() == expected, "DCLG XML changed outside requested labels")
+                    check(output.read_bytes() == expected, "DCLG XML differs from the independently generated output")
                 yield dict(
                     shape=shape, count=count, edits=edits, mb=mb, verify=verify, sample=sample, mode=output.stem, **row
                 )
@@ -170,6 +208,16 @@ def main() -> None:
             make_archive(path, markup(False, 1_000), mb)
             for verify in (False, True):
                 rows.extend(run(args.driver.resolve(), path, "archive", 1_000, 100, mb, verify, args.samples))
+        for count in (250, 500, 1_000) if args.smoke else (1_000, 2_000, 4_000):
+            path = Path(work) / f"structural-{count}.dclg"
+            path.write_bytes(structural_markup(count))
+            for edits in (1, 100, count) if count == 1_000 else (count,):
+                rows.extend(run(args.driver.resolve(), path, "structure", count, edits, 0, False, args.samples))
+        path = Path(work) / "structural.dclx"
+        mb = 1 if args.smoke else 5
+        make_archive(path, structural_markup(1_000), mb)
+        for verify in (False, True):
+            rows.extend(run(args.driver.resolve(), path, "structure", 1_000, 1_000, mb, verify, args.samples))
     print(json.dumps(rows, indent=2))
 
 

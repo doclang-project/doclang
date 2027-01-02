@@ -19,6 +19,25 @@ The [installation check](#verify-the-installation) builds the C and C++ examples
 
 The [specification](../../spec.md) defines the document format. The XML declaration and the `version` attribute answer different questions. The former identifies the encoding. The latter selects a DocLang schema, such as `0.12`. A library build such as `0.12.1.dev2` can process several schema versions.
 
+## Edit document structure
+
+All four bindings share one [native editor](../../src/doclang/structure/transaction.h). Apply an operation to the loaded DCLG document or the main document handle of a DCLX archive. Each companion DCLG document has its own thread inventory and section hierarchy.
+
+| Task | C99 | C++20 | Python | Rust |
+| --- | --- | --- | --- | --- |
+| Inspect IDs, fragments and incoming references | [C](native-c-api.md#inspect-threads-and-references) | [C++](native-cpp-api.md#inspect-threads-and-references) | [Python](native-py-api.md#inspect-threads-and-references) | [Rust](native-rust-api.md#inspect-threads-and-references) |
+| Connect, move, merge or remove thread members | [C](native-c-api.md#edit-thread-membership) | [C++](native-cpp-api.md#edit-thread-membership) | [Python](native-py-api.md#edit-thread-membership) | [Rust](native-rust-api.md#edit-thread-membership) |
+| Group and ungroup complete blocks | [C](native-c-api.md#group-a-range-of-blocks) | [C++](native-cpp-api.md#group-a-range-of-blocks) | [Python](native-py-api.md#group-a-range-of-blocks) | [Rust](native-rust-api.md#group-a-range-of-blocks) |
+| Inspect logical and direct section parents | [C](native-c-api.md#inspect-section-hierarchy) | [C++](native-cpp-api.md#inspect-section-hierarchy) | [Python](native-py-api.md#inspect-section-hierarchy) | [Rust](native-rust-api.md#inspect-section-hierarchy) |
+| Convert between flat and nested sections | [C](native-c-api.md#convert-flat-and-nested-sections) | [C++](native-cpp-api.md#convert-flat-and-nested-sections) | [Python](native-py-api.md#convert-flat-and-nested-sections) | [Rust](native-rust-api.md#convert-flat-and-nested-sections) |
+
+- **Check first.** Preview an edit or supply an expected revision. A preview reserves no ID. A no-op leaves existing cursors and review flags valid. An unresolved merge or a dangling reference returns a conflict report. Other invalid requests use the binding’s error mechanism.
+- **Translate positions.** The report tracks surviving element identities. An old path can still resolve to a different sibling. Query its translation to find the original target. Removed targets have no new path. Use the virtual flag when addressing a list item, grid cell or transcript turn.
+- **Keep archives consistent.** The [archive transaction](../../src/doclang/structure/archive.h) moves current property and instance paths and curated TOC links with their targets. It preserves producer offsets, identifiers, TOC labels and order. Stale or unmappable references block the operation. [Review other affected parts](native-py-api.md#save-after-edits) before saving.
+- **Undo exactly.** Request an inverse when committing the change. It applies only to the same document at the resulting revision. Independent edits to the captured tables or TOC prevent undo. Reversing a structural transformation can yield equivalent XML with different whitespace or empty-element syntax.
+
+The [conformance register](native-conformance.md#recommendations-and-sdk-decisions) distinguishes XML rules from SDK choices. The [structural benchmark](native-performance.md#structural-editing) checks counted work and output bytes.
+
 ## Pin a native Python source build
 
 Before a wheel release, a consumer can build this preview from Git. Use Python 3.10 or later, Git, a C++20 toolchain and the LibXml2 development files. On macOS, the Xcode Command Line Tools supply the compiler and SDK. On Ubuntu, install `build-essential` and `libxml2-dev`. The [isolated build](../../pyproject.toml) installs its Python build tools. [CMake](../../CMakeLists.txt) fetches missing pugixml and miniz sources, so a cold build needs network access.

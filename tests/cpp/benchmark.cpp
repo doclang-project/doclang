@@ -11,6 +11,9 @@
 #endif
 #include <doclang/dclx_queries.h>
 #include <doclang/index_table.h>
+#include <doclang/structure/archive.h>
+#include <doclang/structure/groups.h>
+#include <doclang/structure/normalize.h>
 
 #include <chrono>
 #include <fstream>
@@ -61,10 +64,102 @@ namespace
     return ms(clock_type::now() - start);
   }
 
+  void measure_structure(const fs::path& input, const fs::path& output, std::size_t count,
+                         std::size_t requests, bool verify)
+  {
+    namespace st = doclang::native::structure;
+    dclx_document doc;
+    const auto parse = time_ms([&] { require(doc.read_file(input, {}), "structure fixture"); });
+    const bool zipped = input.extension() == ".dclx";
+    auto reads = [&] { return zipped ? doc.artifacts().parts_read() : 0; };
+    const auto opened = reads();
+    st::work work;
+    st::options opts{ .stats = &work };
+    auto path = [](std::size_t i) { return "/doclang[1]/text[" + std::to_string(i) + "]"; };
+    auto connect = [&](bool change) {
+      st::transaction tx(doc, opts);
+      std::vector<st::target> members;
+      // Repeated paths and reverse order must not multiply walks or assignments.
+      for(auto i = requests; i; --i)
+        {
+          auto target = path(2 * (i * count / requests) - 1);
+          members.push_back({ tx.tree.paths->resolve(target, &work) });
+          members.push_back({ tx.tree.paths->resolve(target, &work) });
+        }
+      if(requests == 1)
+        {
+          st::assign(tx, members.front(), false, "1");
+        }
+      else
+        {
+          st::connect(tx, members, {});
+        }
+      auto report = st::finish(tx, &doc);
+      require(report.changed == change && report.thread_id == "1", "thread assignment");
+    };
+    const auto link = time_ms([&] { connect(true); });
+    const auto repeat = time_ms([&] { connect(false); });
+    auto group = time_ms([&] {
+      st::transaction tx(doc, opts);
+      st::group_range(tx, tx.tree.paths->resolve("/doclang[1]/heading[1]", &work),
+                      tx.tree.paths->resolve(path(2 * count), &work));
+      auto report = st::finish(tx, &doc);
+      require(report.groups.size() == count && report.thread_id == "2", "page groups");
+      st::transaction undo(doc, opts);
+      st::ungroup(undo, undo.tree.paths->resolve(report.groups.front(), &work), true);
+      require(st::finish(undo, &doc).changed, "page continuations");
+    });
+    auto nest = time_ms([&] {
+      st::transaction tx(doc, opts);
+      st::normalize(tx, true);
+      require(st::finish(tx, &doc).changed, "section nesting");
+    });
+    auto flat = time_ms([&] {
+      st::transaction tx(doc, { .keep_inverse = true, .stats = &work });
+      st::normalize(tx, false);
+      auto edit = st::finish(tx, &doc);
+      require(edit.changed && edit.archive_inverse, "section flattening");
+      edit.archive_inverse->undo(doc, edit);
+    });
+    require(doc.threads().groups.at("1").members.size() == requests, "lost members");
+    require(st::analysis(doc.threads()).nested, "lost section hierarchy");
+    auto before = reads();
+    archive::write_stats saved;
+    auto save = time_ms([&] {
+      if(zipped)
+        {
+          require(doc.write_file(output, false, false, verify, false, &saved), "preserving save");
+        }
+      else
+        {
+          std::ofstream stream(output, std::ios::binary);
+          stream.exceptions(std::ios::failbit | std::ios::badbit);
+          stream << doc.raw();
+          stream.close();
+        }
+    });
+    std::cout << "{\"parse\":" << parse << ",\"connect\":" << link << ",\"repeat\":" << repeat
+              << ",\"group_ungroup\":" << group << ",\"nest\":" << nest
+              << ",\"flatten_undo\":" << flat << ",\"save\":" << save
+              << ",\"peak_bytes\":" << peak_bytes() << ",\"steps\":" << work.steps
+              << ",\"builds\":" << work.builds << ",\"emitted\":" << work.copied
+              << ",\"section_nodes\":" << work.section_nodes << ",\"pushes\":" << work.pushes
+              << ",\"pops\":" << work.pops << ",\"title_bytes\":" << work.title_bytes
+              << ",\"path_bytes\":" << work.path_bytes << ",\"size\":" << fs::file_size(output)
+              << ",\"open_reads\":" << opened << ",\"other_reads\":" << before - opened
+              << ",\"save_reads\":" << reads() - before << ",\"copied\":" << saved.copied
+              << ",\"encoded\":" << saved.encoded << ",\"verified\":" << saved.verified << "}\n";
+  }
+
   void measure(const fs::path& input, const fs::path& output, std::string_view shape,
                std::size_t count, std::size_t requests, bool verify)
   {
     require(requests > 0 && requests <= count, "edit count out of range");
+    if(shape == "structure")
+      {
+        measure_structure(input, output, count, requests, verify);
+        return;
+      }
     const bool table = shape == "table";
     const bool located = shape == "located";
     const bool zipped = input.extension() == ".dclx";
