@@ -48,8 +48,10 @@
     dclg_document_retain;
     dclg_document_revision;
     dclg_document_set_description;
+    dclg_document_set_flat;
     dclg_document_set_heading_level;
     dclg_document_set_label;
+    dclg_document_set_nested;
     dclg_document_set_picture_classification;
     dclg_document_set_picture_tabular;
     dclg_document_set_quad;

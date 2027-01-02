@@ -7,7 +7,7 @@ Use a [`DoclangDocument`](../../rust/doclang/src/document.rs#L4) for a **DCLG** 
 | Task | Examples |
 | --- | --- |
 | Work with DCLG | [Create and edit XML](#create-and-edit-xml) · [XML encodings](#xml-encodings) · [Replace an element](#replace-an-element) · [Set properties](#update-element-properties) · [Edit quads](#read-and-edit-rotated-text) · [Batch and undo](#apply-and-undo-a-batch) |
-| Edit structure | [Threads](#inspect-threads-and-references) · [Thread edits](#edit-thread-membership) · [Group blocks](#group-a-range-of-blocks) · [Sections](#inspect-section-hierarchy) |
+| Edit structure | [Threads](#inspect-threads-and-references) · [Thread edits](#edit-thread-membership) · [Group blocks](#group-a-range-of-blocks) · [Sections](#inspect-section-hierarchy) · [Convert sections](#convert-flat-and-nested-sections) |
 | Read a revision | [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
 | Work with DCLX | [Round trip](#round-trip-an-archive) · [Original source](#inspect-and-extract-the-original) · [Preserving save](#save-a-preserving-copy) · [Review after edits](#save-after-edits) |
 | Maintain sidecars | [Summary, TOC, concepts and references](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Embedded headings](#include-embedded-headings) |
@@ -726,11 +726,47 @@ fn main() -> Result<()> {
 }
 ```
 
-Read `parent_xpath` for the logical parent and `explicit_parent_xpath` for the direct enclosing section. An empty path means there is no such parent. `implicit_reason` records a `page`, `surface` or `group` boundary. A conflicting XML parent or ambiguous mixed title produces a `diagnostic`. Use the two predicates to avoid exporting paths. A document with no representable subsection links can be both flat and nested. Partly nested XML can be neither.
+Read `parent_xpath` for the logical parent and `explicit_parent_xpath` for the direct enclosing section. An empty path means there is no such parent. `implicit_reason` records a `page`, `surface`, `group` or `layer` boundary. A conflicting XML parent or ambiguous mixed title produces a `diagnostic`. Use the two predicates to avoid exporting paths. A document with no representable subsection links can be both flat and nested. Partly nested XML can be neither.
 
 The [title reader](../../src/doclang/reading.h) keeps inline formatting, literal content, linked phrases and inline formulas. It stops at the section body, so the first heading reads `Methods` and its paragraph reads `Intro`. The outline and TOC include true subsections by default. Lists, forms, tables, pictures, metadata and decorative layers do not define body sections.
 
 **API links** · [`DoclangDocument.from_xml`](../../rust/doclang/src/document.rs#L117) · [`DoclangDocument.structure`](../../rust/doclang/src/structure.rs#L407) · [`DoclangDocument.is_flat`](../../rust/doclang/src/structure.rs#L438) · [`DoclangDocument.is_nested`](../../rust/doclang/src/structure.rs#L442) · [`DocumentStructure`](../../rust/doclang/src/structure.rs#L397) · [`SectionLink`](../../rust/doclang/src/structure.rs#L384)
+
+## Convert flat and nested sections
+
+Use `set_nested` to make each representable subsection a direct child of its parent. Use `set_flat` to express that same hierarchy through levels and reading order. Both operations move complete section blocks. They preserve heading levels, preambles, groups, forms, nested lists, pictures and tables. They create no threads.
+
+```rust
+use doclang::{DoclangDocument, Result};
+
+fn main() -> Result<()> {
+    let doc = DoclangDocument::from_xml("<doclang version='0.12'><heading>Methods</heading><text>Intro</text><heading level='3'>Sampling</heading><heading>Results</heading></doclang>")?;
+    let edit = doc.set_nested(Default::default())?;
+    let moved = edit.translate("/doclang[1]/heading[2]")?;
+    assert_eq!(moved.as_deref(), Some("/doclang[1]/heading[1]/heading[1]"));
+    assert!(doc.set_flat(Default::default())?.changed);
+    Ok(())
+}
+```
+
+The first edit produces this [nested structure](../../src/doclang/structure/normalize.h). Sampling keeps level 3. The paragraph stays before it.
+
+```xml
+<doclang version="0.12">
+  <heading>Methods<text>Intro</text><heading level="3">Sampling</heading></heading>
+  <heading>Results</heading>
+</doclang>
+```
+
+**Keep references by identity.** The former path of Sampling now resolves to Results. Translate it with the edit report. For an archive, edit its main document so reviewed properties, instances and TOC targets follow the move together. The editor preserves curated TOC text and order. A stale or unmappable reference blocks the edit. [Review other affected parts](#save-after-edits) before saving.
+
+**Check the boundary policy.** A page break stays at the root. A group or surface keeps its contents. Links that would cross a protected boundary or change a layer stay implicit. Strict nesting rejects these cases. Changing a level alone can contradict the XML parent. Inspect the diagnostic and opt into repair to let levels determine the hierarchy. A lossy title split or a change to a heading’s local namespace scope still fails.
+
+**Repeat or undo.** If the requested predicate already holds, the call makes no change. The opposite setter expresses the hierarchy in the other form. For the original bytes, capture an inverse and undo at the matching revision.
+
+Set `strict: true` or `repair: true` in `StructureOptions` when needed.
+
+**API links** · [`DoclangDocument.from_xml`](../../rust/doclang/src/document.rs#L117) · [`DoclangDocument.set_nested`](../../rust/doclang/src/structure.rs#L455) · [`DoclangDocument.set_flat`](../../rust/doclang/src/structure.rs#L448) · [`StructureOptions`](../../rust/doclang/src/structure.rs#L106) · [`StructureEdit.translate`](../../rust/doclang/src/structure.rs#L225) · [`DoclangDocument.undo_structure`](../../rust/doclang/src/structure.rs#L335)
 
 ## Read a semantic index
 

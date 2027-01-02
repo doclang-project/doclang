@@ -443,3 +443,20 @@ impl DoclangDocument {
         Ok(output!(dclg_document_is_nested(self.ptr())) != 0)
     }
 }
+
+impl DoclangDocument {
+    pub fn set_flat(&self, options: StructureOptions) -> Result<StructureEdit> {
+        let report = owned!(
+            dclg_structure_edit_release,
+            dclg_document_set_flat(self.ptr(), &options.raw())
+        );
+        StructureEdit::read(report)
+    }
+    pub fn set_nested(&self, options: StructureOptions) -> Result<StructureEdit> {
+        let report = owned!(
+            dclg_structure_edit_release,
+            dclg_document_set_nested(self.ptr(), &options.raw())
+        );
+        StructureEdit::read(report)
+    }
+}

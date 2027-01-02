@@ -131,3 +131,26 @@ fn section_outline() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn normalize_sections() -> Result<()> {
+    let doc = DoclangXDocument::from_xml(&fixture("flat"))?;
+    let main = doc.document();
+    let change = main.set_nested(StructureOptions {
+        keep_inverse: true,
+        ..Default::default()
+    })?;
+    assert!(change.changed && main.is_nested()?);
+    assert_eq!(main.xml()?, fixture("nested"));
+    assert_eq!(
+        change.translate("/doclang[1]/heading[2]")?.as_deref(),
+        Some("/doclang[1]/heading[1]/heading[1]")
+    );
+    assert!(!main.set_nested(Default::default())?.changed);
+    main.undo_structure(&change)?;
+    assert_eq!(main.xml()?, fixture("flat"));
+    main.set_nested(Default::default())?;
+    assert!(main.set_flat(Default::default())?.changed);
+    assert_eq!(main.xml()?, fixture("flat"));
+    Ok(())
+}

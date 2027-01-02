@@ -1,6 +1,7 @@
 #include "internal.h"
 #include <doclang/structure/threads.h>
 #include <doclang/structure/archive.h>
+#include <doclang/structure/normalize.h>
 #include <doclang/structure/groups.h>
 #include <doclang/structure/sections.h>
 using namespace doclang::capi;
@@ -446,5 +447,19 @@ extern "C"
   void dclg_structure_release(dclg_structure* data)
   {
     delete data;
+  }
+}
+
+extern "C"
+{
+  dclg_status dclg_document_set_flat(dclg_document* doc, const dclg_structure_options* opts,
+                                     dclg_structure_edit** out)
+  {
+    return perform(doc, opts, out, [](auto& tx) { structure::normalize(tx, false); });
+  }
+  dclg_status dclg_document_set_nested(dclg_document* doc, const dclg_structure_options* opts,
+                                       dclg_structure_edit** out)
+  {
+    return perform(doc, opts, out, [](auto& tx) { structure::normalize(tx, true); });
   }
 }

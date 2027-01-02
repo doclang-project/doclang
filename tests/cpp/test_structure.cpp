@@ -1,5 +1,5 @@
 #include <doclang/structure/groups.h>
-#include <doclang/structure/sections.h>
+#include <doclang/structure/normalize.h>
 #include <doclang/structure/archive.h>
 #include "spec_cases.h"
 
@@ -162,6 +162,36 @@ namespace
         CHECK(entries.back().page == n + 1);
       }
   }
+  void normalize_scaling()
+  {
+    for(std::size_t n : { 50, 100, 200 })
+      {
+        std::string body;
+        for(std::size_t i = 1; i <= n; ++i)
+          {
+            body += "<heading level='" + std::to_string(i) + "'>X</heading><text>P</text>";
+          }
+        const auto original = document(body);
+        dclg_document doc;
+        CHECK(doc.read(original));
+        for(bool nested : { true, false })
+          {
+            structure::work work;
+            structure::transaction tx(doc, { .stats = &work });
+            structure::normalize(tx, nested);
+            CHECK(tx.finish().changed);
+            CHECK(work.builds == 1 && work.copied == doc.raw().size());
+            CHECK(work.title_bytes == 2 * n && work.section_nodes == 2 * (2 * n + 1));
+            CHECK(work.pushes == 2 * n && work.path_bytes == 0);
+            CHECK(structure::analysis(doc.threads()).nested == nested);
+            structure::work second;
+            structure::transaction no_op(doc, { .stats = &second });
+            structure::normalize(no_op, nested);
+            CHECK(!no_op.finish().changed && second.builds == 0 && second.copied == 0);
+          }
+        CHECK(doc.raw() == original);
+      }
+  }
   void many_pages()
   {
     for(std::size_t n : { 64, 128, 256 })
@@ -260,6 +290,7 @@ int main()
                              { "diagnostics", diagnostics },
                              { "whole component merge", merge_scaling },
                              { "sections", section_scaling },
+                             { "normalize", normalize_scaling },
                              { "page continuations", many_pages },
                              { "archive identity", identity_translation },
                              { "bulk resolution", scaling } });

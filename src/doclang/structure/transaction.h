@@ -2,6 +2,7 @@
 #ifndef DOCLANG_NATIVE_STRUCTURE_TRANSACTION_H_
 #define DOCLANG_NATIVE_STRUCTURE_TRANSACTION_H_
 #include <doclang/structure/inventory.h>
+#include <functional>
 
 namespace doclang::native::structure
 {
@@ -66,6 +67,7 @@ namespace doclang::native::structure
 
     // Verify the reading, offsets and physical owners of an edited mixed host.
     std::vector<target> verify_readings;
+    std::function<void(const inventory&)> verify_structure;
     const inventory& tree;
     const options settings;
     edit_result result;
@@ -290,6 +292,10 @@ namespace doclang::native::structure
             result.groups.push_back(next.paths->path(id));
           }
       }
+    if(verify_structure)
+      {
+        verify_structure(next);
+      }
     for(auto item : verify_readings)
       {
         auto read = [](const inventory& inv, target t) {
@@ -298,6 +304,10 @@ namespace doclang::native::structure
         };
         const auto before = read(tree, item);
         const auto after = read(next, { result.translated.at(item.id), item.item });
+        if(settings.stats && tree.paths->at(item.id).name == "heading")
+          {
+            settings.stats->title_bytes += before.text.size() + after.text.size();
+          }
         if(before.text != after.text || before.runs.size() != after.runs.size())
           {
             throw std::invalid_argument("structural change would alter the reading at "

@@ -71,6 +71,13 @@ static int section_outline(void)
   CHECK(dclg_document_is_flat(doc, &value) == DCLG_OK && !value);
   CHECK(dclg_document_is_nested(doc, &value) == DCLG_OK && value);
   CHECK(dclg_document_structure(doc, &snapshot) == DCLG_OK);
+  dclg_structure_edit *flat = NULL, *nested = NULL;
+  CHECK(dclg_document_set_flat(doc, NULL, &flat) == DCLG_OK);
+  CHECK(dclg_document_is_flat(doc, &value) == DCLG_OK && value);
+  CHECK(dclg_document_set_nested(doc, NULL, &nested) == DCLG_OK);
+  CHECK(dclg_document_is_nested(doc, &value) == DCLG_OK && value);
+  dclg_structure_edit_release(flat);
+  dclg_structure_edit_release(nested);
   dclg_document_release(doc);
   CHECK(dclg_structure_get(snapshot, &info) == DCLG_OK && info.section_count == 2);
   CHECK(info.max_depth == 2 && !info.is_flat && info.is_nested);

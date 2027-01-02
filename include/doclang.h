@@ -1036,6 +1036,15 @@ extern "C"
                                               dclg_section_link* out);
   DCLG_API void dclg_structure_release(dclg_structure* data);
 
+  /* Reorganize body sections only. Repair permits reinterpreting conflicts by
+     level. Strict nesting rejects any implicit boundary before publication. */
+  DCLG_API dclg_status dclg_document_set_flat(dclg_document* doc,
+                                              const dclg_structure_options* options,
+                                              dclg_structure_edit** out);
+  DCLG_API dclg_status dclg_document_set_nested(dclg_document* doc,
+                                                const dclg_structure_options* options,
+                                                dclg_structure_edit** out);
+
 #ifdef __cplusplus
 }
 #endif

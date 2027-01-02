@@ -1427,13 +1427,16 @@ namespace doclang
     DocumentStructure structure() const;
     bool is_flat() const;
     bool is_nested() const;
-    /* structural edits */
+    StructureEdit set_flat(StructureOptions options = {});
+    StructureEdit set_nested(StructureOptions options = {});
+
+    /* range groups */
     StructureEdit group_range(std::string_view start_xpath, std::string_view end_xpath,
                               StructureOptions options = {});
     StructureEdit ungroup(std::string_view group_xpath, bool whole_thread = false,
                           StructureOptions options = {});
 
-    /* structural edits */
+    /* thread membership and references */
     StructureEdit set_thread_id(const ThreadTarget& xpath, std::string_view id,
                                 StructureOptions options = {});
     StructureEdit set_thread_id(const ThreadTarget& xpath, std::size_t id,
@@ -2098,6 +2101,21 @@ namespace doclang
       }
     return result;
   }
+  inline StructureEdit DoclangDocument::set_flat(StructureOptions options)
+  {
+    auto opts = detail::structure_options(options);
+    dclg_structure_edit* raw = nullptr;
+    detail::check(dclg_document_set_flat(get(), &opts, &raw));
+    return StructureEdit(raw);
+  }
+  inline StructureEdit DoclangDocument::set_nested(StructureOptions options)
+  {
+    auto opts = detail::structure_options(options);
+    dclg_structure_edit* raw = nullptr;
+    detail::check(dclg_document_set_nested(get(), &opts, &raw));
+    return StructureEdit(raw);
+  }
+
   inline void DoclangDocument::set_label(std::string_view xpath,
                                          std::optional<std::string_view> value)
   {

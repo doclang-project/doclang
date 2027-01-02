@@ -892,6 +892,24 @@ namespace
             "group_xpath"_a, nb::kw_only(), "whole_thread"_a = false,
             "expected_revision"_a = nb::none(), "keep_inverse"_a = false, "exact"_a = true,
             "preview"_a = false)
+        .def(
+            "set_flat",
+            [](DoclangDocument& doc, std::optional<std::size_t> expected_revision,
+               bool keep_inverse, bool exact, bool preview, bool repair) {
+              return doc.set_flat(StructureOptions{ expected_revision, keep_inverse, exact, preview,
+                                                    false, repair });
+            },
+            nb::kw_only(), "expected_revision"_a = nb::none(), "keep_inverse"_a = false,
+            "exact"_a = true, "preview"_a = false, "repair"_a = false)
+        .def(
+            "set_nested",
+            [](DoclangDocument& doc, std::optional<std::size_t> expected_revision,
+               bool keep_inverse, bool exact, bool preview, bool strict, bool repair) {
+              return doc.set_nested(StructureOptions{ expected_revision, keep_inverse, exact,
+                                                      preview, strict, repair });
+            },
+            nb::kw_only(), "expected_revision"_a = nb::none(), "keep_inverse"_a = false,
+            "exact"_a = true, "preview"_a = false, "strict"_a = false, "repair"_a = false)
         .def("undo", nb::overload_cast<const EditReport&>(&DoclangDocument::undo), "report"_a)
         .def("undo", nb::overload_cast<const StructureEdit&>(&DoclangDocument::undo), "report"_a)
         .def("set_heading_level", &DoclangDocument::set_heading_level, "xpath"_a, "level"_a)

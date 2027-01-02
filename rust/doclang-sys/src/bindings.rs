@@ -2203,3 +2203,17 @@ unsafe extern "C" {
 unsafe extern "C" {
     pub fn dclg_structure_release(data: *mut dclg_structure);
 }
+unsafe extern "C" {
+    pub fn dclg_document_set_flat(
+        doc: *mut dclg_document,
+        options: *const dclg_structure_options,
+        out: *mut *mut dclg_structure_edit,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_set_nested(
+        doc: *mut dclg_document,
+        options: *const dclg_structure_options,
+        out: *mut *mut dclg_structure_edit,
+    ) -> dclg_status;
+}

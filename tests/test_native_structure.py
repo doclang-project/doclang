@@ -504,3 +504,200 @@ def test_section_scope_uses_body_only() -> None:
         outline = source.headings(with_fields=True, with_furniture=True)
         assert [h.label for h in outline] == ["Book", "A", "Mark", "Form", "Header", "B"]
         assert not outline[1].parent_xpath and outline[-1].parent_xpath == H
+
+
+@pytest.mark.parametrize("version", ["0.7", "0.8", "0.9", "0.10", "0.11", "0.12"])
+def test_section_conversions(version: str) -> None:
+    flat, nested = (fixture(key).replace('version="0.12"', f'version="{version}"') for key in ("flat", "nested"))
+    doc = DoclangDocument(flat)
+    before = doc.revision()
+    second = ROOT + "/heading[2]"
+    child = H + "/heading[1]"
+    preview = doc.set_nested(preview=True)
+    assert preview.changed and preview.preview and not preview.has_inverse
+    assert preview.translate(second) == child and doc.revision() == before and doc.xml() == flat
+    report = doc.set_nested(keep_inverse=True, expected_revision=before)
+    assert doc.xml() == nested and doc.is_nested() and not doc.is_flat()
+    assert report.revision_after == before + 1 and not doc.set_nested().changed
+    assert not report.inserted_paths and not report.removed_paths
+    assert doc.at(xpath=second) == "Results" and doc.at(xpath=child) == "Sampling"
+    item = ROOT + "/list[1]/ldiv[2]"
+    assert report.translate(ThreadTarget(item, is_virtual=True)) == child + "/list[1]/ldiv[2]"
+    with pytest.raises(ValueError, match="stale"):
+        doc.set_flat(expected_revision=before)
+    reopened = DoclangDocument(doc.xml())
+    result = reopened.set_flat(keep_inverse=True)
+    assert result.translate(child) == second and result.changed
+    assert reopened.xml() == flat and reopened.is_flat() and not reopened.set_flat().changed
+    reopened.undo(result)
+    assert reopened.xml() == nested
+    doc.undo(report)
+    assert doc.xml() == flat
+
+
+def test_sections_archive_round_trip() -> None:
+    doc = DoclangXDocument(fixture("flat"))
+    second = ROOT + "/heading[2]"
+    child = H + "/heading[1]"
+    annotate(doc, second)
+    instances = doc.instances()
+    instances[0]["char_i"] = 1
+    instances[0]["char_j"] = 4
+    instances[0]["original"] = "amp"
+    doc.set_instances(instances)
+    original = (doc.properties(), doc.instances(), toc_xml(doc))
+    doc.set_source(b"%PDF-1.7\n\0", "application/pdf", name="paper.pdf")
+    edit = doc.set_nested(keep_inverse=True)
+    assert doc.at(xpath=second) == "Results" and doc.at(xpath=child) == "Sampling"
+    assert not doc.annotations_stale() and not doc.sidecars_stale()
+    assert doc.properties() == [dict(original[0][0], xpath=child)]
+    assert doc.instances() == [dict(original[1][0], xpath=child)]
+    assert toc_xml(doc) == original[2].replace(quote(second, safe=""), quote(child, safe=""))
+    assert not doc.set_nested().changed and not doc.annotations_stale() and not doc.sidecars_stale()
+    opened = DoclangXDocument()
+    assert opened.read_bytes(doc.write_updated_bytes(verify=True))
+    assert opened.xml() == fixture("nested")
+    assert (opened.properties(), opened.instances(), toc_xml(opened)) == (
+        doc.properties(),
+        doc.instances(),
+        toc_xml(doc),
+    )
+    assert opened.set_flat().translate(child) == second
+    copy = DoclangXDocument()
+    assert copy.read_bytes(opened.write_updated_bytes(verify=True))
+    assert copy.xml() == fixture("flat") and copy.get_source() == doc.get_source()
+    assert (copy.properties(), copy.instances(), toc_xml(copy)) == original
+    doc.undo(edit)
+    assert (doc.properties(), doc.instances(), toc_xml(doc)) == original
+
+
+def test_sections_preserve_subtrees_and_pages() -> None:
+    blocks = (
+        "<group><text>G</text><group><picture><caption>Map</caption></picture></group></group>"
+        "<list><ldiv/>Item<list><ldiv/>Nested</list></list>"
+        "<field_region><field_item><key>K</key><value>V</value></field_item></field_region>"
+        "<table><fcel/><heading>Cell</heading><nl/></table>"
+    )
+    front = '<text>Preamble</text><heading><thread thread_id="8"/>A</heading>'
+    body = (
+        front + "<!--first--><?note keep?>" + blocks + '<heading level="+03">B</heading><heading level="4">C</heading>'
+        '<heading level="3">D</heading><page_break/><page_break/><text>Start</text>'
+        '<heading level="4">E</heading><heading level="6">F</heading>'
+    )
+    doc = DoclangDocument(f'<doclang version="0.12">{body}</doclang>')
+    views = doc.document_index()
+    old = doc.xml()
+    with pytest.raises(ValueError, match="page"):
+        doc.set_nested(strict=True)
+    assert doc.xml() == old
+    edit = doc.set_nested()
+    assert edit.changed and doc.is_nested() and doc.thread_ids() == [8]
+    assert blocks in doc.xml() and "<!--first--><?note keep?>" in doc.xml()
+    assert "<page_break/><page_break/><text>Start</text>" in doc.xml()
+    assert 'level="+03"' in doc.xml() and doc.at(xpath=A) == "Preamble"
+    assert [h.label for h in doc.headings()] == list("ABCDEF")
+    assert [h.depth for h in doc.headings()] == [1, 2, 3, 2, 3, 4]
+    assert [s.implicit_reason for s in doc.structure().sections] == ["", "", "", "", "page", ""]
+    assert views.at(H).text == "A" and doc.thread_id(H) == 8
+    assert edit.translate(G) == H + "/group[1]"
+    reopened = DoclangDocument(doc.xml())
+    assert not reopened.set_nested().changed and reopened.set_flat().changed
+    assert blocks in reopened.xml() and reopened.at(xpath=ROOT) == DoclangDocument(old).at(xpath=ROOT)
+    assert reopened.thread_ids() == [8] and reopened.is_flat()
+
+
+def test_sections_inside_protected_scopes() -> None:
+    doc = DoclangDocument(
+        '<doclang version="0.12"><heading>A</heading>'
+        '<group><heading level="2">B</heading><text>t</text><heading level="3">C</heading></group>'
+        '<surface><heading level="2">D</heading><heading level="3">E</heading></surface></doclang>'
+    )
+    old = doc.xml()
+    assert doc.set_nested().changed
+    b = H + "/group[1]/heading[1]"
+    d = H + "/surface[1]/heading[1]"
+    assert [s.implicit_reason for s in doc.structure().sections] == ["", "group", "", "surface", ""]
+    assert doc.at(xpath=b) == "B" and doc.at(xpath=b + "/heading[1]") == "C"
+    assert doc.at(xpath=d) == "D" and doc.at(xpath=d + "/heading[1]") == "E"
+    assert doc.set_flat().changed and doc.xml() == old
+    doc = DoclangDocument(
+        '<doclang version="0.12"><group><layer value="furniture"/>'
+        '<heading><layer value="body"/>A</heading><text>F</text>'
+        '<heading level="2"><layer value="body"/>B</heading></group></doclang>'
+    )
+    assert doc.structure().sections[1].implicit_reason == "layer"
+    assert not doc.set_nested().changed
+    with pytest.raises(ValueError, match="layer"):
+        doc.set_nested(strict=True)
+
+
+def test_section_conflicts_and_repair() -> None:
+    doc = DoclangDocument(fixture("nested"))
+    doc.set_heading_level(H + "/heading[1]", 1)
+    conflict, rev = doc.xml(), doc.revision()
+    assert doc.structure().sections[1].diagnostic
+    for operation in (doc.set_nested, doc.set_flat):
+        with pytest.raises(ValueError, match="disagrees"):
+            operation()
+        assert doc.xml() == conflict and doc.revision() == rev
+    doc.set_nested(repair=True)
+    assert doc.is_flat() and doc.is_nested()
+    assert [h.depth for h in doc.headings()] == [1, 1, 1]
+    doc = DoclangDocument(fixture("conflict"))
+    assert doc.set_flat(repair=True).changed
+    assert [h.label for h in doc.headings()] == ["A", "B"]
+    doc = DoclangDocument(fixture("rich"))
+    assert doc.set_nested().changed
+    outline = doc.headings()
+    assert [h.depth for h in outline] == [1, 2, 3, 2, 1]
+    assert outline[3].parent_xpath == H
+    assert doc.set_flat().changed
+    assert doc.at(xpath=H) == "See link and x" and doc.at(xpath=A) == "Paragraph"
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        "<text><href uri='a'/>Linked paragraph</text>",
+        "<formula>x</formula>",
+        "<code>pass</code>",
+    ],
+)
+def test_section_ambiguous_title_is_atomic(block: str) -> None:
+    doc = DoclangXDocument(
+        "<doclang version='0.12'><heading>A</heading>" + block + "<heading level='2'>B</heading></doclang>"
+    )
+    annotate(doc, H)
+    initial = doc.xml_bytes(), doc.revision(), doc.properties(), toc_xml(doc)
+    for preview in (True, False):
+        with pytest.raises(ValueError, match=r"ambiguous.*heading\[1\]"):
+            doc.set_nested(preview=preview, repair=True)
+        assert initial == (doc.xml_bytes(), doc.revision(), doc.properties(), toc_xml(doc))
+
+
+def test_section_encoding_and_namespaces() -> None:
+    xml = (
+        '<d:doclang xmlns:d="https://www.doclang.ai/ns/v0" version="0.12">'
+        '<d:heading>A</d:heading><d:text>a</d:text><d:heading level="2">B</d:heading></d:doclang>'
+    )
+    doc = DoclangDocument(xml)
+    assert doc.set_nested().changed and "<d:heading>A<d:text>a</d:text>" in doc.xml()
+    assert doc.set_flat().changed and doc.xml() == xml
+    doc = DoclangDocument('<doclang><heading xmlns:x="urn:local">A</heading><heading level="2">B</heading></doclang>')
+    original = doc.xml()
+    with pytest.raises(ValueError, match="namespace"):
+        doc.set_nested()
+    assert doc.xml() == original
+    doc = DoclangDocument("<doclang><heading/><heading level='2'/></doclang>")
+    edit = doc.set_nested(keep_inverse=True)
+    assert doc.xml() == "<doclang><heading><heading level='2'/></heading></doclang>"
+    doc.undo(edit)
+    assert doc.xml() == "<doclang><heading/><heading level='2'/></doclang>"
+
+
+@pytest.mark.parametrize("body", ["", "<text>P</text>", "<heading>A</heading><text>P</text><heading>B</heading>"])
+def test_no_subsections_no_change(body: str) -> None:
+    doc = DoclangDocument(f"<doclang>{body}</doclang>")
+    before = doc.xml_bytes(), doc.revision()
+    assert doc.is_nested() and doc.is_flat() and not doc.set_nested().changed and not doc.set_flat().changed
+    assert (doc.xml_bytes(), doc.revision()) == before

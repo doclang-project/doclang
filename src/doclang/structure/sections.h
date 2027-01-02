@@ -13,7 +13,7 @@ namespace doclang::native::structure
   {
     node_id id = 0, parent = 0, explicit_parent = 0, scope = 0, body = 0;
     std::size_t level = 1, depth = 1, page = 1;
-    bool has_level = false;
+    bool has_level = false, ambiguous = false;
     std::string implicit_reason, diagnostic;
   };
   struct analysis
@@ -24,6 +24,7 @@ namespace doclang::native::structure
 
     std::vector<section> sections;
     std::vector<std::size_t> positions;
+    std::vector<bool> body_layer, pinned;
     std::size_t max_depth = 0;
     bool flat = true, nested = true;
   };
@@ -31,14 +32,15 @@ namespace doclang::native::structure
   {
     return sections.at(positions.at(id) - 1);
   }
-  inline analysis::analysis(const inventory& tree, work* stats) : positions(tree.elements.size())
+  inline analysis::analysis(const inventory& tree, work* stats)
+      : positions(tree.elements.size()), body_layer(positions.size()), pinned(positions.size())
   {
     std::vector<navigation::context> contexts(positions.size());
     std::vector<node_id> logical;
     // Each heading also enters one local stack. A parent left behind in a
     // different group cannot be reopened across an intervening peer.
     std::vector<std::vector<node_id>> local(positions.size());
-    std::vector<node_id> surfaces(positions.size());
+    std::vector<node_id> surfaces(positions.size()), layer_break(positions.size());
     for(node_id id = 1; id < tree.elements.size(); ++id)
       {
         const auto& source = tree.elements[id];
@@ -52,6 +54,16 @@ namespace doclang::native::structure
         auto& state = contexts[id];
         state = contexts[owner].enter(node);
         surfaces[id] = address.name == "surface" ? id : surfaces[owner];
+        body_layer[id] = state.layer == "body";
+        // A block inheriting a non-body layer cannot move under a body
+        // heading. Close that scope without discarding the logical outline.
+        if(!body_layer[id] && !body_layer[owner] && !local[owner].empty()
+           && !property(node, "layer"))
+          {
+            local[owner].clear();
+            pinned[id] = true;
+            layer_break[owner] = id;
+          }
         if(address.name != "heading" || state.position != navigation::placement::body
            || state.layer != "body")
           {
@@ -93,6 +105,10 @@ namespace doclang::native::structure
               {
                 entry.implicit_reason = "surface";
               }
+            else if(entry.scope == parent.scope && layer_break[entry.scope] > entry.parent)
+              {
+                entry.implicit_reason = "layer";
+              }
             else if(entry.scope != parent.scope || stack.empty())
               {
                 entry.implicit_reason = "group";
@@ -122,6 +138,7 @@ namespace doclang::native::structure
             if(!trivia(n)
                && (character_data(n) || is_inline(n.name()) || std::string_view(n.name()) == "br"))
               {
+                entry.ambiguous = true;
                 entry.diagnostic = "ambiguous title text after a section block";
                 break;
               }

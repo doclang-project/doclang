@@ -7,7 +7,7 @@ Use a [`dclg_document`](../../include/doclang.h#L39) for a **DCLG** file, a sing
 | Task | Examples |
 | --- | --- |
 | Work with DCLG | [Create and edit XML](#create-and-edit-xml) · [XML encodings](#xml-encodings) · [Replace an element](#replace-an-element) · [Set properties](#update-element-properties) · [Edit quads](#read-and-edit-rotated-text) · [Batch and undo](#apply-and-undo-a-batch) |
-| Edit structure | [Threads](#inspect-threads-and-references) · [Thread edits](#edit-thread-membership) · [Group blocks](#group-a-range-of-blocks) · [Sections](#inspect-section-hierarchy) |
+| Edit structure | [Threads](#inspect-threads-and-references) · [Thread edits](#edit-thread-membership) · [Group blocks](#group-a-range-of-blocks) · [Sections](#inspect-section-hierarchy) · [Convert sections](#convert-flat-and-nested-sections) |
 | Read a revision | [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
 | Work with DCLX | [Round trip](#round-trip-an-archive) · [Original source](#inspect-and-extract-the-original) · [Preserving save](#save-a-preserving-copy) · [Review after edits](#save-after-edits) |
 | Maintain sidecars | [Summary, TOC, concepts and references](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Embedded headings](#include-embedded-headings) |
@@ -1156,13 +1156,73 @@ done:
 }
 ```
 
-Read `parent_xpath` for the logical parent and `explicit_parent_xpath` for the direct enclosing section. An empty path means there is no such parent. `implicit_reason` records a `page`, `surface` or `group` boundary. A conflicting XML parent or ambiguous mixed title produces a `diagnostic`. Use the two predicates to avoid exporting paths. A document with no representable subsection links can be both flat and nested. Partly nested XML can be neither.
+Read `parent_xpath` for the logical parent and `explicit_parent_xpath` for the direct enclosing section. An empty path means there is no such parent. `implicit_reason` records a `page`, `surface`, `group` or `layer` boundary. A conflicting XML parent or ambiguous mixed title produces a `diagnostic`. Use the two predicates to avoid exporting paths. A document with no representable subsection links can be both flat and nested. Partly nested XML can be neither.
 
 The [title reader](../../src/doclang/reading.h) keeps inline formatting, literal content, linked phrases and inline formulas. It stops at the section body, so the first heading reads `Methods` and its paragraph reads `Intro`. The outline and TOC include true subsections by default. Lists, forms, tables, pictures, metadata and decorative layers do not define body sections.
 
 Section indices start at zero. The snapshot owns all returned spans and can outlive the document.
 
 **API links** · [`dclg_document_empty`](../../include/doclang.h#L179) · [`dclg_document_read_xml`](../../include/doclang.h#L55) · [`dclg_document_is_flat`](../../include/doclang.h#L1031) · [`dclg_document_is_nested`](../../include/doclang.h#L1032) · [`dclg_document_structure`](../../include/doclang.h#L1033) · [`dclg_structure_get`](../../include/doclang.h#L1034) · [`dclg_structure_section`](../../include/doclang.h#L1035) · [`dclg_structure_release`](../../include/doclang.h#L1037) · [`dclg_document_release`](../../include/doclang.h#L52)
+
+## Convert flat and nested sections
+
+Use `set_nested` to make each representable subsection a direct child of its parent. Use `set_flat` to express that same hierarchy through levels and reading order. Both operations move complete section blocks. They preserve heading levels, preambles, groups, forms, nested lists, pictures and tables. They create no threads.
+
+```c
+#include <doclang.h>
+#include <stdio.h>
+
+#define S(lit) ((dclg_span){(lit), sizeof(lit) - 1})
+#define TRY(call) do { if ((call) != DCLG_OK) goto done; } while (0)
+
+int main(void) {
+    const char xml[] = "<doclang version='0.12'><heading>Methods</heading><text>Intro</text><heading level='3'>Sampling</heading><heading>Results</heading></doclang>";
+    dclg_document *doc = NULL;
+    dclg_structure_edit *edit = NULL;
+    dclg_structure_edit_view report;
+    dclg_structure_edit *flat = NULL;
+    dclg_buffer *moved = NULL;
+    int rc = 1;
+    TRY(dclg_document_empty(&doc));
+    TRY(dclg_document_read_xml(doc, xml, sizeof xml - 1));
+    TRY(dclg_document_set_nested(doc, NULL, &edit));
+    TRY(dclg_structure_edit_get(edit, &report));
+    if (!report.changed) goto done;
+    dclg_thread_target old = {S("/doclang[1]/heading[2]"), 0};
+    TRY(dclg_structure_edit_translate(edit, old, &moved));
+    if (!moved) goto done;
+    fwrite(dclg_buffer_data(moved), 1, dclg_buffer_size(moved), stdout);
+    TRY(dclg_document_set_flat(doc, NULL, &flat));
+    TRY(dclg_structure_edit_get(flat, &report));
+    if (!report.changed) goto done;
+    rc = 0;
+done:
+    dclg_structure_edit_release(flat);
+    dclg_buffer_release(moved);
+    dclg_structure_edit_release(edit);
+    dclg_document_release(doc);
+    return rc;
+}
+```
+
+The first edit produces this [nested structure](../../src/doclang/structure/normalize.h). Sampling keeps level 3. The paragraph stays before it.
+
+```xml
+<doclang version="0.12">
+  <heading>Methods<text>Intro</text><heading level="3">Sampling</heading></heading>
+  <heading>Results</heading>
+</doclang>
+```
+
+**Keep references by identity.** The former path of Sampling now resolves to Results. Translate it with the edit report. For an archive, edit its main document so reviewed properties, instances and TOC targets follow the move together. The editor preserves curated TOC text and order. A stale or unmappable reference blocks the edit. [Review other affected parts](#save-after-edits) before saving.
+
+**Check the boundary policy.** A page break stays at the root. A group or surface keeps its contents. Links that would cross a protected boundary or change a layer stay implicit. Strict nesting rejects these cases. Changing a level alone can contradict the XML parent. Inspect the diagnostic and opt into repair to let levels determine the hierarchy. A lossy title split or a change to a heading’s local namespace scope still fails.
+
+**Repeat or undo.** If the requested predicate already holds, the call makes no change. The opposite setter expresses the hierarchy in the other form. For the original bytes, capture an inverse and undo at the matching revision.
+
+Pass a zero-initialized `dclg_structure_options` with `struct_size` set to its size. Set `strict`, `repair` or `keep_inverse` to `1` when needed.
+
+**API links** · [`dclg_document_empty`](../../include/doclang.h#L179) · [`dclg_document_read_xml`](../../include/doclang.h#L55) · [`dclg_document_set_nested`](../../include/doclang.h#L1044) · [`dclg_document_set_flat`](../../include/doclang.h#L1041) · [`dclg_structure_edit_get`](../../include/doclang.h#L971) · [`dclg_structure_edit_translate`](../../include/doclang.h#L977) · [`dclg_buffer_data`](../../include/doclang.h#L61) · [`dclg_buffer_size`](../../include/doclang.h#L62) · [`dclg_buffer_release`](../../include/doclang.h#L63) · [`dclg_document_undo_structure`](../../include/doclang.h#L980) · [`dclg_structure_edit_release`](../../include/doclang.h#L979) · [`dclg_document_release`](../../include/doclang.h#L52)
 
 ## Read a semantic index
 

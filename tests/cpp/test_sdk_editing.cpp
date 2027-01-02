@@ -13,6 +13,14 @@ namespace
     CHECK(child.level == 3 && child.has_level);
     CHECK(child.parent_xpath == snapshot.sections.front().xpath);
     CHECK(child.explicit_parent_xpath.empty() && child.implicit_reason.empty());
+    const auto flat = doc.xml();
+    auto change = doc.set_nested({ .keep_inverse = true });
+    CHECK(change.changed && doc.is_nested() && !doc.set_nested().changed);
+    CHECK(change.translate(child.xpath) == snapshot.sections.front().xpath + "/heading[1]");
+    doc.undo(change);
+    CHECK(doc.xml() == flat);
+    doc.set_nested();
+    CHECK(doc.set_flat().changed && doc.xml() == flat);
   }
   void thread_inventory()
   {
