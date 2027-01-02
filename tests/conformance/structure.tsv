@@ -10,3 +10,6 @@ protected	<heading>Title</heading><group><heading level="2">Part</heading><pictu
 curated	<heading>A</heading><text>same</text><heading>B</heading><text>same</text>	valid
 dangling	<text><xref thread_id="1"/>Unknown</text>	xref-thread-defined
 mixed	<text><thread thread_id="1"/>A</text><heading><thread thread_id="1"/>B</heading>	thread-host-type-consistency
+rich	<heading>See <text><href uri="a"/>link</text> and <formula>x</formula><text>Paragraph</text><heading level="3">Sub<heading level="4">Deep</heading><picture><heading>Image</heading></picture></heading></heading><heading level="2">Peer</heading><heading>End</heading>	valid
+scopes	<heading>A</heading><page_break/><page_break/><heading level="3">B</heading><surface><heading level="4">C</heading><group><heading level="5">D</heading></group></surface>	valid
+conflict	<heading>A<heading>B</heading></heading>	valid

@@ -108,3 +108,26 @@ fn group_continuation() -> Result<()> {
     assert_eq!(doc.xml()?, fixture("pages"));
     Ok(())
 }
+
+#[test]
+fn section_outline() -> Result<()> {
+    for name in ["flat", "nested"] {
+        let doc = DoclangDocument::from_xml(&fixture(name))?;
+        let outline = doc.structure()?;
+        assert_eq!(outline.section_count, 3);
+        assert_eq!(outline.max_depth, 2);
+        assert_eq!(outline.is_flat, doc.is_flat()?);
+        assert_eq!(outline.is_nested, doc.is_nested()?);
+        assert_eq!(outline.is_nested, name == "nested");
+        let child = &outline.sections[1];
+        assert_eq!(child.parent_xpath, outline.sections[0].xpath);
+        assert_eq!(child.explicit_parent_xpath.is_empty(), name == "flat");
+        assert!(child.diagnostic.is_empty() && child.implicit_reason.is_empty());
+    }
+    let doc = DoclangXDocument::from_xml(&fixture("scopes"))?;
+    assert_eq!(
+        doc.document().structure()?.sections[1].implicit_reason,
+        "page"
+    );
+    Ok(())
+}

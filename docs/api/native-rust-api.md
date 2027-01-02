@@ -7,9 +7,10 @@ Use a [`DoclangDocument`](../../rust/doclang/src/document.rs#L4) for a **DCLG** 
 | Task | Examples |
 | --- | --- |
 | Work with DCLG | [Create and edit XML](#create-and-edit-xml) · [XML encodings](#xml-encodings) · [Replace an element](#replace-an-element) · [Set properties](#update-element-properties) · [Edit quads](#read-and-edit-rotated-text) · [Batch and undo](#apply-and-undo-a-batch) |
-| Read a revision | [Threads](#inspect-threads-and-references) · [Thread edits](#edit-thread-membership) · [Group blocks](#group-a-range-of-blocks) · [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
+| Edit structure | [Threads](#inspect-threads-and-references) · [Thread edits](#edit-thread-membership) · [Group blocks](#group-a-range-of-blocks) · [Sections](#inspect-section-hierarchy) |
+| Read a revision | [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
 | Work with DCLX | [Round trip](#round-trip-an-archive) · [Original source](#inspect-and-extract-the-original) · [Preserving save](#save-a-preserving-copy) · [Review after edits](#save-after-edits) |
-| Maintain sidecars | [Summary, TOC, concepts and references](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Nested headings](#include-nested-headings) |
+| Maintain sidecars | [Summary, TOC, concepts and references](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Embedded headings](#include-embedded-headings) |
 | Work with annotations | [Edit tables](#edit-annotation-tables) · [Refresh after edits](#refresh-annotations-after-changing-the-xml) · [Query and filter](#query-annotation-tables) · [Follow relations](#follow-an-entity-to-its-occurrences-and-relations) |
 | Validate | [Select a version](#select-a-version-and-inspect-issues) · [Check an archive](#check-an-archive-before-saving) |
 
@@ -310,11 +311,11 @@ fn main() -> Result<()> {
 
 **API links** · [`TocOptions`](../../rust/doclang/src/dclx_document.rs#L45), [`DoclangXDocument::from_xml`](../../rust/doclang/src/dclx_document.rs#L147), [`DoclangXDocument::create_toc`](../../rust/doclang/src/dclx_document.rs#L359), [`DoclangXDocument::get_role`](../../rust/doclang/src/dclx_document.rs#L375), [`DoclangXDocument::write`](../../rust/doclang/src/dclx_document.rs#L189), [`Role::TableOfContents`](../../rust/doclang/src/dclx_document.rs#L7), [`DoclangDocument::xml`](../../rust/doclang/src/document.rs#L144)
 
-### Include nested headings
+### Include embedded headings
 
-The [outline](../../src/doclang/navigation.h) follows body headings through groups and surfaces. Headings inside a picture, table, list or other semantic block are omitted by default. Request them to see them as leaves under the current body heading. They keep their own source level and XPath, and never change the parent of the next body heading. Caption, field and furniture options are independent. Element heads and metadata remain excluded apart from the direct document title.
+The [outline](../../src/doclang/navigation.h) follows body headings through groups, surfaces and parent headings. A subsection inside another heading is part of the default outline. Headings inside a picture, table, list or other semantic block are omitted by default. Request them to see them as leaves under the current body heading. They keep their own source level and XPath, and never change the parent of the next body heading. Caption, field and furniture options are independent. Element heads and metadata remain excluded apart from the direct document title.
 
-Here `A` is level 2, the picture contains a level-1 heading, and `B` is level 3. Both `Inside` and `B` have depth 2 under `A`. The default TOC preserves source heading levels. With nested headings enabled, it writes **outline depth** as the level of every TOC entry so opening the flat sidecar reproduces those parents. The source levels stay unchanged. See the [shared fixture](../../tests/conformance/outline.dclg).
+Here `A` is level 2, the picture contains a level-1 heading, and `B` is level 3. Both `Inside` and `B` have depth 2 under `A`. The default TOC preserves source heading levels. With embedded headings enabled, it writes **outline depth** as the level of every TOC entry so opening the flat sidecar reproduces those parents. The source levels stay unchanged. See the [shared fixture](../../tests/conformance/outline.dclg).
 
 ```rust
 use doclang::{DoclangXDocument, HeadingOptions, Result, TocOptions};
@@ -707,6 +708,30 @@ Ordinary ungrouping only removes a plain wrapper. The example explicitly release
 
 **API links** · [`DoclangDocument.from_xml`](../../rust/doclang/src/document.rs#L117) · [`DoclangDocument.group_range`](../../rust/doclang/src/structure.rs#L347) · [`StructureEdit`](../../rust/doclang/src/structure.rs#L131) · [`DoclangDocument.ungroup`](../../rust/doclang/src/structure.rs#L364)
 
+## Inspect section hierarchy
+
+Flat and nested describe **section headings only**. The [SDK outline](../../src/doclang/structure/sections.h) uses the [heading level](../../spec.md#heading), which defaults to 1, to find the nearest preceding section at a lower level. Here Sampling has level 3 and depth 2. Its direct XML parent is Methods.
+
+```rust
+use doclang::{DoclangDocument, Result};
+
+fn main() -> Result<()> {
+    let doc = DoclangDocument::from_xml("<doclang version='0.12'><heading>Methods<text>Intro</text><heading level='3'>Sampling</heading></heading></doclang>")?;
+    let info = doc.structure()?;
+    assert!(!doc.is_flat()? && doc.is_nested()?);
+    let child = &info.sections[1];
+    assert_eq!((child.level, child.depth), (3, 2));
+    assert_eq!(child.explicit_parent_xpath, info.sections[0].xpath);
+    Ok(())
+}
+```
+
+Read `parent_xpath` for the logical parent and `explicit_parent_xpath` for the direct enclosing section. An empty path means there is no such parent. `implicit_reason` records a `page`, `surface` or `group` boundary. A conflicting XML parent or ambiguous mixed title produces a `diagnostic`. Use the two predicates to avoid exporting paths. A document with no representable subsection links can be both flat and nested. Partly nested XML can be neither.
+
+The [title reader](../../src/doclang/reading.h) keeps inline formatting, literal content, linked phrases and inline formulas. It stops at the section body, so the first heading reads `Methods` and its paragraph reads `Intro`. The outline and TOC include true subsections by default. Lists, forms, tables, pictures, metadata and decorative layers do not define body sections.
+
+**API links** · [`DoclangDocument.from_xml`](../../rust/doclang/src/document.rs#L117) · [`DoclangDocument.structure`](../../rust/doclang/src/structure.rs#L407) · [`DoclangDocument.is_flat`](../../rust/doclang/src/structure.rs#L438) · [`DoclangDocument.is_nested`](../../rust/doclang/src/structure.rs#L442) · [`DocumentStructure`](../../rust/doclang/src/structure.rs#L397) · [`SectionLink`](../../rust/doclang/src/structure.rs#L384)
+
 ## Read a semantic index
 
 Use an index for repeated queries on a single revision of the main XML. For a single pass, iterate directly on the document. Both share the [semantic reader](../../src/doclang/index_source.h) and [query implementation](../../src/doclang/index.h). The SDK creates no archive part.
@@ -780,7 +805,7 @@ An index request fails if it exceeds the element or byte budget. Defaults are 2,
 
 Thread groups use host type and positive ID. Inspect ordered fragments, source paths, pages and virtual flags. Their derived text joins the individual readings with one newline, including empty readings. A reused ID across host types yields a diagnostic and separate groups. The [shared fixture](../../tests/conformance/index.dclg) shows a thread across two pages.
 
-The [heading view](../../src/doclang/navigation.h) returns labels, levels, hierarchy depth, page, targets and parent paths without modifying the archive. A body heading’s parent is the nearest preceding body heading with a lower level. [Nested headings](#include-nested-headings) are optional leaves. It skips furniture and scoped field headings unless requested. Optional table and picture caption entries attach to the current heading and leave the hierarchy unchanged. The TOC builder uses this same policy. The SDK recognizes a direct `head/title` as extension metadata. This convention appears in [informative Annex D](../../spec.md#metadata). A title is optional.
+The [heading view](../../src/doclang/navigation.h) returns labels, levels, hierarchy depth, page, targets and parent paths without modifying the archive. A body heading’s parent is the nearest preceding body heading with a lower level. [Embedded headings](#include-embedded-headings) are optional leaves. It skips furniture, background elements and scoped field headings unless requested. These optional entries leave the section hierarchy unchanged. Optional table and picture caption entries attach to the current heading and leave the hierarchy unchanged. The TOC builder uses this same policy. The SDK recognizes a direct `head/title` as extension metadata. This convention appears in [informative Annex D](../../spec.md#metadata). A title is optional.
 
 **API links** · [`DoclangDocument::from_xml`](../../rust/doclang/src/document.rs#L117), [`DoclangDocument::document_index`](../../rust/doclang/src/index.rs#L273), [`DoclangDocument::iter_elements`](../../rust/doclang/src/index.rs#L289), [`DoclangDocument::headings`](../../rust/doclang/src/index.rs#L299), [`DoclangDocument::document_index_with`](../../rust/doclang/src/index.rs#L276), [`DocumentIndex::at`](../../rust/doclang/src/index.rs#L337), [`DocumentIndex::iter_elements`](../../rust/doclang/src/index.rs#L366), [`DocumentIndex::span_matches`](../../rust/doclang/src/index.rs#L350), [`DocumentIndex::headings`](../../rust/doclang/src/index.rs#L376), [`DocumentIndex::thread_at`](../../rust/doclang/src/index.rs#L405), [`DocumentIndex::threads`](../../rust/doclang/src/index.rs#L409), [`DocumentIndex::virtual_at`](../../rust/doclang/src/index.rs#L344), [`DocumentIndex::info`](../../rust/doclang/src/index.rs#L309), [`DocumentIndex::diagnostics`](../../rust/doclang/src/index.rs#L320), [`ElementCursor::resume`](../../rust/doclang/src/index.rs#L253), [`ElementCursor::status`](../../rust/doclang/src/index.rs#L239), [`Element`](../../rust/doclang/src/index.rs#L25), [`TextRun`](../../rust/doclang/src/index.rs#L19), [`HeadingEntry`](../../rust/doclang/src/index.rs#L121), [`LogicalThread`](../../rust/doclang/src/index.rs#L140), [`Fragment`](../../rust/doclang/src/index.rs#L133), [`ElementStatus`](../../rust/doclang/src/index.rs#L87), [`IndexLimits`](../../rust/doclang/src/index.rs#L5), [`ElementFilter`](../../rust/doclang/src/index.rs#L53), [`HeadingOptions`](../../rust/doclang/src/index.rs#L98)
 

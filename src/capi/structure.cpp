@@ -2,6 +2,7 @@
 #include <doclang/structure/threads.h>
 #include <doclang/structure/archive.h>
 #include <doclang/structure/groups.h>
+#include <doclang/structure/sections.h>
 using namespace doclang::capi;
 namespace structure = doclang::native::structure;
 struct dclg_thread_ids
@@ -55,7 +56,10 @@ extern "C"
         }
       const auto& group = it->second;
       info->host = group.host;
-      info->diagnostic = group.diagnostic;
+      if(group.issue_at)
+        {
+          info->diagnostic = inventory.paths->path(group.issue_at) + ": " + group.diagnostic;
+        }
       info->first_page = group.first_page;
       info->last_page = group.last_page;
       auto copy = [&](const auto& from, auto& to) {
@@ -352,5 +356,95 @@ extern "C"
         }
       structure::ungroup(tx, tx.tree.paths->resolve(text(group)), whole != 0);
     });
+  }
+}
+
+struct dclg_structure
+{
+  dclg_structure_view info;
+  std::vector<structure::section> sections;
+  std::vector<std::string> paths;
+};
+extern "C"
+{
+  dclg_status dclg_document_is_flat(const dclg_document* doc, uint8_t* out)
+  {
+    return guarded([&] {
+      auto& slot = output(out);
+      slot = structure::analysis(required(doc).value->threads()).flat;
+      return DCLG_OK;
+    });
+  }
+  dclg_status dclg_document_is_nested(const dclg_document* doc, uint8_t* out)
+  {
+    return guarded([&] {
+      auto& slot = output(out);
+      slot = structure::analysis(required(doc).value->threads()).nested;
+      return DCLG_OK;
+    });
+  }
+  dclg_status dclg_document_structure(const dclg_document* doc, dclg_structure** out)
+  {
+    return guarded([&] {
+      auto& slot = output(out);
+      const auto& tree = required(doc).value->threads();
+      structure::analysis result(tree);
+      auto data = std::make_unique<dclg_structure>();
+      data->info = { result.sections.size(), result.max_depth, static_cast<uint8_t>(result.flat),
+                     static_cast<uint8_t>(result.nested) };
+      // Expand each reported heading once. Parent spans borrow that same path.
+      // Account for repeated paths that language bindings copy into their result.
+      std::size_t remaining = doclang::native::max_xml_bytes;
+      auto charge = [&](std::size_t n) {
+        if(n > remaining)
+          {
+            throw std::invalid_argument("section paths exceed the output limit");
+          }
+        remaining -= n;
+      };
+      data->paths.resize(tree.elements.size());
+      for(const auto& s : result.sections)
+        {
+          auto& path = data->paths.at(s.id);
+          path = tree.paths->path(s.id);
+          charge(path.size());
+          charge(data->paths.at(s.parent).size());
+          charge(data->paths.at(s.explicit_parent).size());
+        }
+      data->sections = std::move(result.sections);
+      slot = data.release();
+      return DCLG_OK;
+    });
+  }
+  dclg_status dclg_structure_get(const dclg_structure* data, dclg_structure_view* out)
+  {
+    return guarded([&] {
+      auto& slot = output(out);
+      slot = required(data).info;
+      return DCLG_OK;
+    });
+  }
+  dclg_status dclg_structure_section(const dclg_structure* data, size_t index,
+                                     dclg_section_link* out)
+  {
+    return guarded([&] {
+      auto& slot = output(out);
+      const auto& result = required(data);
+      const auto& s = result.sections.at(index);
+      slot = { view(result.paths[s.id]),
+               view(result.paths[s.parent]),
+               view(result.paths[s.explicit_parent]),
+               view(s.implicit_reason),
+               view(s.diagnostic),
+               s.level,
+               s.depth,
+               s.page,
+               static_cast<uint8_t>(s.has_level) };
+      return DCLG_OK;
+    });
+  }
+  void dclg_structure_release(dclg_structure* data)
+  {
+    delete data;
   }
 }

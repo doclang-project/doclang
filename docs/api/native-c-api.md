@@ -7,9 +7,10 @@ Use a [`dclg_document`](../../include/doclang.h#L39) for a **DCLG** file, a sing
 | Task | Examples |
 | --- | --- |
 | Work with DCLG | [Create and edit XML](#create-and-edit-xml) · [XML encodings](#xml-encodings) · [Replace an element](#replace-an-element) · [Set properties](#update-element-properties) · [Edit quads](#read-and-edit-rotated-text) · [Batch and undo](#apply-and-undo-a-batch) |
-| Read a revision | [Threads](#inspect-threads-and-references) · [Thread edits](#edit-thread-membership) · [Group blocks](#group-a-range-of-blocks) · [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
+| Edit structure | [Threads](#inspect-threads-and-references) · [Thread edits](#edit-thread-membership) · [Group blocks](#group-a-range-of-blocks) · [Sections](#inspect-section-hierarchy) |
+| Read a revision | [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
 | Work with DCLX | [Round trip](#round-trip-an-archive) · [Original source](#inspect-and-extract-the-original) · [Preserving save](#save-a-preserving-copy) · [Review after edits](#save-after-edits) |
-| Maintain sidecars | [Summary, TOC, concepts and references](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Nested headings](#include-nested-headings) |
+| Maintain sidecars | [Summary, TOC, concepts and references](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Embedded headings](#include-embedded-headings) |
 | Work with annotations | [Edit tables](#edit-annotation-tables) · [Refresh after edits](#refresh-annotations-after-changing-the-xml) · [Query and filter](#query-annotation-tables) · [Follow relations](#follow-an-entity-to-its-occurrences-and-relations) |
 | Validate | [Select a version](#select-a-version-and-inspect-issues) · [Check an archive](#check-an-archive-before-saving) |
 
@@ -524,11 +525,11 @@ done:
 
 **API links** · [`dclg_last_error`](../../include/doclang.h#L45), [`dclx_document_create`](../../include/doclang.h#L634), [`dclg_document_read_xml`](../../include/doclang.h#L55), [`dclx_document_create_toc`](../../include/doclang.h#L708), [`dclx_document_write`](../../include/doclang.h#L641), [`dclg_document_release`](../../include/doclang.h#L52), [`DCLG_TOC_WITH_TABLES`](../../include/doclang.h#L702), [`DCLG_TOC_WITH_PICTURES`](../../include/doclang.h#L703), [`DCLG_TOC_FORCE`](../../include/doclang.h#L704)
 
-### Include nested headings
+### Include embedded headings
 
-The [outline](../../src/doclang/navigation.h) follows body headings through groups and surfaces. Headings inside a picture, table, list or other semantic block are omitted by default. Request them to see them as leaves under the current body heading. They keep their own source level and XPath, and never change the parent of the next body heading. Caption, field and furniture options are independent. Element heads and metadata remain excluded apart from the direct document title.
+The [outline](../../src/doclang/navigation.h) follows body headings through groups, surfaces and parent headings. A subsection inside another heading is part of the default outline. Headings inside a picture, table, list or other semantic block are omitted by default. Request them to see them as leaves under the current body heading. They keep their own source level and XPath, and never change the parent of the next body heading. Caption, field and furniture options are independent. Element heads and metadata remain excluded apart from the direct document title.
 
-Here `A` is level 2, the picture contains a level-1 heading, and `B` is level 3. Both `Inside` and `B` have depth 2 under `A`. The default TOC preserves source heading levels. With nested headings enabled, it writes **outline depth** as the level of every TOC entry so opening the flat sidecar reproduces those parents. The source levels stay unchanged. See the [shared fixture](../../tests/conformance/outline.dclg).
+Here `A` is level 2, the picture contains a level-1 heading, and `B` is level 3. Both `Inside` and `B` have depth 2 under `A`. The default TOC preserves source heading levels. With embedded headings enabled, it writes **outline depth** as the level of every TOC entry so opening the flat sidecar reproduces those parents. The source levels stay unchanged. See the [shared fixture](../../tests/conformance/outline.dclg).
 
 For the document or index query, set `base.struct_size` to the size of the full options object and pass `&options.base`. Existing callers can keep passing the original structure or `NULL` for the default selection.
 
@@ -1118,6 +1119,51 @@ Ordinary ungrouping only removes a plain wrapper. The example explicitly release
 
 **API links** · [`dclg_document_empty`](../../include/doclang.h#L179) · [`dclg_document_read_xml`](../../include/doclang.h#L55) · [`dclg_document_group_range`](../../include/doclang.h#L1008) · [`dclg_structure_edit_get`](../../include/doclang.h#L971) · [`dclg_structure_edit_at`](../../include/doclang.h#L974) · [`dclg_buffer_data`](../../include/doclang.h#L61) · [`dclg_buffer_size`](../../include/doclang.h#L62) · [`dclg_document_ungroup`](../../include/doclang.h#L1012) · [`dclg_buffer_release`](../../include/doclang.h#L63) · [`dclg_structure_edit_release`](../../include/doclang.h#L979) · [`dclg_document_release`](../../include/doclang.h#L52)
 
+## Inspect section hierarchy
+
+Flat and nested describe **section headings only**. The [SDK outline](../../src/doclang/structure/sections.h) uses the [heading level](../../spec.md#heading), which defaults to 1, to find the nearest preceding section at a lower level. Here Sampling has level 3 and depth 2. Its direct XML parent is Methods.
+
+```c
+#include <doclang.h>
+#include <stdio.h>
+
+#define S(lit) ((dclg_span){(lit), sizeof(lit) - 1})
+#define TRY(call) do { if ((call) != DCLG_OK) goto done; } while (0)
+
+int main(void) {
+    const char xml[] = "<doclang version='0.12'><heading>Methods<text>Intro</text><heading level='3'>Sampling</heading></heading></doclang>";
+    dclg_document *doc = NULL;
+    dclg_structure *outline = NULL;
+    dclg_structure_view report;
+    int rc = 1;
+    TRY(dclg_document_empty(&doc));
+    TRY(dclg_document_read_xml(doc, xml, sizeof xml - 1));
+    uint8_t flat, nested;
+    dclg_section_link child;
+    TRY(dclg_document_is_flat(doc, &flat));
+    TRY(dclg_document_is_nested(doc, &nested));
+    TRY(dclg_document_structure(doc, &outline));
+    TRY(dclg_structure_get(outline, &report));
+    if (flat || !nested || report.section_count != 2) goto done;
+    TRY(dclg_structure_section(outline, 1, &child));
+    if (child.level != 3 || child.depth != 2) goto done;
+    fwrite(child.parent_xpath.data, 1, child.parent_xpath.size, stdout);
+    rc = 0;
+done:
+    dclg_structure_release(outline);
+    dclg_document_release(doc);
+    return rc;
+}
+```
+
+Read `parent_xpath` for the logical parent and `explicit_parent_xpath` for the direct enclosing section. An empty path means there is no such parent. `implicit_reason` records a `page`, `surface` or `group` boundary. A conflicting XML parent or ambiguous mixed title produces a `diagnostic`. Use the two predicates to avoid exporting paths. A document with no representable subsection links can be both flat and nested. Partly nested XML can be neither.
+
+The [title reader](../../src/doclang/reading.h) keeps inline formatting, literal content, linked phrases and inline formulas. It stops at the section body, so the first heading reads `Methods` and its paragraph reads `Intro`. The outline and TOC include true subsections by default. Lists, forms, tables, pictures, metadata and decorative layers do not define body sections.
+
+Section indices start at zero. The snapshot owns all returned spans and can outlive the document.
+
+**API links** · [`dclg_document_empty`](../../include/doclang.h#L179) · [`dclg_document_read_xml`](../../include/doclang.h#L55) · [`dclg_document_is_flat`](../../include/doclang.h#L1031) · [`dclg_document_is_nested`](../../include/doclang.h#L1032) · [`dclg_document_structure`](../../include/doclang.h#L1033) · [`dclg_structure_get`](../../include/doclang.h#L1034) · [`dclg_structure_section`](../../include/doclang.h#L1035) · [`dclg_structure_release`](../../include/doclang.h#L1037) · [`dclg_document_release`](../../include/doclang.h#L52)
+
 ## Read a semantic index
 
 Use an index for repeated queries on a single revision of the main XML. For a single pass, iterate directly on the document. Both share the [semantic reader](../../src/doclang/index_source.h) and [query implementation](../../src/doclang/index.h). The SDK creates no archive part.
@@ -1230,7 +1276,7 @@ An index request fails if it exceeds the element or byte budget. Defaults are 2,
 
 Thread groups use host type and positive ID. Inspect ordered fragments, source paths, pages and virtual flags. Their derived text joins the individual readings with one newline, including empty readings. A reused ID across host types yields a diagnostic and separate groups. The [shared fixture](../../tests/conformance/index.dclg) shows a thread across two pages.
 
-The [heading view](../../src/doclang/navigation.h) returns labels, levels, hierarchy depth, page, targets and parent paths without modifying the archive. A body heading’s parent is the nearest preceding body heading with a lower level. [Nested headings](#include-nested-headings) are optional leaves. It skips furniture and scoped field headings unless requested. Optional table and picture caption entries attach to the current heading and leave the hierarchy unchanged. The TOC builder uses this same policy. The SDK recognizes a direct `head/title` as extension metadata. This convention appears in [informative Annex D](../../spec.md#metadata). A title is optional.
+The [heading view](../../src/doclang/navigation.h) returns labels, levels, hierarchy depth, page, targets and parent paths without modifying the archive. A body heading’s parent is the nearest preceding body heading with a lower level. [Embedded headings](#include-embedded-headings) are optional leaves. It skips furniture, background elements and scoped field headings unless requested. These optional entries leave the section hierarchy unchanged. Optional table and picture caption entries attach to the current heading and leave the hierarchy unchanged. The TOC builder uses this same policy. The SDK recognizes a direct `head/title` as extension metadata. This convention appears in [informative Annex D](../../spec.md#metadata). A title is optional.
 
 **API links** · [`dclg_document_empty`](../../include/doclang.h#L179), [`dclg_document_read_xml`](../../include/doclang.h#L55), [`dclg_document_index`](../../include/doclang.h#L335), [`dclg_index_limits_init`](../../include/doclang.h#L334), [`dclg_index_info`](../../include/doclang.h#L337), [`dclg_index_diagnostic`](../../include/doclang.h#L338), [`dclg_index_at`](../../include/doclang.h#L339), [`dclg_index_span_matches`](../../include/doclang.h#L346), [`dclg_index_release`](../../include/doclang.h#L349), [`dclg_element_get`](../../include/doclang.h#L350), [`dclg_element_run`](../../include/doclang.h#L351), [`dclg_element_caption`](../../include/doclang.h#L352), [`dclg_element_release`](../../include/doclang.h#L353), [`dclg_document_elements`](../../include/doclang.h#L372), [`dclg_index_elements`](../../include/doclang.h#L375), [`dclg_elements_next`](../../include/doclang.h#L379), [`dclg_elements_info`](../../include/doclang.h#L380), [`dclg_elements_resume`](../../include/doclang.h#L381), [`dclg_elements_release`](../../include/doclang.h#L382), [`dclg_index_thread`](../../include/doclang.h#L396), [`dclg_index_thread_at`](../../include/doclang.h#L397), [`dclg_index_fragment`](../../include/doclang.h#L399), [`dclg_document_headings`](../../include/doclang.h#L456), [`dclg_index_headings`](../../include/doclang.h#L459), [`dclg_headings_count`](../../include/doclang.h#L462), [`dclg_headings_get`](../../include/doclang.h#L463), [`dclg_headings_release`](../../include/doclang.h#L465), [`dclg_document_release`](../../include/doclang.h#L52), [`dclg_element_filter`](../../include/doclang.h#L358), [`dclg_element_view`](../../include/doclang.h#L315), [`dclg_heading_options`](../../include/doclang.h#L438)
 

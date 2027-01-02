@@ -3,6 +3,17 @@
 using namespace doclang;
 namespace
 {
+  void sections()
+  {
+    DoclangDocument doc("<doclang><heading>A</heading><heading level='3'>B</heading></doclang>");
+    const auto snapshot = doc.structure();
+    CHECK(doc.is_flat() && !doc.is_nested());
+    CHECK(snapshot.is_flat && !snapshot.is_nested && snapshot.max_depth == 2);
+    const auto& child = snapshot.sections.at(1);
+    CHECK(child.level == 3 && child.has_level);
+    CHECK(child.parent_xpath == snapshot.sections.front().xpath);
+    CHECK(child.explicit_parent_xpath.empty() && child.implicit_reason.empty());
+  }
   void thread_inventory()
   {
     DoclangDocument doc("<doclang><text><thread thread_id='8'/>A</text><text><xref "
@@ -197,7 +208,8 @@ namespace
 }
 int main()
 {
-  return test_support::run({ { "threads", thread_inventory },
+  return test_support::run({ { "sections", sections },
+                             { "threads", thread_inventory },
                              { "structural edits", thread_edits },
                              { "generic", generic_nodes },
                              { "edits", paths },

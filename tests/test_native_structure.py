@@ -414,3 +414,93 @@ def test_group_range_rejections() -> None:
     assert doc.set_xref(A, 1).changed
     assert doc.ungroup(G, whole_thread=True).conflict
     assert len(doc.thread_info(1).members) == 2
+
+
+@pytest.mark.parametrize("version", ["0.7", "0.8", "0.9", "0.10", "0.11", "0.12"])
+def test_section_structure(version: str) -> None:
+    full = "Methods\nWe sampled twice.\nSampling\nMorning\nEvening\nResults"
+    for name in ("flat", "nested"):
+        doc = DoclangXDocument(fixture(name).replace('version="0.12"', f'version="{version}"'))
+        assert doc.validate().ok()
+        assert doc.is_flat() == (name == "flat")
+        assert doc.is_nested() == (name == "nested")
+        info = doc.structure()
+        assert info.is_flat == doc.is_flat() and info.is_nested == doc.is_nested()
+        assert (info.section_count, info.max_depth) == (3, 2)
+        entry = info.sections[1]
+        assert (entry.level, entry.has_level, entry.depth, entry.page) == (3, True, 2, 1)
+        assert entry.parent_xpath == H and entry.explicit_parent_xpath == (H if name == "nested" else "")
+        assert not entry.implicit_reason and not entry.diagnostic
+        assert doc.at(xpath=ROOT) == full
+        assert [s.xpath for s in info.sections] == [h.xpath for h in doc.headings()]
+        assert doc.headings() == doc.document_index().headings()
+        assert [h.label for h in doc.headings()] == ["Methods", "Sampling", "Results"]
+        assert doc.at(xpath=H) == next(doc.iterate_items())[1]["text"] == "Methods"
+        assert doc.create_toc()
+        toc = doc.get(TOC)
+        assert toc is not None
+        assert [h.label for h in toc.headings()] == ["Methods", "Sampling", "Results"]
+        assert [node[0].get("uri") for node in ElementTree.fromstring(toc.xml())] == [h.target for h in doc.headings()]
+
+
+def test_rich_section_readings() -> None:
+    doc = DoclangXDocument(fixture("rich"))
+    info = doc.structure()
+    assert not info.is_flat and not info.is_nested
+    assert info.max_depth == 3
+    sub = H + "/heading[1]"
+    assert [s.parent_xpath for s in info.sections] == ["", H, sub, H, ""]
+    assert [s.has_level for s in info.sections] == [False, True, True, True, False]
+    index = doc.document_index()
+    assert doc.headings() == index.headings()
+    assert [h.label for h in doc.headings()] == ["See link and x", "Sub", "Deep", "Peer", "End"]
+    assert doc.headings(with_nested=True) == index.headings(with_nested=True)
+    assert [h.label for h in doc.headings(with_nested=True)][3] == "Image"
+    entry = index.at(H)
+    assert entry.text == doc.at(xpath=H) == "See link and x"
+    assert index.span_matches(H, 4, 8, "link")
+    assert [(r.xpath, r.start, r.end) for r in entry.runs] == [
+        (H, 0, 4),
+        (H + "/text[1]", 4, 8),
+        (H, 8, 13),
+        (H + "/formula[1]", 13, 14),
+    ]
+    assert doc.at(xpath=H + "/text[2]") == "Paragraph"
+    assert doc.create_toc()
+    toc = doc.get(TOC)
+    assert toc is not None and [h.label for h in toc.headings()] == [h.label for h in doc.headings()]
+
+
+def test_section_boundaries() -> None:
+    for body in ("", "<text>preamble</text>", "<heading>A</heading><heading>B</heading>"):
+        doc = DoclangDocument(f"<doclang>{body}</doclang>")
+        assert doc.is_flat() and doc.is_nested()
+    doc = DoclangDocument(fixture("scopes"))
+    info = doc.structure()
+    assert info.is_flat and info.is_nested
+    assert [s.page for s in info.sections] == [1, 3, 3, 3]
+    assert [s.implicit_reason for s in info.sections] == ["", "page", "surface", "group"]
+    doc = DoclangDocument(fixture("protected"))
+    assert doc.structure().section_count == 2 and doc.is_flat() and doc.is_nested()
+    doc = DoclangDocument(fixture("conflict"))
+    entry = doc.structure().sections[1]
+    assert entry.explicit_parent_xpath == H and not entry.parent_xpath
+    assert "disagrees" in entry.diagnostic and not doc.is_flat() and not doc.is_nested()
+    doc = DoclangDocument("<doclang><heading>A<list><ldiv/>One</list>Tail</heading></doclang>")
+    assert "ambiguous" in doc.structure().sections[0].diagnostic
+
+
+def test_section_scope_uses_body_only() -> None:
+    doc = DoclangDocument(
+        '<doclang version="0.12"><head><title>Book</title></head>'
+        '<heading level="2">A</heading><heading><layer value="background"/>Mark</heading>'
+        "<field_region><field_heading>Form</field_heading></field_region>"
+        '<heading><layer value="furniture"/>Header</heading>'
+        '<heading level="3">B</heading></doclang>'
+    )
+    assert doc.structure().section_count == 2
+    assert [h.label for h in doc.headings()] == ["Book", "A", "B"]
+    for source in (doc, doc.document_index()):
+        outline = source.headings(with_fields=True, with_furniture=True)
+        assert [h.label for h in outline] == ["Book", "A", "Mark", "Form", "Header", "B"]
+        assert not outline[1].parent_xpath and outline[-1].parent_xpath == H

@@ -20,10 +20,11 @@ namespace doclang::native
     std::optional<std::string> description, src;
     bool heading = false, has_level = false, has_label = false, has_layer = false;
   };
-  inline head_values head_properties(pugi::xml_node node, const head_nodes& head)
+  inline head_values head_properties(pugi::xml_node node, const head_nodes& head,
+                                     std::optional<bool> known_heading = {})
   {
     head_values result;
-    result.heading = is_heading(node);
+    result.heading = known_heading ? *known_heading : is_heading(node);
     if(auto level = node.attribute("level"); result.heading && level)
       {
         result.has_level = true;

@@ -19,6 +19,7 @@ namespace doclang::native::structure
   };
   struct work
   {
+    std::size_t section_nodes = 0, pushes = 0, pops = 0, title_bytes = 0;
     std::size_t builds = 0, copied = 0, components = 0, changed_members = 0, changed_references = 0;
     std::size_t nodes = 0, heads = 0, memberships = 0, references = 0, steps = 0, path_bytes = 0;
   };
@@ -154,6 +155,7 @@ namespace doclang::native::structure
     std::vector<target> members, incoming;
     std::size_t first_page = 0, last_page = 0;
     std::string diagnostic;
+    node_id issue_at = 0;
   };
   struct host
   {
@@ -264,14 +266,14 @@ namespace doclang::native::structure
       {
         return;
       }
-    auto detail = paths->path(selected.id) + ": " + message;
     if(group && group->diagnostic.empty())
       {
-        group->diagnostic = detail;
+        group->diagnostic = message;
+        group->issue_at = selected.id;
       }
     if(diagnostic.empty())
       {
-        diagnostic = std::move(detail);
+        diagnostic = paths->path(selected.id) + ": " + message;
       }
   }
   inline void inventory::read_head(target selected, std::string kind, pugi::xml_node prefix,

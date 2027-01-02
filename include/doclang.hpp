@@ -1368,6 +1368,19 @@ namespace doclang
     return detail::string_result(raw);
   }
 
+  struct SectionLink
+  {
+    std::string xpath, parent_xpath, explicit_parent_xpath, implicit_reason, diagnostic;
+    std::size_t level, depth, page;
+    bool has_level;
+  };
+  struct DocumentStructure
+  {
+    std::size_t section_count, max_depth;
+    bool is_flat, is_nested;
+    std::vector<SectionLink> sections;
+  };
+
   // Copies retain the same mutable document. Serialize calls across all aliases.
   class DoclangDocument
   {
@@ -1410,6 +1423,10 @@ namespace doclang
     std::optional<std::string> source_uri(std::string_view xpath) const;
     std::string content_layer(std::string_view xpath) const;
     std::optional<std::size_t> thread_id(std::string_view xpath) const;
+    /* section headings */
+    DocumentStructure structure() const;
+    bool is_flat() const;
+    bool is_nested() const;
     /* structural edits */
     StructureEdit group_range(std::string_view start_xpath, std::string_view end_xpath,
                               StructureOptions options = {});
@@ -2047,6 +2064,40 @@ namespace doclang
     return StructureEdit(raw);
   }
 
+  inline bool DoclangDocument::is_flat() const
+  {
+    std::uint8_t value = 0;
+    detail::check(dclg_document_is_flat(get(), &value));
+    return value != 0;
+  }
+  inline bool DoclangDocument::is_nested() const
+  {
+    std::uint8_t value = 0;
+    detail::check(dclg_document_is_nested(get(), &value));
+    return value != 0;
+  }
+  inline DocumentStructure DoclangDocument::structure() const
+  {
+    dclg_structure* raw = nullptr;
+    detail::check(dclg_document_structure(get(), &raw));
+    detail::Owner<dclg_structure, dclg_structure_release> owner(raw);
+    dclg_structure_view info{};
+    detail::check(dclg_structure_get(raw, &info));
+    DocumentStructure result{
+      info.section_count, info.max_depth, info.is_flat != 0, info.is_nested != 0, {}
+    };
+    result.sections.reserve(info.section_count);
+    for(std::size_t i = 0; i < info.section_count; ++i)
+      {
+        dclg_section_link s{};
+        detail::check(dclg_structure_section(raw, i, &s));
+        result.sections.push_back({ detail::copy(s.xpath), detail::copy(s.parent_xpath),
+                                    detail::copy(s.explicit_parent_xpath),
+                                    detail::copy(s.implicit_reason), detail::copy(s.diagnostic),
+                                    s.level, s.depth, s.page, s.has_level != 0 });
+      }
+    return result;
+  }
   inline void DoclangDocument::set_label(std::string_view xpath,
                                          std::optional<std::string_view> value)
   {

@@ -511,6 +511,22 @@ namespace
         .def_ro("members", &ThreadInfo::members)
         .def_ro("incoming", &ThreadInfo::incoming)
         .def_ro("diagnostic", &ThreadInfo::diagnostic);
+    nb::class_<SectionLink>(m, "SectionLink")
+        .def_ro("xpath", &SectionLink::xpath)
+        .def_ro("parent_xpath", &SectionLink::parent_xpath)
+        .def_ro("explicit_parent_xpath", &SectionLink::explicit_parent_xpath)
+        .def_ro("implicit_reason", &SectionLink::implicit_reason)
+        .def_ro("diagnostic", &SectionLink::diagnostic)
+        .def_ro("level", &SectionLink::level)
+        .def_ro("depth", &SectionLink::depth)
+        .def_ro("page", &SectionLink::page)
+        .def_ro("has_level", &SectionLink::has_level);
+    nb::class_<DocumentStructure>(m, "DocumentStructure")
+        .def_ro("section_count", &DocumentStructure::section_count)
+        .def_ro("max_depth", &DocumentStructure::max_depth)
+        .def_ro("is_flat", &DocumentStructure::is_flat)
+        .def_ro("is_nested", &DocumentStructure::is_nested)
+        .def_ro("sections", &DocumentStructure::sections);
     nb::class_<StructureEdit>(m, "StructureEdit")
         .def_ro("revision_before", &StructureEdit::revision_before)
         .def_ro("revision_after", &StructureEdit::revision_after)
@@ -753,6 +769,9 @@ namespace
                  }
                return ids;
              })
+        .def("structure", &DoclangDocument::structure)
+        .def("is_flat", &DoclangDocument::is_flat)
+        .def("is_nested", &DoclangDocument::is_nested)
         .def(
             "thread_info",
             [](const DoclangDocument& doc, nb::handle id) {

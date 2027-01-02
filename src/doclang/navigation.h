@@ -2,7 +2,8 @@
 #ifndef DOCLANG_NATIVE_NAVIGATION_H_
 #define DOCLANG_NATIVE_NAVIGATION_H_
 #include <doclang/dclg_document.h>
-#include <unordered_map>
+#include <map>
+#include <type_traits>
 
 namespace doclang::native
 {
@@ -43,16 +44,71 @@ namespace doclang::native
         }
       return uri;
     }
+    enum class placement : std::uint8_t
+    {
+      hidden,
+      body,
+      nested
+    };
+    // State for one ancestry chain. Captions and heads are opaque. A true
+    // subsection is still in the body, even below another body heading.
+    struct context
+    {
+      context enter(pugi::xml_node node) const;
+      placement position = placement::body;
+      std::string_view layer = "body";
+      bool hidden = false, embedded = false, field_embedded = false, in_field = false;
+    };
+    inline context context::enter(pugi::xml_node node) const
+    {
+      auto child = *this;
+      const std::string_view name = node.name();
+      child.hidden |= name == "head" || head_property(name);
+      const bool nested
+          = (name == "heading" && embedded) || (name == "field_heading" && field_embedded);
+      child.position = child.hidden ? placement::hidden
+                       : nested     ? placement::nested
+                                    : placement::body;
+      child.in_field |= name == "field_region";
+      if(name == "surface")
+        {
+          child.layer = "body";
+        }
+      if(name == "page_header" || name == "page_footer")
+        {
+          child.layer = "furniture";
+        }
+      else if(auto local = property(node, "layer"))
+        {
+          child.layer = local.attribute("value").as_string("body");
+        }
+      if(name != "doclang" && name != "group" && name != "surface"
+         && !(name == "heading" && child.layer == "body"))
+        {
+          child.embedded = true;
+          child.field_embedded |= name != "field_region";
+        }
+      return child;
+    }
+
     // The element path is borrowed only for the callback. Each sibling list
     // has its own independent counters, including inside groups and cells.
     template <class Visitor>
-    inline void walk(pugi::xml_node node, std::string& path, Visitor& visit)
+    inline void walk(pugi::xml_node node, std::string& path, Visitor& visit, context scope = {})
     {
-      if(!visit(node, path))
+      if constexpr(std::is_invocable_v<Visitor&, pugi::xml_node, const std::string&, context>)
+        {
+          scope = scope.enter(node);
+          if(!visit(node, path, scope))
+            {
+              return;
+            }
+        }
+      else if(!visit(node, path))
         {
           return;
         }
-      std::unordered_map<std::string_view, std::size_t> counts;
+      std::map<std::string_view, std::size_t> counts;
       auto parent = path.size();
       for(auto child : node.children())
         {
@@ -61,7 +117,7 @@ namespace doclang::native
               continue;
             }
           append_path_step(path, child.name(), ++counts[child.name()]);
-          walk(child, path, visit);
+          walk(child, path, visit, scope);
           path.resize(parent);
         }
     }
@@ -74,57 +130,6 @@ namespace doclang::native
       std::string path = "/doclang[1]";
       walk(root, path, visit);
     }
-    inline bool furniture(pugi::xml_node node)
-    {
-      for(auto n = node; n && n.type() == pugi::node_element; n = n.parent())
-        {
-          std::string_view name = n.name();
-          if(name == "page_header" || name == "page_footer")
-            {
-              return true;
-            }
-          if(auto layer = property(n, "layer"))
-            {
-              return std::string_view(layer.attribute("value").value()) == "furniture";
-            }
-          if(name == "surface")
-            {
-              break;
-            }
-        }
-      return false;
-    }
-    enum class placement : std::uint8_t
-    {
-      hidden,
-      body,
-      nested
-    };
-
-    // The live document and the snapshot must use the same outline scope.
-    // Groups and surfaces organize the body. Other semantic blocks own
-    // their headings. Field headings already have a separate opt-in.
-    inline placement classify(pugi::xml_node node)
-    {
-      auto result = placement::body;
-      const auto tag = std::string_view(node.name());
-      const bool field = tag == "field_heading";
-      for(auto n = node.parent(); n && n.type() == pugi::node_element; n = n.parent())
-        {
-          const auto name = std::string_view(n.name());
-          if(name == "head" || head_property(name))
-            {
-              return placement::hidden;
-            }
-          if((tag == "heading" || field) && name != "doclang" && name != "group"
-             && name != "surface" && !(field && name == "field_region"))
-            {
-              result = placement::nested;
-            }
-        }
-      return result;
-    }
-
     inline std::string caption_text(pugi::xml_node node)
     {
       std::vector<std::string> labels;
@@ -136,6 +141,15 @@ namespace doclang::native
       });
       return join_doclang_text(std::move(labels));
     }
+    // Shared by the live outline, semantic index and compact section analysis.
+    template <class Level>
+    inline void pop_peers(std::vector<std::size_t>& stack, std::size_t value, Level level)
+    {
+      while(!stack.empty() && level(stack.back()) >= value)
+        {
+          stack.pop_back();
+        }
+    }
     class outline
     {
     public:
@@ -143,7 +157,7 @@ namespace doclang::native
       /* accumulate document-order entries */
       void add(std::string_view tag, const std::string& path, std::string text,
                std::optional<std::size_t> level, std::size_t page,
-               placement scope = placement::body);
+               placement scope = placement::body, bool decoration = false);
       std::vector<heading_entry> finish();
 
     private:
@@ -153,7 +167,8 @@ namespace doclang::native
       std::vector<heading_entry> entries;
     };
     inline void outline::add(std::string_view tag, const std::string& path, std::string text,
-                             std::optional<std::size_t> level, std::size_t page, placement scope)
+                             std::optional<std::size_t> level, std::size_t page, placement scope,
+                             bool decoration)
     {
       bool caption = is_grid(tag) || is_picture_like_name(tag);
       if(caption && text.empty())
@@ -162,14 +177,11 @@ namespace doclang::native
         }
       // Captions and embedded headings are leaves under the current body
       // heading. Their source levels never pop or extend the body stack.
-      const bool leaf = caption || scope == placement::nested;
+      const bool leaf = tag != "heading" || scope == placement::nested || decoration;
       auto value = level.value_or(1);
       if(!leaf)
         {
-          while(!parents.empty() && entries[parents.back()].level >= value)
-            {
-              parents.pop_back();
-            }
+          pop_peers(parents, value, [&](auto i) { return entries[i].level; });
         }
       auto parent = parents.empty() ? std::string{} : entries[parents.back()].xpath;
       entries.push_back({ path, std::move(parent), std::move(text), target_uri(path),
@@ -195,49 +207,50 @@ namespace doclang::native
     std::size_t page = 1;
     auto root = doc.root();
     auto metadata = root.child("head");
-    navigation::walk(root, [&](pugi::xml_node node, const std::string& path) {
-      std::string_view tag = node.name();
-      if(tag == "page_break" && node.parent() == root)
-        {
-          ++page;
-          return false;
-        }
-      // Published 0.7–0.12 schemas allow extension metadata in head. A
-      // direct title is a compatibility convention, never a required tag.
-      if(metadata && node.parent() == metadata)
-        {
-          if(tag == "title")
+    navigation::walk(
+        root, [&](pugi::xml_node node, const std::string& path, navigation::context state) {
+          std::string_view tag = node.name();
+          if(tag == "page_break" && node.parent() == root)
             {
-              outline.add(tag, path, read_block(node, false).text, {}, page);
+              ++page;
+              return false;
             }
-          return false;
-        }
-      if(head_property(tag))
-        {
-          return false;
-        }
-      bool is_entry
-          = tag == "heading" || (options.with_fields && tag == "field_heading" && is_heading(node));
-      bool caption = (options.with_tables && tag == "table")
-                     || (options.with_pictures && is_picture_like_name(tag));
-      if((is_entry || caption) && (options.with_furniture || !navigation::furniture(node)))
-        {
-          const auto scope = navigation::classify(node);
-          if(scope == navigation::placement::hidden
-             || (scope == navigation::placement::nested && !options.with_nested))
+          // Published 0.7–0.12 schemas allow extension metadata in head. A
+          // direct title is a compatibility convention, never a required tag.
+          if(metadata && node.parent() == metadata)
             {
-              return true;
+              if(tag == "title")
+                {
+                  outline.add(tag, path, read_block(node, false).text, {}, page);
+                }
+              return false;
             }
-          std::optional<std::size_t> level;
-          if(auto attr = node.attribute("level"); is_entry && attr)
+          if(head_property(tag))
             {
-              level = positive_number(attr.value(), "heading level");
+              return false;
             }
-          auto text = caption ? navigation::caption_text(node) : read_block(node, false).text;
-          outline.add(tag, path, std::move(text), level, page, scope);
-        }
-      return true;
-    });
+          bool is_entry = tag == "heading"
+                          || (options.with_fields && tag == "field_heading" && state.in_field);
+          bool caption = (options.with_tables && tag == "table")
+                         || (options.with_pictures && is_picture_like_name(tag));
+          if((is_entry || caption) && (options.with_furniture || state.layer == "body"))
+            {
+              const auto scope = state.position;
+              if(scope == navigation::placement::hidden
+                 || (scope == navigation::placement::nested && !options.with_nested))
+                {
+                  return true;
+                }
+              std::optional<std::size_t> level;
+              if(auto attr = node.attribute("level"); is_entry && attr)
+                {
+                  level = positive_number(attr.value(), "heading level");
+                }
+              auto text = caption ? navigation::caption_text(node) : read_block(node, false).text;
+              outline.add(tag, path, std::move(text), level, page, scope, state.layer != "body");
+            }
+          return true;
+        });
     return outline.finish();
   }
 }

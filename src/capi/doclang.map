@@ -31,6 +31,8 @@
     dclg_document_index;
     dclg_document_insert_after;
     dclg_document_insert_before;
+    dclg_document_is_flat;
+    dclg_document_is_nested;
     dclg_document_items;
     dclg_document_items_on_page;
     dclg_document_last_error;
@@ -53,6 +55,7 @@
     dclg_document_set_quad;
     dclg_document_set_thread_id;
     dclg_document_set_xref;
+    dclg_document_structure;
     dclg_document_thread_ids;
     dclg_document_thread_info;
     dclg_document_undo;
@@ -167,6 +170,9 @@
     dclg_structure_edit_get;
     dclg_structure_edit_release;
     dclg_structure_edit_translate;
+    dclg_structure_get;
+    dclg_structure_release;
+    dclg_structure_section;
     dclg_table_append_to_cell;
     dclg_table_clear_cell;
     dclg_table_column_count;

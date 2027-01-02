@@ -2149,3 +2149,57 @@ unsafe extern "C" {
         out: *mut *mut dclg_structure_edit,
     ) -> dclg_status;
 }
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_structure {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_structure_view {
+    pub section_count: usize,
+    pub max_depth: usize,
+    pub is_flat: u8,
+    pub is_nested: u8,
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct dclg_section_link {
+    pub xpath: dclg_span,
+    pub parent_xpath: dclg_span,
+    pub explicit_parent_xpath: dclg_span,
+    pub implicit_reason: dclg_span,
+    pub diagnostic: dclg_span,
+    pub level: usize,
+    pub depth: usize,
+    pub page: usize,
+    pub has_level: u8,
+}
+unsafe extern "C" {
+    pub fn dclg_document_is_flat(doc: *const dclg_document, out: *mut u8) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_is_nested(doc: *const dclg_document, out: *mut u8) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_structure(
+        doc: *const dclg_document,
+        out: *mut *mut dclg_structure,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_structure_get(
+        data: *const dclg_structure,
+        out: *mut dclg_structure_view,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_structure_section(
+        data: *const dclg_structure,
+        index: usize,
+        out: *mut dclg_section_link,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_structure_release(data: *mut dclg_structure);
+}

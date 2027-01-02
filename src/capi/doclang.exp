@@ -29,6 +29,8 @@ _dclg_document_headings
 _dclg_document_index
 _dclg_document_insert_after
 _dclg_document_insert_before
+_dclg_document_is_flat
+_dclg_document_is_nested
 _dclg_document_items
 _dclg_document_items_on_page
 _dclg_document_last_error
@@ -51,6 +53,7 @@ _dclg_document_set_picture_tabular
 _dclg_document_set_quad
 _dclg_document_set_thread_id
 _dclg_document_set_xref
+_dclg_document_structure
 _dclg_document_thread_ids
 _dclg_document_thread_info
 _dclg_document_undo
@@ -165,6 +168,9 @@ _dclg_structure_edit_at
 _dclg_structure_edit_get
 _dclg_structure_edit_release
 _dclg_structure_edit_translate
+_dclg_structure_get
+_dclg_structure_release
+_dclg_structure_section
 _dclg_table_append_to_cell
 _dclg_table_clear_cell
 _dclg_table_column_count

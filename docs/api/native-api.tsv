@@ -144,6 +144,8 @@ DoclangDocument.heading_level	heading_level(self, xpath: str) -> int	heading_lev
 DoclangDocument.headings	headings(self, *, with_fields: bool=False, with_furniture: bool=False, with_tables: bool=False, with_pictures: bool=False, with_nested: bool=False) -> list[HeadingEntry]	headings(self, *, with_fields: bool=False, with_furniture: bool=False, with_tables: bool=False, with_pictures: bool=False, with_nested: bool=False) -> list[HeadingEntry]	yes	test_native_index::test_outline_and_toc
 DoclangDocument.insert_after	insert_after(self, sibling_xpath: str, node: DoclangNode) -> str	insert_after(self, sibling_xpath: str, node: DoclangNode) -> str	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
 DoclangDocument.insert_before	insert_before(self, sibling_xpath: str, node: DoclangNode) -> str	insert_before(self, sibling_xpath: str, node: DoclangNode) -> str	yes	test_native_editing::test_empty_parent_and_failed_edits
+DoclangDocument.is_flat	is_flat(self) -> bool	is_flat(self) -> bool	yes	test_native_structure::test_section_structure
+DoclangDocument.is_nested	is_nested(self) -> bool	is_nested(self) -> bool	yes	test_native_structure::test_section_structure
 DoclangDocument.is_valid	is_valid(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False, spec_version: str | None=None, strict: bool=True) -> tuple[bool, str]	is_valid(self, allow_empty_namespace: bool=False, xsd_only: bool=False, schematron_only: bool=False, spec_version: str | None=None, strict: bool=True) -> tuple[bool, str]	yes	test_native_editing::test_explicit_child_and_sibling_edits_are_live
 DoclangDocument.iter_elements	iter_elements(self, *, page: int | None=None, tag: str='', kind: str='', within: str='', container: str='', start: int=0, limit: int | None=None, max_text_chars: int | None=None) -> ElementCursor	iter_elements(self, *, page: int | None=None, tag: str='', kind: str='', within: str='', container: str='', start: int=0, limit: int | None=None, max_text_chars: int | None=None) -> ElementCursor	yes	test_native_index::test_limits_and_resume
 DoclangDocument.iter_nodes	iter_nodes(self, xpath: str | None=None, limit: int=1000, max_text_chars: int=65536) -> list	iter_nodes(self, xpath: str | None=None, limit: int=1000, max_text_chars: int=65536) -> list[DoclangNodeRecord]	yes	test_native_x_document::test_sidecar_staleness_and_structured_nodes
@@ -170,6 +172,7 @@ DoclangDocument.set_quad	set_quad(self, xpath: str, points: Sequence[tuple[int, 
 DoclangDocument.set_thread_id	set_thread_id(self, xpath: object, id: object, *, expected_revision: int | None=None, keep_inverse: bool=False, exact: bool=True, preview: bool=False) -> StructureEdit	set_thread_id(self, xpath: str | ThreadTarget, id: int | str, *, expected_revision: int | None=None, keep_inverse: bool=False, exact: bool=True, preview: bool=False) -> StructureEdit	yes	test_native_structure::test_merge_and_retarget
 DoclangDocument.set_xref	set_xref(self, xpath: object, id: object, *, expected_revision: int | None=None, keep_inverse: bool=False, exact: bool=True, preview: bool=False) -> StructureEdit	set_xref(self, xpath: str | ThreadTarget, id: int | str, *, expected_revision: int | None=None, keep_inverse: bool=False, exact: bool=True, preview: bool=False) -> StructureEdit	yes	test_native_structure::test_merge_and_retarget
 DoclangDocument.source_uri	source_uri(self, xpath: str) -> str | None	source_uri(self, xpath: str) -> str | None	yes	test_native_properties::test_exact_batch
+DoclangDocument.structure	structure(self) -> DocumentStructure	structure(self) -> DocumentStructure	yes	test_native_structure::test_section_structure
 DoclangDocument.thread_id	thread_id(self, xpath: str) -> int | None	thread_id(self, xpath: str) -> int | None	yes	test_native_properties::test_head_defaults_and_scope
 DoclangDocument.thread_ids	thread_ids(self) -> list	thread_ids(self) -> list[int]	yes	test_native_structure::test_thread_inventory
 DoclangDocument.thread_info	thread_info(self, id: object) -> ThreadInfo	thread_info(self, id: int | str) -> ThreadInfo	yes	test_native_structure::test_thread_inventory
@@ -285,6 +288,11 @@ DocumentIndex.span_matches	span_matches(self, xpath: str, begin: int, end: int, 
 DocumentIndex.table_at	table_at(self, xpath: str, *, combined: bool=False) -> TableView	table_at(self, xpath: str, *, combined: bool=False) -> TableView	yes	test_native_tables::test_table_views
 DocumentIndex.thread_at	thread_at(self, host: str, thread_id: int) -> LogicalThread	thread_at(self, host: str, thread_id: int) -> LogicalThread	yes	test_native_index::test_threads
 DocumentIndex.threads	threads(self) -> list[LogicalThread]	threads(self) -> list[LogicalThread]	yes	test_native_index::test_threads
+DocumentStructure.is_flat	property is_flat(self) -> bool	property is_flat(self) -> bool	yes	test_native_structure::test_section_structure
+DocumentStructure.is_nested	property is_nested(self) -> bool	property is_nested(self) -> bool	yes	test_native_structure::test_section_structure
+DocumentStructure.max_depth	property max_depth(self) -> int	property max_depth(self) -> int	yes	test_native_structure::test_section_structure
+DocumentStructure.section_count	property section_count(self) -> int	property section_count(self) -> int	yes	test_native_structure::test_section_structure
+DocumentStructure.sections	property sections(self) -> list[SectionLink]	property sections(self) -> list[SectionLink]	yes	test_native_structure::test_section_structure
 Edit.property	property property(self) -> str	property property(self) -> str	yes	test_native_properties::test_exact_batch
 Edit.value	property value(self) -> str | None	property value(self) -> str | None	yes	test_native_properties::test_exact_batch
 Edit.xpath	property xpath(self) -> str	property xpath(self) -> str	yes	test_native_properties::test_exact_batch
@@ -471,6 +479,15 @@ OtslToken.sr	enum=5	declared enum member	yes	test_binding_parity::test_enum_prot
 OtslToken.uc	enum=7	declared enum member	yes	test_binding_parity::test_enum_protocols
 OtslToken.value	Enum protocol	Enum protocol	yes	test_binding_parity::test_enum_protocols
 OtslToken.xc	enum=8	declared enum member	yes	test_binding_parity::test_enum_protocols
+SectionLink.depth	property depth(self) -> int	property depth(self) -> int	yes	test_native_structure::test_section_structure
+SectionLink.diagnostic	property diagnostic(self) -> str	property diagnostic(self) -> str	yes	test_native_structure::test_section_structure
+SectionLink.explicit_parent_xpath	property explicit_parent_xpath(self) -> str	property explicit_parent_xpath(self) -> str	yes	test_native_structure::test_section_structure
+SectionLink.has_level	property has_level(self) -> bool	property has_level(self) -> bool	yes	test_native_structure::test_section_structure
+SectionLink.implicit_reason	property implicit_reason(self) -> str	property implicit_reason(self) -> str	yes	test_native_structure::test_section_structure
+SectionLink.level	property level(self) -> int	property level(self) -> int	yes	test_native_structure::test_section_structure
+SectionLink.page	property page(self) -> int	property page(self) -> int	yes	test_native_structure::test_section_structure
+SectionLink.parent_xpath	property parent_xpath(self) -> str	property parent_xpath(self) -> str	yes	test_native_structure::test_section_structure
+SectionLink.xpath	property xpath(self) -> str	property xpath(self) -> str	yes	test_native_structure::test_section_structure
 StructureEdit.affected_ids	property affected_ids(self) -> list	property affected_ids(self) -> list[int]	yes	test_native_structure::test_connect_threads
 StructureEdit.affected_parts	property affected_parts(self) -> list[str]	property affected_parts(self) -> list[str]	yes	test_native_structure::test_connect_threads
 StructureEdit.changed	property changed(self) -> bool	property changed(self) -> bool	yes	test_native_structure::test_connect_threads

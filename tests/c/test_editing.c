@@ -58,6 +58,30 @@ static int thread_inventory(void)
   dclg_thread_info_release(info);
   return 0;
 }
+static int section_outline(void)
+{
+  const char xml[] = "<doclang><heading>A<heading level='4'>B</heading></heading></doclang>";
+  dclg_document* doc = NULL;
+  dclg_structure* snapshot = NULL;
+  dclg_structure_view info;
+  dclg_section_link child;
+  uint8_t value = 1;
+  CHECK(dclg_document_empty(&doc) == DCLG_OK);
+  CHECK(dclg_document_read_xml(doc, xml, sizeof xml - 1) == DCLG_OK);
+  CHECK(dclg_document_is_flat(doc, &value) == DCLG_OK && !value);
+  CHECK(dclg_document_is_nested(doc, &value) == DCLG_OK && value);
+  CHECK(dclg_document_structure(doc, &snapshot) == DCLG_OK);
+  dclg_document_release(doc);
+  CHECK(dclg_structure_get(snapshot, &info) == DCLG_OK && info.section_count == 2);
+  CHECK(info.max_depth == 2 && !info.is_flat && info.is_nested);
+  CHECK(dclg_structure_section(snapshot, 1, &child) == DCLG_OK && child.level == 4);
+  CHECK(child.has_level && child.depth == 2 && child.parent_xpath.size
+        && child.parent_xpath.size == child.explicit_parent_xpath.size);
+  CHECK(dclg_structure_section(snapshot, 2, &child) == DCLG_OUT_OF_RANGE && !child.xpath.data);
+  dclg_structure_release(snapshot);
+  CHECK(dclg_document_structure(NULL, &snapshot) == DCLG_INVALID_ARGUMENT && !snapshot);
+  return 0;
+}
 static int structural_edits(void)
 {
   const char* xml = "<doclang version='0.12'><text>A</text><text>B</text></doclang>";
@@ -102,6 +126,7 @@ static int structural_edits(void)
 }
 int main(void)
 {
+  CHECK(section_outline() == 0);
   CHECK(structural_edits() == 0);
   CHECK(thread_inventory() == 0);
   CHECK(document_setters() == 0);

@@ -150,7 +150,8 @@ namespace doclang::native
     std::optional<byte_range> bytes;
     head_values head;
     std::size_t order = 0, page = 1, last_page = 1, ordinal = 0, length = 0;
-    bool virtual_item = false, container_virtual = false, truncated = false, furniture = false;
+    bool virtual_item = false, container_virtual = false, truncated = false, furniture = false,
+         decoration = false;
     navigation::placement outline_scope = navigation::placement::hidden;
     std::string diagnostic;
   };
@@ -226,6 +227,7 @@ namespace doclang::native
       pugi::xml_node container, surface;
       bool virtual_parent = false;
       bool opaque = false;
+      navigation::context outline;
     };
     struct frame
     {
@@ -254,8 +256,8 @@ namespace doclang::native
       element_record enter(pugi::xml_node node, context scope);
       element_record make(pugi::xml_node node, context scope, const frame* item);
       void start_item(frame& parent, pugi::xml_node marker);
-      void head(element_record& row, pugi::xml_node node, pugi::xml_node first,
-                pugi::xml_node stop) const;
+      void head(element_record& row, pugi::xml_node node, pugi::xml_node first, pugi::xml_node stop,
+                bool heading) const;
       void set_reading(element_record& row, reading value) const;
 
     private:
@@ -288,7 +290,7 @@ namespace doclang::native
         }
     }
     inline void reader::head(element_record& row, pugi::xml_node node, pugi::xml_node first,
-                             pugi::xml_node stop) const
+                             pugi::xml_node stop, bool heading) const
     {
       auto add_issue = [&](std::string_view issue) {
         if(!row.diagnostic.empty())
@@ -304,7 +306,7 @@ namespace doclang::native
         }
       try
         {
-          row.head = head_properties(node, parsed);
+          row.head = head_properties(node, parsed, heading);
         }
       catch(const std::invalid_argument& e)
         {
@@ -371,7 +373,7 @@ namespace doclang::native
             {
               row.marker = read_block(marker, false).text;
             }
-          head(row, node, item->first, item->stop);
+          head(row, node, item->first, item->stop, false);
           set_reading(row, read_virtual(node, item->stop, true, true));
         }
       else
@@ -380,7 +382,8 @@ namespace doclang::native
           row.kind = kind(name, version);
           if(!scope.opaque && has_element_head(name, version))
             {
-              head(row, node, node.first_child(), {});
+              head(row, node, node.first_child(), {},
+                   name == "heading" || (name == "field_heading" && scope.outline.in_field));
             }
           if(is_grid(name))
             {
@@ -402,19 +405,22 @@ namespace doclang::native
          && (name == "heading" || name == "field_heading" || name == "table"
              || is_picture_like_name(name)))
         {
-          row.outline_scope = navigation::classify(node);
+          row.outline_scope = scope.outline.position;
         }
       else if(name == "title" && std::string_view(node.parent().name()) == "head"
               && node.parent().parent() == doc.root())
         {
           row.outline_scope = navigation::placement::body;
         }
-      row.furniture = row.head.has_layer ? row.head.layer == "furniture"
-                                         : navigation::furniture(item ? item->node : node);
+      const auto layer
+          = row.head.has_layer ? std::string_view(row.head.layer) : scope.outline.layer;
+      row.furniture = layer == "furniture";
+      row.decoration = layer != "body";
       return row;
     }
     inline element_record reader::enter(pugi::xml_node node, context scope)
     {
+      scope.outline = scope.outline.enter(node);
       auto row = make(node, scope, nullptr);
       if(row.tag == "surface")
         {

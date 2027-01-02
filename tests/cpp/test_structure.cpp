@@ -1,4 +1,5 @@
 #include <doclang/structure/groups.h>
+#include <doclang/structure/sections.h>
 #include <doclang/structure/archive.h>
 #include "spec_cases.h"
 
@@ -125,6 +126,42 @@ namespace
         CHECK(doc.raw() == original);
       }
   }
+  void section_scaling()
+  {
+    for(std::size_t n : { 50, 100, 200 })
+      {
+        std::string body;
+        for(std::size_t i = 1; i <= n; ++i)
+          {
+            body += "<heading level='" + std::to_string(i) + "'>X";
+          }
+        for(std::size_t i = 0; i < n; ++i)
+          {
+            body += "</heading>";
+          }
+        for(std::size_t i = 0; i < n; ++i)
+          {
+            body += "<page_break/>";
+          }
+        dclg_document doc;
+        CHECK(doc.read(document(body + "<heading>Y</heading>")));
+        const auto& tree = doc.threads();
+        structure::work stats;
+        const structure::analysis outline(tree, &stats);
+        CHECK(outline.max_depth == n && !outline.flat && outline.nested);
+        CHECK(stats.section_nodes == n * 2 + 2 && stats.pushes == n + 1 && stats.pops == n);
+        CHECK(stats.path_bytes == 0);
+        for(const auto& s : outline.sections)
+          {
+            CHECK(read_block(tree.elements[s.id].node).text.size() == 1);
+          }
+        const auto path = tree.paths->path(n + 1, &stats);
+        CHECK(stats.path_bytes == path.size() && path.size() == 11 + 11 * n);
+        const auto entries = headings(doc);
+        CHECK(entries.size() == n + 1 && entries.back().parent_xpath.empty());
+        CHECK(entries.back().page == n + 1);
+      }
+  }
   void many_pages()
   {
     for(std::size_t n : { 64, 128, 256 })
@@ -222,6 +259,7 @@ int main()
                              { "many threads", many_threads },
                              { "diagnostics", diagnostics },
                              { "whole component merge", merge_scaling },
+                             { "sections", section_scaling },
                              { "page continuations", many_pages },
                              { "archive identity", identity_translation },
                              { "bulk resolution", scaling } });

@@ -1014,6 +1014,28 @@ extern "C"
                                              const dclg_structure_options* options,
                                              dclg_structure_edit** out);
 
+  /* The structure snapshot owns all returned spans. A zero-sized parent XPath
+     denotes a root section. Predicates avoid constructing absolute paths. */
+  typedef struct dclg_structure dclg_structure;
+  typedef struct dclg_structure_view
+  {
+    size_t section_count, max_depth;
+    uint8_t is_flat, is_nested;
+  } dclg_structure_view;
+  typedef struct dclg_section_link
+  {
+    dclg_span xpath, parent_xpath, explicit_parent_xpath, implicit_reason, diagnostic;
+    size_t level, depth, page;
+    uint8_t has_level;
+  } dclg_section_link;
+  DCLG_API dclg_status dclg_document_is_flat(const dclg_document* doc, uint8_t* out);
+  DCLG_API dclg_status dclg_document_is_nested(const dclg_document* doc, uint8_t* out);
+  DCLG_API dclg_status dclg_document_structure(const dclg_document* doc, dclg_structure** out);
+  DCLG_API dclg_status dclg_structure_get(const dclg_structure* data, dclg_structure_view* out);
+  DCLG_API dclg_status dclg_structure_section(const dclg_structure* data, size_t index,
+                                              dclg_section_link* out);
+  DCLG_API void dclg_structure_release(dclg_structure* data);
+
 #ifdef __cplusplus
 }
 #endif

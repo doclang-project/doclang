@@ -379,3 +379,67 @@ impl DoclangDocument {
         StructureEdit::read(report)
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SectionLink {
+    pub xpath: String,
+    pub parent_xpath: String,
+    pub explicit_parent_xpath: String,
+    pub implicit_reason: String,
+    pub diagnostic: String,
+    pub level: usize,
+    pub depth: usize,
+    pub page: usize,
+    pub has_level: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DocumentStructure {
+    pub section_count: usize,
+    pub max_depth: usize,
+    pub is_flat: bool,
+    pub is_nested: bool,
+    pub sections: Vec<SectionLink>,
+}
+
+impl DoclangDocument {
+    /// Inspect direct and logical section parents in source order.
+    pub fn structure(&self) -> Result<DocumentStructure> {
+        let data = owned!(dclg_structure_release, dclg_document_structure(self.ptr()));
+        let info = output!(dclg_structure_get(data.ptr()));
+        let mut sections = Vec::with_capacity(info.section_count);
+        for i in 0..info.section_count {
+            let s = output!(dclg_structure_section(data.ptr(), i));
+            // SAFETY: the snapshot retains each span until all strings are copied.
+            let link = unsafe {
+                SectionLink {
+                    xpath: text(s.xpath)?,
+                    parent_xpath: text(s.parent_xpath)?,
+                    explicit_parent_xpath: text(s.explicit_parent_xpath)?,
+                    implicit_reason: text(s.implicit_reason)?,
+                    diagnostic: text(s.diagnostic)?,
+                    level: s.level,
+                    depth: s.depth,
+                    page: s.page,
+                    has_level: s.has_level != 0,
+                }
+            };
+            sections.push(link);
+        }
+        Ok(DocumentStructure {
+            section_count: info.section_count,
+            max_depth: info.max_depth,
+            is_flat: info.is_flat != 0,
+            is_nested: info.is_nested != 0,
+            sections,
+        })
+    }
+
+    pub fn is_flat(&self) -> Result<bool> {
+        Ok(output!(dclg_document_is_flat(self.ptr())) != 0)
+    }
+
+    pub fn is_nested(&self) -> Result<bool> {
+        Ok(output!(dclg_document_is_nested(self.ptr())) != 0)
+    }
+}

@@ -233,6 +233,43 @@ namespace doclang::native
     return false;
   }
 
+  // A heading's reading ends at its first section block. A linked phrase,
+  // inline formula or code, and a text span followed by more title text
+  // belong to the title. Layout whitespace alone never decides the split.
+  inline pugi::xml_node heading_body(pugi::xml_node heading)
+  {
+    pugi::xml_node paragraph;
+    for(auto n = after_head(heading.first_child()); n; n = n.next_sibling())
+      {
+        if(trivia(n))
+          {
+            continue;
+          }
+        const std::string_view name = n.name();
+        if(character_data(n) || is_inline(name) || name == "br")
+          {
+            paragraph = {};
+          }
+        else if(name == "formula" || name == "code")
+          {
+            continue;
+          }
+        else if(name == "text" && !paragraph)
+          {
+            const auto head = parse_head(n.first_child());
+            if(!head.href && !head.xref)
+              {
+                paragraph = n;
+              }
+          }
+        else
+          {
+            return paragraph ? paragraph : n;
+          }
+      }
+    return paragraph;
+  }
+
   struct origin_run
   {
     pugi::xml_node owner;
@@ -429,7 +466,9 @@ namespace doclang::native
   inline reading read_block(pugi::xml_node host, bool origins = true)
   {
     block_reader reader(origins);
-    reader.consume(host.first_child());
+    reader.consume(host.first_child(), std::string_view(host.name()) == "heading"
+                                           ? heading_body(host)
+                                           : pugi::xml_node{});
     return reader.finish();
   }
   inline bool cue_prefix(std::string_view name);
@@ -513,46 +552,55 @@ namespace doclang::native
         visit(marker, pugi::xml_node{});
       }
   }
-  inline std::string semantic_text(pugi::xml_node host)
+  // Aggregate containers include the body of a section as separate blocks.
+  // Append directly so deep nesting never rebuilds the same text at each level.
+  inline void append_semantic(std::string& text, pugi::xml_node host, bool section_body)
   {
+    auto append = [&](const std::string& s) {
+      if(!s.empty())
+        {
+          if(!text.empty())
+            {
+              text += '\n';
+            }
+          text += s;
+        }
+    };
+    const std::string_view name = host.name();
+    auto first = host.first_child();
     if(character_data(host))
       {
-        return strip_content(host.value());
+        append(strip_content(host.value()));
+        return;
       }
-    std::string_view name = host.name();
     if(raw_text_host(name) || name == "title")
       {
-        return read_block(host, false).text;
+        append(read_block(host, false).text);
+        if(!section_body || name != "heading")
+          {
+            return;
+          }
+        first = heading_body(host);
       }
-    std::string text;
-    auto append = [&](const std::string& s) {
-      if(s.empty())
-        {
-          return;
-        }
-      if(!text.empty())
-        {
-          text += '\n';
-        }
-      text += s;
-    };
     if(is_grid(name) || name == "track" || name == "list")
       {
         visit_virtual(
             host, [&](auto marker, auto end) { append(read_virtual(marker, end, false).text); });
+        return;
       }
-    else
+    for(auto n = first; n; n = n.next_sibling())
       {
-        for(auto n : host.children())
+        if(n.type() == pugi::node_element && std::string_view(n.name()) != "head"
+           && !head_property(n.name()))
           {
-            if(n.type() != pugi::node_element || std::string_view(n.name()) == "head"
-               || head_property(n.name()))
-              {
-                continue;
-              }
-            append(semantic_text(n));
+            append_semantic(text, n, true);
           }
       }
+  }
+  inline std::string semantic_text(pugi::xml_node host)
+  {
+    std::string text;
+    append_semantic(text, host, false);
     return text;
   }
 
