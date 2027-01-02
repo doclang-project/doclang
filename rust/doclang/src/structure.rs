@@ -342,3 +342,40 @@ impl DoclangDocument {
         }
     }
 }
+
+impl DoclangDocument {
+    pub fn group_range(
+        &self,
+        start_xpath: &str,
+        end_xpath: &str,
+        options: StructureOptions,
+    ) -> Result<StructureEdit> {
+        let report = owned!(
+            dclg_structure_edit_release,
+            dclg_document_group_range(
+                self.ptr(),
+                span(start_xpath),
+                span(end_xpath),
+                &options.raw()
+            )
+        );
+        StructureEdit::read(report)
+    }
+    pub fn ungroup(
+        &self,
+        group_xpath: &str,
+        whole_thread: bool,
+        options: StructureOptions,
+    ) -> Result<StructureEdit> {
+        let report = owned!(
+            dclg_structure_edit_release,
+            dclg_document_ungroup(
+                self.ptr(),
+                span(group_xpath),
+                whole_thread.into(),
+                &options.raw()
+            )
+        );
+        StructureEdit::read(report)
+    }
+}

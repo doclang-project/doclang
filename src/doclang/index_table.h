@@ -172,7 +172,7 @@ namespace doclang::native
     for(auto order : *index->selection(nested))
       {
         const auto& child = index->records[order];
-        if(!child.container_virtual || child.kind != "component")
+        if(!child.container_virtual || child.kind != "component" || child.tag == "group")
           {
             continue;
           }

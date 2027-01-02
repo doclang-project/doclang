@@ -33,6 +33,9 @@ namespace
     doc.clear_xref(c);
     doc.clear_thread(a);
     CHECK(doc.delete_thread(9).removed_paths().size() == 1);
+    auto group = doc.group_range(a, b);
+    CHECK(group.translate(c) == a);
+    CHECK(doc.ungroup(group.group_paths().at(0)).translate(a) == c);
   }
   void generic_nodes()
   {

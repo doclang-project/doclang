@@ -1004,6 +1004,16 @@ extern "C"
                                                    const dclg_structure_options* options,
                                                    dclg_structure_edit** out);
 
+  /* Inclusive, complete sibling blocks. Page breaks stay at the document root. */
+  DCLG_API dclg_status dclg_document_group_range(dclg_document* doc, dclg_span start_xpath,
+                                                 dclg_span end_xpath,
+                                                 const dclg_structure_options* options,
+                                                 dclg_structure_edit** out);
+  DCLG_API dclg_status dclg_document_ungroup(dclg_document* doc, dclg_span group_xpath,
+                                             uint8_t whole_thread,
+                                             const dclg_structure_options* options,
+                                             dclg_structure_edit** out);
+
 #ifdef __cplusplus
 }
 #endif

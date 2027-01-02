@@ -1411,6 +1411,12 @@ namespace doclang
     std::string content_layer(std::string_view xpath) const;
     std::optional<std::size_t> thread_id(std::string_view xpath) const;
     /* structural edits */
+    StructureEdit group_range(std::string_view start_xpath, std::string_view end_xpath,
+                              StructureOptions options = {});
+    StructureEdit ungroup(std::string_view group_xpath, bool whole_thread = false,
+                          StructureOptions options = {});
+
+    /* structural edits */
     StructureEdit set_thread_id(const ThreadTarget& xpath, std::string_view id,
                                 StructureOptions options = {});
     StructureEdit set_thread_id(const ThreadTarget& xpath, std::size_t id,
@@ -2021,6 +2027,26 @@ namespace doclang
   {
     detail::check(dclg_document_undo_structure(get(), report.data.get()));
   }
+  inline StructureEdit DoclangDocument::group_range(std::string_view start_xpath,
+                                                    std::string_view end_xpath,
+                                                    StructureOptions options)
+  {
+    auto opts = detail::structure_options(options);
+    dclg_structure_edit* raw = nullptr;
+    detail::check(dclg_document_group_range(get(), detail::span(start_xpath),
+                                            detail::span(end_xpath), &opts, &raw));
+    return StructureEdit(raw);
+  }
+  inline StructureEdit DoclangDocument::ungroup(std::string_view group_xpath, bool whole_thread,
+                                                StructureOptions options)
+  {
+    auto opts = detail::structure_options(options);
+    dclg_structure_edit* raw = nullptr;
+    detail::check(
+        dclg_document_ungroup(get(), detail::span(group_xpath), whole_thread, &opts, &raw));
+    return StructureEdit(raw);
+  }
+
   inline void DoclangDocument::set_label(std::string_view xpath,
                                          std::optional<std::string_view> value)
   {

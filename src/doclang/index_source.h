@@ -420,8 +420,9 @@ namespace doclang::native
         {
           scope.surface = node;
         }
-      if(row.kind == "component" || row.kind == "document" || row.tag == "caption"
-         || row.tag == "description" || row.tag == "summary")
+      if((row.kind == "component" && !(row.tag == "group" && scope.virtual_parent))
+         || row.kind == "document" || row.tag == "caption" || row.tag == "description"
+         || row.tag == "summary")
         {
           scope.container = node;
           scope.virtual_parent = false;

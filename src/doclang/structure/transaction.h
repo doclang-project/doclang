@@ -64,6 +64,8 @@ namespace doclang::native::structure
     edit_result finish();
     static void undo(dclg_document& doc, const edit_result& result);
 
+    // Verify the reading, offsets and physical owners of an edited mixed host.
+    std::vector<target> verify_readings;
     const inventory& tree;
     const options settings;
     edit_result result;
@@ -286,6 +288,31 @@ namespace doclang::native::structure
         if(next.paths->at(id).name == "group")
           {
             result.groups.push_back(next.paths->path(id));
+          }
+      }
+    for(auto item : verify_readings)
+      {
+        auto read = [](const inventory& inv, target t) {
+          auto node = inv.elements.at(t.id).node;
+          return t.item ? read_virtual(node, inv.require(t).stop) : read_block(node);
+        };
+        const auto before = read(tree, item);
+        const auto after = read(next, { result.translated.at(item.id), item.item });
+        if(before.text != after.text || before.runs.size() != after.runs.size())
+          {
+            throw std::invalid_argument("structural change would alter the reading at "
+                                        + tree.paths->path(item.id));
+          }
+        for(std::size_t i = 0; i < before.runs.size(); ++i)
+          {
+            const auto& a = before.runs[i];
+            const auto& b = after.runs[i];
+            if(a.start != b.start || a.end != b.end
+               || result.translated.at(tree.id(a.owner)) != next.id(b.owner))
+              {
+                throw std::invalid_argument("structural change would alter text offsets at "
+                                            + tree.paths->path(item.id));
+              }
           }
       }
     result.changed = true;

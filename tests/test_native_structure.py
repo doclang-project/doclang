@@ -313,3 +313,104 @@ def test_archive_review_scope() -> None:
     assert edit.affected_parts == ["document.xml"]
     doc.undo(edit)
     assert not doc.annotations_stale() and not doc.sidecars_stale()
+
+
+G = ROOT + "/group[1]"
+H = ROOT + "/heading[1]"
+
+
+def test_group_range() -> None:
+    doc = DoclangDocument(fixture("pages"))
+    original = doc.xml_bytes()
+    edit = doc.group_range(A, B)
+    assert edit.group_paths == [G, ROOT + "/group[2]"] and edit.thread_id == 1
+    assert doc.xml() == fixture("continued")
+    assert edit.translate(C) == A
+    assert edit.translate(B) == ROOT + "/group[2]/text[1]"
+    with pytest.raises(ValueError, match="protected"):
+        doc.ungroup(G)
+    assert doc.ungroup(G, whole_thread=True).changed
+    assert doc.xml_bytes() == original
+    assert doc.group_range(A, A).group_paths == [G]
+    doc.group_range(G, G)
+    assert doc.ungroup(G).changed
+    assert doc.ungroup(G).changed
+    assert doc.xml_bytes() == original
+
+
+def test_group_archive_follows_identity() -> None:
+    doc = DoclangXDocument(fixture("curated"))
+    annotate(doc, H)
+    doc.append_property({"type": "token", "xpath": B, "label": "later", "confidence": 1.0})
+    doc.set_source(b"%PDF-1.7\n\0", "application/pdf", name="paper.pdf")
+    xml, old_toc = doc.xml_bytes(), toc_xml(doc)
+    report = doc.group_range(H, A, keep_inverse=True)
+    moved = G + "/heading[1]"
+    assert doc.at(xpath=H) == "B" and doc.at(xpath=moved) == "A"
+    assert report.translate(H) == moved and report.translate(B) == A
+    assert [row["xpath"] for row in doc.properties()] == [moved, A]
+    assert doc.instances()[0]["xpath"] == moved
+    restored = DoclangXDocument()
+    assert restored.read_bytes(doc.write_updated_bytes(verify=True))
+    assert restored.instances() == doc.instances() and restored.properties() == doc.properties()
+    assert restored.get_source() == doc.get_source()
+    assert toc_xml(restored) == old_toc.replace(quote(H, safe=""), quote(moved, safe=""))
+    doc.undo(report)
+    assert doc.xml_bytes() == xml and toc_xml(doc) == old_toc
+
+
+@pytest.mark.parametrize(
+    ("host", "opening", "closing", "anchor"),
+    [
+        ("table", "<fcel/>", "<nl/>", "fcel"),
+        ("list", "<ldiv/>", "", "ldiv"),
+        ("track", "<bdiv/><voice>A</voice>", "", "voice"),
+    ],
+)
+def test_group_virtual_blocks(host: str, opening: str, closing: str, anchor: str) -> None:
+    parent = f"{ROOT}/{host}[1]"
+    item = f"{parent}/{anchor}[1]"
+    a, b = parent + "/text[1]", parent + "/text[2]"
+    body = f"<{host}>{opening}<text>one</text> <!-- note --><?x y?><text>two</text>{closing}</{host}>"
+    doc = DoclangDocument(f"<doclang version='0.12'>{body}</doclang>")
+    original = doc.xml_bytes()
+    edit = doc.group_range(a, b)
+    index = doc.document_index()
+    assert edit.translate(ThreadTarget(item, True)) == item
+    assert index.item_text(item) == "onetwo"
+    assert doc.at(xpath=parent) == "onetwo"
+    assert index.at(parent + "/group[1]/text[2]").container_xpath == item
+    if host == "table":
+        cell = index.table_at(parent).cells()[0]
+        assert cell.text == "one\ntwo"
+        assert cell.components == [edit.translate(a), edit.translate(b)]
+    doc.ungroup(edit.group_paths[0])
+    assert doc.xml_bytes() == original
+
+
+def test_group_range_rejections() -> None:
+    doc = DoclangDocument(fixture("pages"))
+    rev = doc.revision()
+    for a, b in [(B, A), (ROOT, A), (A, ROOT + "/page_break[1]")]:
+        with pytest.raises(ValueError):
+            doc.group_range(a, b)
+    assert doc.revision() == rev
+    for gap in ("some raw text", "<ldiv/>", "<bold>part</bold>"):
+        doc = DoclangDocument(
+            f"<doclang version='0.12'><list><ldiv/><text>1</text>{gap}<text>2</text></list></doclang>"
+        )
+        before = doc.xml_bytes()
+        with pytest.raises(ValueError):
+            doc.group_range(ROOT + "/list[1]/text[1]", ROOT + "/list[1]/text[2]")
+        assert doc.xml_bytes() == before
+    doc = DoclangDocument(
+        "<doclang version='0.12'><text>1</text><group xmlns:x='urn:example'><text>2</text></group></doclang>"
+    )
+    with pytest.raises(ValueError, match="Smallest complete range"):
+        doc.group_range(A, G + "/text[1]")
+    with pytest.raises(ValueError, match="namespace"):
+        doc.ungroup(G)
+    doc = DoclangDocument(fixture("continued"))
+    assert doc.set_xref(A, 1).changed
+    assert doc.ungroup(G, whole_thread=True).conflict
+    assert len(doc.thread_info(1).members) == 2

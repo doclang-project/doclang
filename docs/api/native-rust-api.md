@@ -7,7 +7,7 @@ Use a [`DoclangDocument`](../../rust/doclang/src/document.rs#L4) for a **DCLG** 
 | Task | Examples |
 | --- | --- |
 | Work with DCLG | [Create and edit XML](#create-and-edit-xml) · [XML encodings](#xml-encodings) · [Replace an element](#replace-an-element) · [Set properties](#update-element-properties) · [Edit quads](#read-and-edit-rotated-text) · [Batch and undo](#apply-and-undo-a-batch) |
-| Read a revision | [Threads](#inspect-threads-and-references) · [Thread edits](#edit-thread-membership) · [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
+| Read a revision | [Threads](#inspect-threads-and-references) · [Thread edits](#edit-thread-membership) · [Group blocks](#group-a-range-of-blocks) · [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
 | Work with DCLX | [Round trip](#round-trip-an-archive) · [Original source](#inspect-and-extract-the-original) · [Preserving save](#save-a-preserving-copy) · [Review after edits](#save-after-edits) |
 | Maintain sidecars | [Summary, TOC, concepts and references](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Nested headings](#include-nested-headings) |
 | Work with annotations | [Edit tables](#edit-annotation-tables) · [Refresh after edits](#refresh-annotations-after-changing-the-xml) · [Query and filter](#query-annotation-tables) · [Follow relations](#follow-an-entity-to-its-occurrences-and-relations) |
@@ -682,6 +682,30 @@ Pass `Some("8")` as the second argument for an explicit merge. Set `reserialize:
 Use `archive.document()` to edit the main document. [`StructureEdit.translate`](../../rust/doclang/src/structure.rs#L225) returns `Ok(None)` for a removed target. Inspect `edit.affected_parts` for the archive parts that changed.
 
 The [archive transaction](../../src/doclang/structure/archive.h) maps reviewed property and instance rows and curated TOC links by node identity. A path can still resolve after an edit and point at a different sibling. The transaction keeps labels, offsets and hashes, and rejects a stale, unresolvable or removed target before changing the archive. It leaves unrelated summaries, concepts, references, explicit entities and relations for review. Save only after checking both [review flags](#save-after-edits). Undo also checks whether a captured table or TOC changed independently.
+
+## Group a range of blocks
+
+Select the first and last **complete sibling blocks** in reading order. The range includes both endpoints and every block between them. Here A, the picture and B form one logical group. C stays outside. The page break stays at the root, so the two physical groups share a fresh thread ID.
+
+```rust
+use doclang::{DoclangDocument, Result};
+
+fn main() -> Result<()> {
+    let doc = DoclangDocument::from_xml("<doclang version='0.12'><text>A</text><picture/><page_break/><text>B</text><text>C</text></doclang>")?;
+    let edit = doc.group_range("/doclang[1]/text[1]", "/doclang[1]/text[2]",
+                               Default::default())?;
+    assert_eq!(edit.group_paths.len(), 2);
+    let release = doc.ungroup(&edit.group_paths[0], true, Default::default())?;
+    assert!(release.changed);
+    Ok(())
+}
+```
+
+Use the same path twice to wrap one block. A range on a single page creates a plain group. Inside a list item, cell or transcript turn, both endpoints must be complete blocks in that same item. Reversed ranges, different parents, raw text and partial inline selections are rejected. Preserve the returned paths or translate earlier paths before making another edit.
+
+Ordinary ungrouping only removes a plain wrapper. The example explicitly releases all page fragments together. A reference to that thread, an extra head property, attributes or namespace declarations can prevent removal. Pass `false` as the second argument for a plain group.
+
+**API links** · [`DoclangDocument.from_xml`](../../rust/doclang/src/document.rs#L117) · [`DoclangDocument.group_range`](../../rust/doclang/src/structure.rs#L347) · [`StructureEdit`](../../rust/doclang/src/structure.rs#L131) · [`DoclangDocument.ungroup`](../../rust/doclang/src/structure.rs#L364)
 
 ## Read a semantic index
 

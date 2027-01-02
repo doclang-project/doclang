@@ -2131,3 +2131,21 @@ unsafe extern "C" {
         out: *mut *mut dclg_structure_edit,
     ) -> dclg_status;
 }
+unsafe extern "C" {
+    pub fn dclg_document_group_range(
+        doc: *mut dclg_document,
+        start_xpath: dclg_span,
+        end_xpath: dclg_span,
+        options: *const dclg_structure_options,
+        out: *mut *mut dclg_structure_edit,
+    ) -> dclg_status;
+}
+unsafe extern "C" {
+    pub fn dclg_document_ungroup(
+        doc: *mut dclg_document,
+        group_xpath: dclg_span,
+        whole_thread: u8,
+        options: *const dclg_structure_options,
+        out: *mut *mut dclg_structure_edit,
+    ) -> dclg_status;
+}

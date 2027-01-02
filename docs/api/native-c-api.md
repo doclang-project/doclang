@@ -7,7 +7,7 @@ Use a [`dclg_document`](../../include/doclang.h#L39) for a **DCLG** file, a sing
 | Task | Examples |
 | --- | --- |
 | Work with DCLG | [Create and edit XML](#create-and-edit-xml) · [XML encodings](#xml-encodings) · [Replace an element](#replace-an-element) · [Set properties](#update-element-properties) · [Edit quads](#read-and-edit-rotated-text) · [Batch and undo](#apply-and-undo-a-batch) |
-| Read a revision | [Threads](#inspect-threads-and-references) · [Thread edits](#edit-thread-membership) · [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
+| Read a revision | [Threads](#inspect-threads-and-references) · [Thread edits](#edit-thread-membership) · [Group blocks](#group-a-range-of-blocks) · [Semantic index](#read-a-semantic-index) · [Complete item text](#read-a-complete-virtual-item) · [Merged cells](#inspect-tables-and-merged-cells) |
 | Work with DCLX | [Round trip](#round-trip-an-archive) · [Original source](#inspect-and-extract-the-original) · [Preserving save](#save-a-preserving-copy) · [Review after edits](#save-after-edits) |
 | Maintain sidecars | [Summary, TOC, concepts and references](#edit-companion-documents) · [Generate a TOC](#generate-a-table-of-contents) · [Nested headings](#include-nested-headings) |
 | Work with annotations | [Edit tables](#edit-annotation-tables) · [Refresh after edits](#refresh-annotations-after-changing-the-xml) · [Query and filter](#query-annotation-tables) · [Follow relations](#follow-an-entity-to-its-occurrences-and-relations) |
@@ -1071,6 +1071,52 @@ Pass a decimal span by address for an explicit merge. Set `has_expected_revision
 Pass the `dclx_document` handle to the XML edit functions. [`dclg_structure_edit_translate`](../../include/doclang.h#L977) returns an owned path buffer or a null pointer for a removed target. Read `DCLG_EDIT_ARCHIVE_PARTS` entries to identify the parts that changed.
 
 The [archive transaction](../../src/doclang/structure/archive.h) maps reviewed property and instance rows and curated TOC links by node identity. A path can still resolve after an edit and point at a different sibling. The transaction keeps labels, offsets and hashes, and rejects a stale, unresolvable or removed target before changing the archive. It leaves unrelated summaries, concepts, references, explicit entities and relations for review. Save only after checking both [review flags](#save-after-edits). Undo also checks whether a captured table or TOC changed independently.
+
+## Group a range of blocks
+
+Select the first and last **complete sibling blocks** in reading order. The range includes both endpoints and every block between them. Here A, the picture and B form one logical group. C stays outside. The page break stays at the root, so the two physical groups share a fresh thread ID.
+
+```c
+#include <doclang.h>
+#include <stdio.h>
+
+#define S(lit) ((dclg_span){(lit), sizeof(lit) - 1})
+#define TRY(call) do { if ((call) != DCLG_OK) goto done; } while (0)
+
+int main(void) {
+    const char xml[] = "<doclang version='0.12'><text>A</text><picture/><page_break/><text>B</text><text>C</text></doclang>";
+    dclg_document *doc = NULL;
+    dclg_structure_edit *edit = NULL;
+    dclg_structure_edit_view report;
+    int rc = 1;
+    dclg_structure_edit *release = NULL;
+    dclg_buffer *first = NULL;
+    TRY(dclg_document_empty(&doc));
+    TRY(dclg_document_read_xml(doc, xml, sizeof xml - 1));
+    TRY(dclg_document_group_range(doc, S("/doclang[1]/text[1]"),
+                                   S("/doclang[1]/text[2]"), NULL, &edit));
+    TRY(dclg_structure_edit_get(edit, &report));
+    if (report.group_count != 2) goto done;
+    TRY(dclg_structure_edit_at(edit, DCLG_EDIT_GROUP_PATHS, 0, NULL, &first));
+    dclg_span path = {dclg_buffer_data(first), dclg_buffer_size(first)};
+    TRY(dclg_document_ungroup(doc, path, 1, NULL, &release));
+    TRY(dclg_structure_edit_get(release, &report));
+    if (!report.changed) goto done;
+    rc = 0;
+done:
+    dclg_buffer_release(first);
+    dclg_structure_edit_release(release);
+    dclg_structure_edit_release(edit);
+    dclg_document_release(doc);
+    return rc;
+}
+```
+
+Use the same path twice to wrap one block. A range on a single page creates a plain group. Inside a list item, cell or transcript turn, both endpoints must be complete blocks in that same item. Reversed ranges, different parents, raw text and partial inline selections are rejected. Preserve the returned paths or translate earlier paths before making another edit.
+
+Ordinary ungrouping only removes a plain wrapper. The example explicitly releases all page fragments together. A reference to that thread, an extra head property, attributes or namespace declarations can prevent removal. Pass `0` as the third argument to unwrap one plain group.
+
+**API links** · [`dclg_document_empty`](../../include/doclang.h#L179) · [`dclg_document_read_xml`](../../include/doclang.h#L55) · [`dclg_document_group_range`](../../include/doclang.h#L1008) · [`dclg_structure_edit_get`](../../include/doclang.h#L971) · [`dclg_structure_edit_at`](../../include/doclang.h#L974) · [`dclg_buffer_data`](../../include/doclang.h#L61) · [`dclg_buffer_size`](../../include/doclang.h#L62) · [`dclg_document_ungroup`](../../include/doclang.h#L1012) · [`dclg_buffer_release`](../../include/doclang.h#L63) · [`dclg_structure_edit_release`](../../include/doclang.h#L979) · [`dclg_document_release`](../../include/doclang.h#L52)
 
 ## Read a semantic index
 

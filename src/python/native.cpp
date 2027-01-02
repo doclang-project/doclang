@@ -850,6 +850,29 @@ namespace
             "xpaths"_a, nb::kw_only(), "merge_into"_a = nb::none(),
             "expected_revision"_a = nb::none(), "keep_inverse"_a = false, "exact"_a = true,
             "preview"_a = false)
+        .def(
+            "group_range",
+            [](DoclangDocument& doc, std::string_view start_xpath, std::string_view end_xpath,
+               std::optional<std::size_t> expected_revision, bool keep_inverse, bool exact,
+               bool preview) {
+              return doc.group_range(
+                  start_xpath, end_xpath,
+                  StructureOptions{ expected_revision, keep_inverse, exact, preview });
+            },
+            "start_xpath"_a, "end_xpath"_a, nb::kw_only(), "expected_revision"_a = nb::none(),
+            "keep_inverse"_a = false, "exact"_a = true, "preview"_a = false)
+        .def(
+            "ungroup",
+            [](DoclangDocument& doc, std::string_view group_xpath, bool whole_thread,
+               std::optional<std::size_t> expected_revision, bool keep_inverse, bool exact,
+               bool preview) {
+              return doc.ungroup(
+                  group_xpath, whole_thread,
+                  StructureOptions{ expected_revision, keep_inverse, exact, preview });
+            },
+            "group_xpath"_a, nb::kw_only(), "whole_thread"_a = false,
+            "expected_revision"_a = nb::none(), "keep_inverse"_a = false, "exact"_a = true,
+            "preview"_a = false)
         .def("undo", nb::overload_cast<const EditReport&>(&DoclangDocument::undo), "report"_a)
         .def("undo", nb::overload_cast<const StructureEdit&>(&DoclangDocument::undo), "report"_a)
         .def("set_heading_level", &DoclangDocument::set_heading_level, "xpath"_a, "level"_a)

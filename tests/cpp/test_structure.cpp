@@ -1,4 +1,4 @@
-#include <doclang/structure/threads.h>
+#include <doclang/structure/groups.h>
 #include <doclang/structure/archive.h>
 #include "spec_cases.h"
 
@@ -125,6 +125,32 @@ namespace
         CHECK(doc.raw() == original);
       }
   }
+  void many_pages()
+  {
+    for(std::size_t n : { 64, 128, 256 })
+      {
+        std::string body = "<text>A</text>";
+        for(std::size_t i = 1; i < n; ++i)
+          {
+            body += "<page_break/><text>A</text>";
+          }
+        const auto original = document(body);
+        dclg_document doc;
+        CHECK(doc.read(original));
+        structure::work stats;
+        structure::transaction wrap(doc, { .stats = &stats });
+        structure::group_range(wrap, 2, 2 * n);
+        auto report = wrap.finish();
+        CHECK(report.thread_id == "1" && doc.threads().groups.at("1").members.size() == n);
+        CHECK(stats.builds == 1 && stats.copied == doc.raw().size());
+        const auto grouped = stats.copied;
+        structure::transaction release(doc, { .stats = &stats });
+        structure::ungroup(release, 2, true);
+        release.finish();
+        CHECK(doc.raw() == original);
+        CHECK(stats.builds == 2 && stats.copied == original.size() + grouped);
+      }
+  }
   void identity_translation()
   {
     for(std::size_t n : { 64, 128, 256 })
@@ -145,9 +171,7 @@ namespace
         CHECK(doc.set(dclx_role::TABLE_OF_CONTENTS, toc));
         structure::work stats;
         structure::transaction tx(doc, { .keep_inverse = true, .stats = &stats });
-        auto start = tx.range(2).begin, end = tx.range(3).end;
-        tx.patch(start, start, "<group>", 1);
-        tx.patch(end, end, "</group>");
+        structure::group_range(tx, 2, 3);
         auto report = structure::finish(tx, &doc);
         auto moved = std::string("/doclang[1]/group[1]/heading[1]");
         CHECK(report.translate(path) == moved);
@@ -198,6 +222,7 @@ int main()
                              { "many threads", many_threads },
                              { "diagnostics", diagnostics },
                              { "whole component merge", merge_scaling },
+                             { "page continuations", many_pages },
                              { "archive identity", identity_translation },
                              { "bulk resolution", scaling } });
 }

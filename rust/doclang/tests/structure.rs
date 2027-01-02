@@ -93,3 +93,18 @@ fn archive_alias_keeps_reviewed_paths() -> Result<()> {
     assert!(alias.undo_structure(&report).is_err());
     Ok(())
 }
+
+#[test]
+fn group_continuation() -> Result<()> {
+    let doc = DoclangDocument::from_xml(&fixture("pages"))?;
+    let result = doc.group_range(
+        "/doclang[1]/text[1]",
+        "/doclang[1]/text[2]",
+        Default::default(),
+    )?;
+    assert_eq!(result.group_paths.len(), 2);
+    assert_eq!(doc.xml()?, fixture("continued"));
+    doc.ungroup(&result.group_paths[0], true, Default::default())?;
+    assert_eq!(doc.xml()?, fixture("pages"));
+    Ok(())
+}

@@ -24,6 +24,7 @@ _dclg_document_elements
 _dclg_document_empty
 _dclg_document_empty_version
 _dclg_document_erase
+_dclg_document_group_range
 _dclg_document_headings
 _dclg_document_index
 _dclg_document_insert_after
@@ -54,6 +55,7 @@ _dclg_document_thread_ids
 _dclg_document_thread_info
 _dclg_document_undo
 _dclg_document_undo_structure
+_dclg_document_ungroup
 _dclg_document_valid
 _dclg_document_validate
 _dclg_document_validate_with

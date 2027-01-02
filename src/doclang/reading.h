@@ -335,6 +335,11 @@ namespace doclang::native
           {
             characters(child);
           }
+        else if(!inline_only && child.type() == pugi::node_element
+                && std::string_view(child.name()) == "group")
+          {
+            consume(after_head(child.first_child()));
+          }
         else if(child.type() == pugi::node_element && (!inline_only || is_inline(child.name()))
                 && raw_text_host(child.name()) && !head_property(child.name()))
           {
@@ -402,7 +407,12 @@ namespace doclang::native
           }
         // Only direct text-bearing blocks contribute. Nested lists, images
         // and tables remain independently addressable.
-        if(raw_text_host(stop.name()))
+        if(std::string_view(stop.name()) == "group")
+          {
+            // A group changes XML ownership, not the sequence of virtual blocks.
+            consume_item(after_head(stop.first_child()), {});
+          }
+        else if(raw_text_host(stop.name()))
           {
             consume(stop.first_child());
             finish_block();

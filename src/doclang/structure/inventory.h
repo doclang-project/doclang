@@ -160,7 +160,7 @@ namespace doclang::native::structure
     std::string kind;
     head_nodes head;
     // For virtual items, insert after the delimiter and any cue prefix.
-    pugi::xml_node prefix;
+    pugi::xml_node prefix, stop;
     std::string membership, reference;
   };
   struct element
@@ -284,6 +284,7 @@ namespace doclang::native::structure
     auto& data = hosts[selected];
     data.kind = std::move(kind);
     data.prefix = prefix;
+    data.stop = stop;
     data.head = parse_head(first, stop);
     if(data.head.ambiguous)
       {

@@ -26,6 +26,7 @@
     dclg_document_empty;
     dclg_document_empty_version;
     dclg_document_erase;
+    dclg_document_group_range;
     dclg_document_headings;
     dclg_document_index;
     dclg_document_insert_after;
@@ -56,6 +57,7 @@
     dclg_document_thread_info;
     dclg_document_undo;
     dclg_document_undo_structure;
+    dclg_document_ungroup;
     dclg_document_valid;
     dclg_document_validate;
     dclg_document_validate_with;

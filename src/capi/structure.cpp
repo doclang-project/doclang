@@ -1,6 +1,7 @@
 #include "internal.h"
 #include <doclang/structure/threads.h>
 #include <doclang/structure/archive.h>
+#include <doclang/structure/groups.h>
 using namespace doclang::capi;
 namespace structure = doclang::native::structure;
 struct dclg_thread_ids
@@ -326,6 +327,30 @@ extern "C"
   {
     return perform(doc, opts, out, [&](auto& tx) {
       structure::replace_component(tx, structure::decimal(text(id)), {});
+    });
+  }
+}
+
+extern "C"
+{
+  dclg_status dclg_document_group_range(dclg_document* doc, dclg_span start, dclg_span end,
+                                        const dclg_structure_options* opts,
+                                        dclg_structure_edit** out)
+  {
+    return perform(doc, opts, out, [&](auto& tx) {
+      const auto& paths = *tx.tree.paths;
+      structure::group_range(tx, paths.resolve(text(start)), paths.resolve(text(end)));
+    });
+  }
+  dclg_status dclg_document_ungroup(dclg_document* doc, dclg_span group, uint8_t whole,
+                                    const dclg_structure_options* opts, dclg_structure_edit** out)
+  {
+    return perform(doc, opts, out, [&](auto& tx) {
+      if(whole > 1)
+        {
+          throw std::invalid_argument("invalid whole_thread flag");
+        }
+      structure::ungroup(tx, tx.tree.paths->resolve(text(group)), whole != 0);
     });
   }
 }

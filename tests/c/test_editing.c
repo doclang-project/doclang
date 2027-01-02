@@ -84,6 +84,15 @@ static int structural_edits(void)
   CHECK(dclg_structure_edit_at(change, DCLG_EDIT_INSERTED, 2, NULL, &value) == DCLG_OUT_OF_RANGE
         && !value);
   CHECK(dclg_document_undo_structure(doc, change) == DCLG_OK);
+  dclg_structure_edit *group = NULL, *plain = NULL;
+  CHECK(dclg_document_group_range(doc, targets[0].xpath, targets[1].xpath, NULL, &group)
+        == DCLG_OK);
+  CHECK(dclg_structure_edit_at(group, DCLG_EDIT_GROUP_PATHS, 0, NULL, &value) == DCLG_OK);
+  dclg_span path = { dclg_buffer_data(value), dclg_buffer_size(value) };
+  CHECK(dclg_document_ungroup(doc, path, 0, NULL, &plain) == DCLG_OK);
+  dclg_buffer_release(value);
+  dclg_structure_edit_release(plain);
+  dclg_structure_edit_release(group);
   dclg_document_release(doc);
   CHECK(dclg_structure_edit_translate(change, targets[0], &value) == DCLG_OK);
   CHECK(dclg_buffer_size(value) == targets[0].xpath.size);
